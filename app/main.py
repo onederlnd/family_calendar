@@ -21,7 +21,7 @@ from app.db import make_engine, make_session_factory
 from app.deps import PortalLocked, redirect
 from app.google.runner import SyncRunner
 from app.migrate import upgrade_database
-from app.routes import chores, events, google, house, lists, money, portal, profile, routines, sitter, system, wall
+from app.routes import chores, events, google, house, lists, money, pets, portal, profile, routines, sitter, system, wall
 from app.services import ensure_household
 from app.updater import Updater
 from app.weather import WeatherService
@@ -161,6 +161,7 @@ def create_app(
     app.include_router(routines.router)
     app.include_router(house.router)
     app.include_router(sitter.router)
+    app.include_router(pets.router)
     return app
 
 

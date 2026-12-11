@@ -20,6 +20,7 @@ from app.security import (
     validate_passcode,
 )
 from app.services import active_members, active_parents, bump_version, get_active_member, get_household
+from app.stars import pet_name
 
 router = APIRouter()
 
@@ -308,6 +309,7 @@ def member_edit_form(
             values={
                 "name": member.name, "color": member.color, "role": member.role, "avatar": member.avatar or "",
                 "birthday": member.birthday.isoformat() if member.birthday else "",
+                "pet_name": pet_name(member),
             },
             errors={},
             colors=COLORS,
@@ -324,6 +326,7 @@ def member_update(
     color: str = Form(""),
     avatar: str = Form(""),
     birthday: str = Form(""),
+    pet_name_text: str = Form("", alias="pet_name"),
     passcode: str = Form(""),
     passcode_confirm: str = Form(""),
     parent: Member = Depends(require_parent),
@@ -332,6 +335,9 @@ def member_update(
     member = _member_or_404(db, member_id)
     values, errors = _clean_member_fields(name, color, avatar, birthday)
     values["role"] = member.role
+    values["pet_name"] = pet_name_text.strip()
+    if len(values["pet_name"]) > 20:
+        errors["pet_name"] = "Up to 20 characters."
     code = None
     if member.is_parent and (passcode or passcode_confirm):
         try:
@@ -350,6 +356,8 @@ def member_update(
     member.color = values["color"]
     for key, value in _member_extras(values).items():
         setattr(member, key, value)
+    if member.pet_kind and values["pet_name"] != pet_name(member):
+        member.pet_name = values["pet_name"] or None  # empty: back to the pet's own name
     if code:
         set_passcode(member, code)  # also clears any lockout
     bump_version(db)

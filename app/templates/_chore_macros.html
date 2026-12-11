@@ -1,10 +1,13 @@
 {# One chore for one day, as a slim row: name and reward on the left, a round button on the right.
    assigned_to: the person whose column/profile it's shown in (None on the Chores screen's open jobs).
    claimer: on a profile, open jobs get one "I did it" button for this person instead of everyone's.
-   back: the page to return to after tapping. #}
+   back: the page to return to after tapping.
+   stars: stars are on, so show what a kid earns and celebrate when they tap. #}
 {% from "_macros.html" import badge_content %}
-{% macro chore_card(inst, kids, today, assigned_to=None, claimer=None, back="/chores") -%}
+{% macro chore_card(inst, kids, today, assigned_to=None, claimer=None, back="/chores", stars=False) -%}
 {% set c = inst.chore %}
+{% set who = assigned_to or claimer %}
+{% set earns = stars and inst.stars and (not who or not who.is_parent) %}
 {% set color = assigned_to.color if assigned_to else (claimer.color if claimer else 'var(--accent)') %}
 {% set by = inst.done_by.name if inst.done_by and inst.member_id is none else "" %}
 <div class="chore chore-{{ inst.status }}" style="--member-color: {{ color }}">
@@ -12,6 +15,7 @@
     <span class="chore-title">{{ c.title }}</span>
     <span class="chore-sub">
       {% if inst.reward_cents %}<span class="coin">{{ inst.reward_cents | coin }}</span>{% endif %}
+      {% if earns %}<span class="star-chip">+{{ inst.stars }}&#11088;</span>{% endif %}
       {% if inst.day < today %}<span class="chore-late">from {{ inst.day.strftime('%a') }}</span>{% endif %}
       {% if inst.status == "approved" %}<span class="chore-note">Approved{% if by %} · {{ by }}{% endif %}</span>
       {% elif inst.status == "done" %}<span class="chore-note">{% if by %}{{ by }} · {% endif %}waiting for a parent</span>{% endif %}
@@ -25,14 +29,14 @@
       <button class="check-btn is-waiting" type="submit" aria-label="Undo {{ c.title }}" title="Tap to undo">&#8987;</button>
     </form>
   {% elif assigned_to or claimer %}
-    <form method="post" action="/chores/{{ inst.id }}/done">
+    <form method="post" action="/chores/{{ inst.id }}/done"{% if earns %} data-stars="{{ inst.stars }}"{% endif %}>
       <input type="hidden" name="next" value="{{ back }}">
       <input type="hidden" name="member_id" value="{{ (assigned_to or claimer).id }}">
       <button class="check-btn" type="submit" aria-label="{{ 'Mark done: ' if assigned_to else 'I did it: ' }}{{ c.title }}"
               title="{{ 'Mark done' if assigned_to else 'I did it' }}">&#10003;</button>
     </form>
   {% else %}
-    <form method="post" action="/chores/{{ inst.id }}/done" class="claim">
+    <form method="post" action="/chores/{{ inst.id }}/done" class="claim"{% if earns %} data-stars="{{ inst.stars }}"{% endif %}>
       <input type="hidden" name="next" value="{{ back }}">
       <span class="claim-label">Who did it?</span>
       {% for k in kids %}
@@ -45,7 +49,7 @@
 {%- endmacro %}
 
 {# Today's morning or bedtime steps for one person, as tap-to-tick pills. #}
-{% macro routine_block(r, member, back) -%}
+{% macro routine_block(r, member, back, stars=False) -%}
 <div class="routine" style="--member-color: {{ member.color }}">
   <div class="routine-label">
     <span aria-hidden="true">{{ "&#127749;" | safe if r.period == "morning" else "&#127769;" | safe }}</span>
@@ -53,7 +57,7 @@
   </div>
   <div class="routine-steps">
     {% for step, done in r.steps %}
-    <form method="post" action="/routines/{{ step.id }}/toggle">
+    <form method="post" action="/routines/{{ step.id }}/toggle"{% if stars and not done and not member.is_parent %} data-stars="1"{% endif %}>
       <input type="hidden" name="member_id" value="{{ member.id }}">
       <input type="hidden" name="period" value="{{ r.period }}">
       <input type="hidden" name="next" value="{{ back }}">

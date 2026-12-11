@@ -12,6 +12,7 @@ from app.house import upcoming
 from app.chores import balances, fmt_money, pending_approvals
 from app.models import Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep
 from app.services import active_members, get_household
+from app.stars import jar
 from app.timeutil import utcnow
 
 
@@ -35,9 +36,13 @@ def ago(when: datetime | None, now: datetime) -> str:
 
 def needs_you(db: Session) -> dict:
     accounts = list(db.scalars(select(GoogleAccount)))
+    household = get_household(db)
+    kids = [m for m in active_members(db) if not m.is_parent]
+    family_jar = jar(db, household, kids) if household.stars_on and kids else None
     return {
         "approvals": pending_approvals(db),
         "reconnect": [a for a in accounts if a.status == "reconnect"],
+        "jar": family_jar if family_jar and family_jar["full"] else None,
     }
 
 

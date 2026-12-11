@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
+{% from "_pets.html" import pet_picture %}
+{% block title %}{{ member.name }}'s pet · {{ household.name }}{% endblock %}
+{% block body_class %}wall{% endblock %}
+{% block body_attrs %}data-version="{{ household.data_version }}" style="--member-color: {{ member.color }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
+
+{% block content %}
+{{ wall_header(household, members, chips=False) }}
+
+<div class="today-bar">
+  <h1 class="pet-title">{% if pet.kind and not picking %}{{ member.name }}'s {{ pets[pet.kind][0] | lower }}{% else %}Pick your pet, {{ member.name }}!{% endif %}</h1>
+  <a class="btn" href="/">&times; Done</a>
+</div>
+
+<main class="pet-page">
+  {% if picking %}
+  <section class="pet-choices" aria-label="Pets">
+    {% for kind, (label, name) in pets.items() %}
+    <form method="post" action="/pets/{{ member.id }}">
+      <button class="pet-choice{% if kind == pet.kind %} is-current{% endif %}" type="submit" name="kind" value="{{ kind }}">
+        {{ pet_picture(kind, 1, member.color, 150, label) }}
+        <span class="pet-choice-name">{{ label }}</span>
+      </button>
+    </form>
+    {% endfor %}
+  </section>
+  <p class="pet-hint">Your pet grows and gets new things as you earn stars. {% if pet.kind %}Your stars stay the same if you switch.{% endif %}</p>
+  {% else %}
+  <section class="pet-stage">
+    {{ pet_picture(pet.kind, pet.level, member.color, 300, pet.name ~ ", level " ~ pet.level) }}
+    <div class="pet-stage-name">{{ pet.name }}</div>
+    <div class="pet-stage-level">Level {{ pet.level }} · {{ pet.stars }} &#11088; earned</div>
+    <div class="pet-bar big"><span style="width: {{ pet.pct }}%"></span></div>
+    <div class="pet-next">{{ pet.to_next }} more &#11088; &rarr; {{ pet.next_unlock }}</div>
+    <a class="btn ghost" href="/pets/{{ member.id }}?picking=1">Pick a different pet</a>
+  </section>
+  <section class="pet-side">
+    <h2>Coming up</h2>
+    <ol class="ladder">
+      {% for step in ladder %}
+      <li class="{{ 'got' if step.got }}"><span class="ladder-level">Level {{ step.level }}</span>
+        <span>{{ step.unlock }}</span><span class="ladder-stars">{% if step.got %}&#10003;{% else %}{{ step.stars }} &#11088;{% endif %}</span></li>
+      {% endfor %}
+    </ol>
+    {% if streaks %}
+    <h2>Streaks</h2>
+    <ul class="ladder">
+      {% for period, n in streaks.items() %}
+      <li><span>{{ "&#127749; Morning" | safe if period == "morning" else "&#127769; Bedtime" | safe }} routine</span>
+        <span class="ladder-stars">{% if n %}&#128293; {{ n }} day{{ "s" if n != 1 }}{% else %}start today!{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="pet-hint">Earn stars by doing chores and ticking your morning and bedtime steps.</p>
+  </section>
+  {% endif %}
+</main>
+
+{{ wall_nav('today', members) }}
+{% endblock %}
+
+{% block scripts %}{{ wall_scripts() }}{% endblock %}

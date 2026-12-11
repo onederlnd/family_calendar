@@ -27,6 +27,14 @@
     {% if errors.birthday %}<p class="field-error">{{ errors.birthday }}</p>{% else %}<p class="hint">The wall celebrates on the day, and says when one is coming up.</p>{% endif %}
   </label>
 
+  {% if member and not member.is_parent and member.pet_kind %}
+  <label class="field">
+    <span>Pet's name</span>
+    <input type="text" name="pet_name" value="{{ values.pet_name or '' }}" maxlength="20">
+    {% if errors.pet_name %}<p class="field-error">{{ errors.pet_name }}</p>{% else %}<p class="hint">{{ values.name }} picks their pet on the wall: tap the pet on their card.</p>{% endif %}
+  </label>
+  {% endif %}
+
   {% if is_parent_role %}
   {{ passcode_fields(errors.passcode, optional=not is_new) }}
   {% endif %}

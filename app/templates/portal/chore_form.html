@@ -22,6 +22,14 @@
     {% if errors.reward %}<p class="field-error">{{ errors.reward }}</p>{% else %}<p class="hint">Leave empty for a chore that doesn't pay. Money is added once a parent approves.</p>{% endif %}
   </label>
 
+  {% if household_stars %}
+  <label class="field">
+    <span>Stars</span>
+    <input type="number" name="stars" value="{{ values.stars }}" min="0" max="10" inputmode="numeric" class="short">
+    {% if errors.stars %}<p class="field-error">{{ errors.stars }}</p>{% else %}<p class="hint">What a kid earns the moment they tap done. Bigger jobs, more stars.</p>{% endif %}
+  </label>
+  {% else %}<input type="hidden" name="stars" value="{{ values.stars }}">{% endif %}
+
   <fieldset class="field">
     <legend>Who</legend>
     <div class="who-picker">

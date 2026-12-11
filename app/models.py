@@ -39,6 +39,15 @@ AVATARS: list[str] = [
 AVATAR_IMAGES: dict[str, str] = {"husky": "Brown husky"}
 AVATAR_CHOICES = set(AVATARS) | {f"img:{name}" for name in AVATAR_IMAGES}
 
+# Pets a kid can pick, with the name they start with (a parent can rename them).
+PETS: dict[str, tuple[str, str]] = {
+    "puppy": ("Puppy", "Biscuit"),
+    "kitten": ("Kitten", "Whiskers"),
+    "bunny": ("Bunny", "Clover"),
+    "fish": ("Fish", "Bubbles"),
+    "dragon": ("Dragon", "Ember"),
+}
+
 MORNING = "morning"
 BEDTIME = "bedtime"
 BOTH = "both"  # a routine step done morning and bedtime, like brushing teeth
@@ -81,6 +90,13 @@ class Household(Base):
     tonight_note_until: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     # The open Guests screen (no code): one optional "Good to know" note beside the Wi-Fi.
     good_to_know: Mapped[str | None] = mapped_column(Text, default=None)
+    # Stars and pets for kids (app/stars.py). The family jar fills with every kid's stars from
+    # jar_base (the family's star total when this jar started) up to jar_goal.
+    stars_on: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    star_sound: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    jar_goal: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
+    jar_reward: Mapped[str] = mapped_column(String(60), default="A family treat", server_default="A family treat")
+    jar_base: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 
@@ -103,6 +119,9 @@ class Member(Base):
     # For the babysitter page: bedtime ("HH:MM") and allergies, medicine and the like.
     bedtime: Mapped[str | None] = mapped_column(String(5), default=None)
     care_notes: Mapped[str | None] = mapped_column(Text, default=None)
+    # A kid's pet, which grows with their stars: one of PETS, or None until they pick one.
+    pet_kind: Mapped[str | None] = mapped_column(String(10), default=None)
+    pet_name: Mapped[str | None] = mapped_column(String(20), default=None)
     # Removed members are deactivated rather than deleted, so their chore and
     # money history (later steps) stays intact.
     active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -263,6 +282,7 @@ class Chore(Base):
     household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(100))
     reward_cents: Mapped[int] = mapped_column(Integer, default=0)
+    stars: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # earned when done
     schedule: Mapped[str] = mapped_column(String(10), default=DAILY)  # once | daily | weekly
     # Weekly chores: days as digits, Monday=0 ... Sunday=6, e.g. "024" = Mon, Wed, Fri.
     weekdays: Mapped[str] = mapped_column(String(7), default="")
@@ -300,6 +320,7 @@ class ChoreInstance(Base):
     )
     # Reward fixed when the day's chore is created, so later edits don't change it.
     reward_cents: Mapped[int] = mapped_column(Integer, default=0)
+    stars: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     status: Mapped[str] = mapped_column(String(10), default=TODO)  # todo | done | approved
     done_by_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="SET NULL"), default=None)
     done_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)

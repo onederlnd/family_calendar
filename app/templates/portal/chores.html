@@ -60,6 +60,7 @@
         <span class="member-name">{{ c.title }}
           <span class="hint-line block">{{ c.assignees | map(attribute="name") | join(", ") if c.assignees else "Open job, anyone" }} · {{ schedule_text(c) }}</span>
         </span>
+        {% if household.stars_on and c.stars %}<span class="tag star-tag">+{{ c.stars }}&#11088;</span>{% endif %}
         {% if c.reward_cents %}<span class="tag money-tag">{{ c.reward_cents | money }}</span>{% endif %}
         <span class="chev" aria-hidden="true">&rsaquo;</span>
       </a>
@@ -69,5 +70,36 @@
   {% else %}
   <p class="hint-line">No chores yet. Tap <strong>Add chore</strong>, and it appears on the wall's Chores screen on the days it's due.</p>
   {% endif %}
+</section>
+
+<section class="card" id="stars">
+  <h2>Stars &amp; family jar</h2>
+  <p class="hint-line">Kids earn stars for chores and routine steps. Stars grow their pet and fill the family jar;
+    when it's full, everyone gets the treat. Stars never go down, except when a chore is undone.</p>
+  {% if household.stars_on and jar.goal %}
+  <div class="jar-progress">
+    <strong>{{ jar.filled }} of {{ jar.goal }} &#11088;</strong> toward {{ jar.reward }}{% if jar.full %} &mdash; the jar is full! &#127881;{% endif %}
+    <span class="jar-bar"><span style="width: {{ jar.pct }}%"></span></span>
+  </div>
+  <form method="post" action="/portal/stars/new-jar"{% if not jar.full %} data-confirm="Empty the jar and start over? The stars in it now won't count toward the next one."{% endif %}>
+    <button class="btn{% if jar.full %} primary{% endif %}" type="submit">{{ "Start a new jar" if jar.full else "Start over" }}</button>
+  </form>
+  {% endif %}
+  {% set sv = star_values if star_values is defined else {"jar_goal": household.jar_goal, "jar_reward": household.jar_reward} %}
+  <form method="post" action="/portal/stars" class="form">
+    <label class="check"><input type="checkbox" name="stars_on" value="1" {% if household.stars_on %}checked{% endif %}> Stars and pets on the wall</label>
+    <label class="check"><input type="checkbox" name="star_sound" value="1" {% if household.star_sound %}checked{% endif %}> A little chime when a kid earns stars (quiet during night hours)</label>
+    <label class="field">
+      <span>Stars to fill the jar</span>
+      <input type="number" name="jar_goal" value="{{ sv.jar_goal }}" min="10" max="5000" inputmode="numeric" class="short">
+      {% if star_errors.jar_goal %}<p class="field-error">{{ star_errors.jar_goal }}</p>{% else %}<p class="hint">Around 100 is a week or two for two kids.</p>{% endif %}
+    </label>
+    <label class="field">
+      <span>When it's full, the family gets</span>
+      <input type="text" name="jar_reward" value="{{ sv.jar_reward }}" maxlength="60" placeholder="Pizza and movie night">
+      {% if star_errors.jar_reward %}<p class="field-error">{{ star_errors.jar_reward }}</p>{% endif %}
+    </label>
+    <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+  </form>
 </section>
 {% endblock %}

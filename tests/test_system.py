@@ -141,7 +141,8 @@ def test_backups_need_the_portal(client, settings, parent):
 
 def test_screen_settings_default_off(client):
     assert client.get("/api/screen").json() == {
-        "timezone": "America/New_York", "night": {"enabled": False, "start": "21:30", "end": "06:30"}}
+        "timezone": "America/New_York", "night": {"enabled": False, "start": "21:30", "end": "06:30"},
+        "star_sound": True}
 
 
 def test_parent_sets_night_mode(client, parent):

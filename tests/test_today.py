@@ -1,6 +1,7 @@
 """The wall's Today board (a sticker card per person) and the fridge-notes week."""
 
-from datetime import datetime
+import sqlite3
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 GREEN, BLUE, PINK = "#2f6f5e", "#2563eb", "#db2777"
@@ -49,15 +50,128 @@ def test_a_card_for_everyone_with_their_own_events(client):
         assert nav in html
 
 
-def test_chore_stars_and_routine(client):
-    setup(client)
-    for title in ["Make bed", "Feed cat", "Set table"]:
-        client.post("/portal/chores/new", data={"title": title, "reward": "", "assignee_ids": "2", "schedule": "daily"})
+def add_chores(client, *titles, stars=None):
+    for title in titles:
+        data = {"title": title, "reward": "", "assignee_ids": "2", "schedule": "daily"}
+        if stars is not None:
+            data["stars"] = str(stars)
+        client.post("/portal/chores/new", data=data)
     client.get("/chores")
+
+
+def test_kid_card_has_chores_to_tap_and_stars_today(client):
+    setup(client)
+    add_chores(client, "Make bed", "Feed cat", "Set table")
     client.post("/chores/1/done")
     sam = card(client.get("/").text, "Sam")
-    assert sam.count("star on") == 1 and sam.count('class="star"') == 2 and "2 to go" in sam
-    assert "star" not in card(client.get("/").text, "Kim")  # no chores, no stars
+    assert "&#10003; Make bed" in sam  # done
+    assert sam.count('data-stars="1"') == 2 and "+1&#11088;" in sam  # two left to tap, a star each
+    assert "&#11088; 1 today" in sam
+    assert 'href="/pets/2"' in sam and "Pick a pet!" in sam
+    alex = card(client.get("/").text, "Alex")
+    assert "pet-panel" not in alex and "today</span>" not in alex  # parents' cards stay simple
+
+
+def test_picking_a_pet_and_growing_it(client):
+    setup(client)
+    assert "Pick your pet, Sam!" in client.get("/pets/2").text
+    client.post("/pets/2", data={"kind": "puppy"})
+    client.post("/pets/2", data={"kind": "nonsense"})  # ignored
+    sam = card(client.get("/").text, "Sam")
+    assert "Biscuit" in sam and "Level 1" in sam and "10 more &#11088;" in sam
+    add_chores(client, "Big job", stars=10)
+    client.post("/chores/1/done")
+    sam = card(client.get("/").text, "Sam")
+    assert "Level 2" in sam and "&rarr; a ball" in sam
+    page = client.get("/pets/2").text
+    assert "Biscuit" in page and "10 &#11088; earned" in page
+    client.post("/pets/2", data={"kind": "fish"})  # switching keeps the stars, takes the new pet's name
+    assert "Bubbles" in card(client.get("/").text, "Sam") and "Level 2" in card(client.get("/").text, "Sam")
+    client.post("/chores/1/undo")  # undoing a chore takes its stars back
+    assert "Level 1" in card(client.get("/").text, "Sam")
+
+
+def test_no_pet_page_for_parents(client):
+    setup(client)
+    assert client.get("/pets/1").status_code == 404
+    assert client.post("/pets/1", data={"kind": "puppy"}).status_code == 404
+
+
+def test_levels():
+    from app.stars import level_for, stars_for_level, unlock_at
+    assert [level_for(n) for n in (0, 9, 10, 25, 45, 70, 99, 100, 140)] == [1, 1, 2, 3, 4, 5, 5, 6, 7]
+    assert stars_for_level(8) == 180
+    assert unlock_at("fish", 4) == "a castle" and unlock_at("puppy", 4) == "a cozy bed" and unlock_at("puppy", 9) == "a sparkle"
+
+
+def test_bedtime_streak(client, settings):
+    setup(client)
+    client.post("/portal/routines/new", data={"title": "Pajamas", "periods": "bedtime", "member_ids": "2"})
+    t = today()
+    with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
+        for back in (1, 2, 3, 5):  # three nights in a row, then a gap
+            conn.execute("INSERT INTO routine_check (step_id, member_id, day, period) VALUES (1, 2, ?, 'bedtime')",
+                         ((t - timedelta(days=back)).isoformat(),))
+    from app.db import make_engine
+    from sqlalchemy.orm import Session
+    from app.models import Member
+    from app.stars import best_streak, streaks
+    with Session(make_engine(settings.database_url)) as db:
+        sam = db.get(Member, 2)
+        found = streaks(db, sam, t)
+        assert found == {"bedtime": 3}  # tonight isn't done yet, but the streak isn't broken either
+        assert best_streak(found) == ("bedtime", 3)
+        assert best_streak({"bedtime": 1}) is None
+
+
+def test_family_jar_fills_and_starts_again(client):
+    setup(client)
+    client.post("/portal/stars", data={"stars_on": "1", "star_sound": "1", "jar_goal": "10", "jar_reward": "Pizza night"})
+    add_chores(client, "Big job", stars=10)
+    html = client.get("/").text
+    assert "0 of 10 &#11088;" in html and "Pizza night" in html
+    client.post("/chores/1/done")
+    html = client.get("/").text
+    assert "Jar full!" in html
+    home = client.get("/portal").text
+    assert "family jar</strong> is full" in home and "/portal/stars/new-jar" in home
+    client.post("/portal/stars/new-jar")
+    assert "0 of 10 &#11088;" in client.get("/").text
+    assert "family jar</strong> is full" not in client.get("/portal").text
+
+
+def test_star_settings_are_checked_and_can_turn_it_all_off(client):
+    setup(client)
+    resp = client.post("/portal/stars", data={"stars_on": "1", "jar_goal": "3", "jar_reward": ""})
+    assert resp.status_code == 400 and "from 10 to 5000" in resp.text and "Say what the family gets" in resp.text
+    client.post("/portal/stars", data={"jar_goal": "100", "jar_reward": "Treat"})  # stars_on unticked
+    add_chores(client, "Make bed")
+    html = client.get("/").text
+    assert "pet-panel" not in html and "Family jar" not in html and 'data-stars' not in html
+    assert client.get("/pets/2").status_code == 404
+    assert client.get("/api/screen").json()["star_sound"] is False
+    assert "+1&#11088;" not in client.get("/chores").text
+
+
+def test_chore_stars_must_be_0_to_10(client):
+    setup(client)
+    resp = client.post("/portal/chores/new", data={"title": "Huge", "reward": "", "stars": "11",
+                                                     "assignee_ids": "2", "schedule": "daily"})
+    assert resp.status_code == 400 and "Pick 0 to 10 stars" in resp.text
+    add_chores(client, "Huge", stars=5)
+    assert "+5&#11088;" in client.get("/chores").text
+    assert 'name="stars" value="5"' in client.get("/portal/chores/1").text
+
+
+def test_parent_can_rename_the_pet(client, settings):
+    setup(client)
+    assert 'name="pet_name"' not in client.get("/portal/members/2").text  # no pet yet
+    client.post("/pets/2", data={"kind": "kitten"})
+    assert 'name="pet_name" value="Whiskers"' in client.get("/portal/members/2").text
+    client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "pet_name": "Mittens"})
+    assert "Mittens" in card(client.get("/").text, "Sam")
+    client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "pet_name": ""})  # back to its own name
+    assert "Whiskers" in card(client.get("/").text, "Sam")
 
 
 def test_week_is_its_own_page_and_returns_to_today_on_the_wall(client):

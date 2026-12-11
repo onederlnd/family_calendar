@@ -109,3 +109,31 @@ def test_old_welcome_boxes_merge_into_good_to_know(tmp_path):
     command.downgrade(alembic_config(url), "ffce03a414f8")  # and back, keeping the text
     with sqlite3.connect(db) as conn:
         assert conn.execute("SELECT where_things FROM household").fetchone()[0].startswith("Hi!")
+
+
+def test_first_family_jar_starts_empty(tmp_path):
+    db = tmp_path / "old.db"
+    url = f"sqlite:///{db}"
+    command.upgrade(alembic_config(url), "50cb79be21a9")  # before stars
+    with sqlite3.connect(db) as conn:
+        conn.executescript("""
+        INSERT INTO household (id,name,timezone,created_at,data_version) VALUES (1,'F','UTC','2026-01-01',0);
+        INSERT INTO member (id,household_id,name,color,role,failed_attempts,sort_order,active,created_at)
+          VALUES (1,1,'Sam','#2563eb','kid',0,0,1,'2026-01-01'), (2,1,'Mom','#2f6f5e','parent',0,1,1,'2026-01-01');
+        INSERT INTO chore (id,household_id,title,reward_cents,schedule,weekdays,active,created_at)
+          VALUES (1,1,'Feed dog',0,'daily','',1,'2026-01-01');
+        INSERT INTO chore_instance (id,chore_id,day,member_id,reward_cents,status,done_by_id) VALUES
+          (10,1,'2026-12-09',1,0,'approved',1), (11,1,'2026-12-10',1,0,'done',1),
+          (12,1,'2026-12-11',1,0,'todo',NULL), (13,1,'2026-12-10',NULL,0,'done',2);
+        INSERT INTO routine_step (id,household_id,title,period,sort_order,created_at)
+          VALUES (1,1,'Brush teeth','both',0,'2026-01-01');
+        INSERT INTO routine_check (step_id,member_id,day,period) VALUES
+          (1,1,'2026-12-10','morning'), (1,1,'2026-12-10','bedtime'), (1,2,'2026-12-10','morning');
+        """)
+
+    upgrade_database(url)
+
+    with sqlite3.connect(db) as conn:
+        # Sam's 2 chores and 2 routine ticks count; the parent's don't, nor the undone chore.
+        assert conn.execute("SELECT jar_base, jar_goal, stars_on FROM household").fetchone() == (4, 100, 1)
+        assert conn.execute("SELECT stars FROM chore").fetchone() == (1,)

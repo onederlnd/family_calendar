@@ -59,19 +59,19 @@
     <a class="profile-alert" href="/portal/chores">{{ to_approve }} chore{{ 's' if to_approve != 1 }} waiting for approval &rsaquo;</a>
     {% endif %}
 
-    {% if routine %}{{ routine_block(routine, member, here) }}{% endif %}
+    {% if routine %}{{ routine_block(routine, member, here, stars=household.stars_on) }}{% endif %}
 
     {% if chores or open_jobs or not member.is_parent %}
     <h2>Today's chores</h2>
     <div class="chore-list">
-      {% for inst in chores %}{{ chore_card(inst, [], today, member, back=here) }}{% else %}
+      {% for inst in chores %}{{ chore_card(inst, [], today, member, back=here, stars=household.stars_on) }}{% else %}
       <p class="agenda-none">No chores today.</p>
       {% endfor %}
     </div>
     {% if open_jobs %}
     <h2>Up for grabs</h2>
     <div class="chore-list">
-      {% for inst in open_jobs %}{{ chore_card(inst, [], today, None, claimer=member, back=here) }}{% endfor %}
+      {% for inst in open_jobs %}{{ chore_card(inst, [], today, None, claimer=member, back=here, stars=household.stars_on) }}{% endfor %}
     </div>
     {% endif %}
     {% endif %}

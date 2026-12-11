@@ -24,6 +24,7 @@ from app.models import (
     SavingsGoal,
 )
 from app.services import active_members, bump_version, get_active_member, get_household
+from app.stars import jar, start_new_jar
 
 router = APIRouter()
 
@@ -37,7 +38,11 @@ NOTICES = {
     "recorded": ("Recorded.", "ok"),
     "goal_saved": ("Savings goal saved.", "ok"),
     "goal_removed": ("Savings goal removed.", "ok"),
+    "stars_saved": ("Saved.", "ok"),
+    "new_jar": ("A new family jar has started. Have fun!", "ok"),
 }
+
+MAX_CHORE_STARS = 10
 
 
 def _ctx(request: Request, parent: Member, **extra) -> dict:
@@ -66,8 +71,60 @@ def chores_home(
             pending=pending_approvals(db),
             schedule_text=schedule_text,
             notice=NOTICES.get(notice or ""),
+            household=get_household(db),
+            jar=_jar(db),
+            star_errors={},
         ),
     )
+
+
+def _jar(db: Session) -> dict:
+    return jar(db, get_household(db), [m for m in active_members(db) if not m.is_parent])
+
+
+# ---------- Stars and the family jar ----------
+
+
+@router.post("/portal/stars")
+def stars_save(
+    request: Request,
+    stars_on: str = Form(""),
+    star_sound: str = Form(""),
+    jar_goal: str = Form(""),
+    jar_reward: str = Form(""),
+    parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
+):
+    household = get_household(db)
+    errors = {}
+    goal = int(jar_goal) if jar_goal.strip().isdigit() else 0
+    if not 10 <= goal <= 5000:
+        errors["jar_goal"] = "Pick a number of stars from 10 to 5000."
+    reward = jar_reward.strip()
+    if not 1 <= len(reward) <= 60:
+        errors["jar_reward"] = "Say what the family gets (up to 60 characters)."
+    if errors:
+        chores = list(db.scalars(select(Chore).where(Chore.active.is_(True)).order_by(Chore.title)))
+        return render(request, "portal/chores.html", _ctx(
+            request, parent, chores=chores, pending=pending_approvals(db), schedule_text=schedule_text,
+            notice=None, household=household, jar=_jar(db), star_errors=errors,
+            star_values={"jar_goal": jar_goal, "jar_reward": jar_reward},
+        ), status_code=400)
+    household.stars_on = bool(stars_on)
+    household.star_sound = bool(star_sound)
+    household.jar_goal = goal
+    household.jar_reward = reward
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/chores?notice=stars_saved#stars")
+
+
+@router.post("/portal/stars/new-jar")
+def stars_new_jar(parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    start_new_jar(db, get_household(db), [m for m in active_members(db) if not m.is_parent])
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/chores?notice=new_jar#stars")
 
 
 def _pending_or_404(db: Session, instance_id: int) -> ChoreInstance:
@@ -117,10 +174,11 @@ def approve_all(next: str = Form(""), parent: Member = Depends(require_parent), 
 
 def _chore_values(chore: Chore | None, today: date) -> dict:
     if chore is None:
-        return {"title": "", "reward": "", "assignee_ids": [], "schedule": DAILY, "weekdays": [], "due_date": today.isoformat()}
+        return {"title": "", "reward": "", "stars": "1", "assignee_ids": [], "schedule": DAILY, "weekdays": [], "due_date": today.isoformat()}
     return {
         "title": chore.title,
         "reward": f"{chore.reward_cents / 100:.2f}" if chore.reward_cents else "",
+        "stars": str(chore.stars),
         "assignee_ids": [str(m.id) for m in chore.assignees],
         "schedule": chore.schedule,
         "weekdays": list(chore.weekdays),
@@ -132,6 +190,7 @@ def _parse_chore(db: Session, form) -> tuple[dict, dict, dict]:
     values = {
         "title": (form.get("title") or "").strip(),
         "reward": (form.get("reward") or "").strip(),
+        "stars": (form.get("stars") or "1").strip(),
         "assignee_ids": [v for v in form.getlist("assignee_ids") if v],
         "schedule": form.get("schedule") or DAILY,
         "weekdays": [d for d in form.getlist("weekdays") if d in "0123456" and len(d) == 1],
@@ -145,6 +204,10 @@ def _parse_chore(db: Session, form) -> tuple[dict, dict, dict]:
         fields["reward_cents"] = parse_money(values["reward"] or "0", allow_zero=True)
     except ValueError as e:
         errors["reward"] = str(e)
+    if values["stars"].isdigit() and int(values["stars"]) <= MAX_CHORE_STARS:
+        fields["stars"] = int(values["stars"])
+    else:
+        errors["stars"] = f"Pick 0 to {MAX_CHORE_STARS} stars."
     people = []
     for value in values["assignee_ids"]:
         member = get_active_member(db, int(value)) if value.isdigit() else None
@@ -180,6 +243,7 @@ def _chore_form(request, parent, db, chore, values, errors, status_code=200):
             errors=errors,
             members=active_members(db),
             weekdays=WEEKDAYS,
+            household_stars=get_household(db).stars_on,
         ),
         status_code=status_code,
     )

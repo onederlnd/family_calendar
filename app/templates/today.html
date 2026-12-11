@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import avatar %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
+{% from "_pets.html" import pet_picture %}
 {% block title %}{{ household.name }}{% endblock %}
 {% block body_class %}wall{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% endblock %}
@@ -19,17 +20,65 @@
     <a class="family-ev" href="/chores">&#129689; {{ open_jobs }} job{{ "s" if open_jobs != 1 }} up for grabs</a>
     {% endif %}
   </div>
-  <a class="btn primary" href="/events/new?day={{ today.isoformat() }}&next=/">+ Add event</a>
+  <div class="today-right">
+    {% if jar %}
+    <div class="jar{% if jar.full %} is-full{% endif %}" role="img" aria-label="Family jar: {{ jar.filled }} of {{ jar.goal }} stars for {{ jar.reward }}">
+      <svg class="jar-pic" width="38" height="46" viewBox="0 0 40 48" aria-hidden="true">
+        <defs><clipPath id="jar-inside"><path d="M7 10 h26 a4 4 0 0 1 4 4 v28 a5 5 0 0 1 -5 5 h-24 a5 5 0 0 1 -5 -5 v-28 a4 4 0 0 1 4 -4z"/></clipPath></defs>
+        <rect x="9" y="2" width="22" height="6" rx="2" fill="#ba7517"/>
+        <path d="M7 10 h26 a4 4 0 0 1 4 4 v28 a5 5 0 0 1 -5 5 h-24 a5 5 0 0 1 -5 -5 v-28 a4 4 0 0 1 4 -4z" fill="#fff"/>
+        {% set fill_top = 47 - (37 * jar.pct / 100) %}
+        <rect x="0" y="{{ fill_top }}" width="40" height="48" fill="#fac775" clip-path="url(#jar-inside)"/>
+        {% if jar.pct >= 25 %}<text x="11" y="42" font-size="9" fill="#ba7517">&#9733;</text>{% endif %}
+        {% if jar.pct >= 50 %}<text x="22" y="36" font-size="9" fill="#ba7517">&#9733;</text>{% endif %}
+        {% if jar.pct >= 75 %}<text x="13" y="27" font-size="8" fill="#ba7517">&#9733;</text>{% endif %}
+        <path d="M7 10 h26 a4 4 0 0 1 4 4 v28 a5 5 0 0 1 -5 5 h-24 a5 5 0 0 1 -5 -5 v-28 a4 4 0 0 1 4 -4z" fill="none" stroke="#d9cdb8" stroke-width="2"/>
+      </svg>
+      <div class="jar-text">
+        {% if jar.full %}
+        <strong>Jar full! &#127881;</strong>
+        <span>{{ jar.reward }}</span>
+        {% else %}
+        <strong>{{ jar.filled }} of {{ jar.goal }} &#11088;</strong>
+        <span>Family jar &rarr; {{ jar.reward }}</span>
+        <span class="jar-bar"><span style="width: {{ jar.pct }}%"></span></span>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    <a class="btn primary" href="/events/new?day={{ today.isoformat() }}&next=/">+ Add event</a>
+  </div>
 </div>
 
-<main class="sticker-board{% if cards | length > 4 %} two-rows{% endif %}">
+{% set wide = cards | selectattr("game") | list | length %}
+<main class="sticker-board{% if cards | length > 4 %} two-rows{% endif %}"
+      {% if wide and cards | length <= 4 %}style="--cols: {% for c in cards %}minmax(0, {{ '1.35fr' if c.game else '1fr' }}) {% endfor %}"{% endif %}>
   {% for c in cards %}
   {% set m = c.member %}
   <section class="sticker" style="--member-color: {{ m.color }}" aria-label="{{ m.name }}'s day">
     <a class="sticker-head" href="/people/{{ m.id }}">
       {{ avatar(m, "lg") }}
       <span class="sticker-name">{{ m.name }}{% if c.birthday %} &#127874;{% endif %}</span>
+      {% if c.game and c.stars_today %}<span class="stars-today">&#11088; {{ c.stars_today }} today</span>{% endif %}
     </a>
+    {% if c.game %}
+    {% set p = c.pet %}
+    {% if p.kind %}
+    <a class="pet-panel" href="/pets/{{ m.id }}">
+      {{ pet_picture(p.kind, p.level, m.color, 72, p.name ~ ", level " ~ p.level) }}
+      <span class="pet-info">
+        <span class="pet-name">{{ p.name }} <span class="pet-level">· Level {{ p.level }}</span></span>
+        <span class="pet-bar"><span style="width: {{ p.pct }}%"></span></span>
+        <span class="pet-next">{{ p.to_next }} more &#11088; &rarr; {{ p.next_unlock }}</span>
+      </span>
+    </a>
+    {% else %}
+    <a class="pet-panel pet-pick" href="/pets/{{ m.id }}">
+      <span class="pet-egg" aria-hidden="true">&#129370;</span>
+      <span class="pet-info"><span class="pet-name">Pick a pet!</span><span class="pet-next">It grows with your stars</span></span>
+    </a>
+    {% endif %}
+    {% endif %}
     <div class="sticker-body">
       {% if c.birthday %}<p class="sticker-note">Happy birthday!</p>{% endif %}
       {% for item in c["items"] %}
@@ -41,7 +90,28 @@
       {% if not c.birthday %}<p class="sticker-free">Free day! &#127880;</p>{% endif %}
       {% endfor %}
     </div>
-    {% if c.chores_done or c.chores_left or c.routine %}
+    {% if c.game %}
+    {% if c.chores %}
+    <div class="chore-pills">
+      {% for inst in c.chores %}
+      {% if inst.status == "todo" %}
+      <form method="post" action="/chores/{{ inst.id }}/done" data-stars="{{ inst.stars }}">
+        <input type="hidden" name="member_id" value="{{ m.id }}"><input type="hidden" name="next" value="/">
+        <button class="chore-pill" type="submit" aria-label="Mark done: {{ inst.chore.title }}">{{ inst.chore.title }}{% if inst.stars %} <span class="pill-stars">+{{ inst.stars }}&#11088;</span>{% endif %}</button>
+      </form>
+      {% else %}
+      <span class="chore-pill is-done">&#10003; {{ inst.chore.title }}</span>
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if c.streak or c.routine %}
+    <a class="sticker-foot" href="/people/{{ m.id }}">
+      {% if c.streak %}<span class="streak">&#128293; {{ c.streak[1] }}-{{ "night bedtime" if c.streak[0] == "bedtime" else "morning" }} streak</span>{% endif %}
+      {% if c.routine %}<span class="sticker-routine">{{ "&#127749;" | safe if c.routine.period == "morning" else "&#127769;" | safe }} {{ c.routine.done }} of {{ c.routine.total }}</span>{% endif %}
+    </a>
+    {% endif %}
+    {% elif c.chores_done or c.chores_left or c.routine %}
     <a class="sticker-foot" href="/people/{{ m.id }}">
       {% if c.chores_done or c.chores_left %}
       <span class="stars" aria-label="{{ c.chores_done }} chores done, {{ c.chores_left }} to go">

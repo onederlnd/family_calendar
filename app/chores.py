@@ -125,7 +125,8 @@ def ensure_instances(db: Session, day: date) -> None:
                 if key in existing or not is_due(chore, day):
                     continue
                 when = day
-            db.add(ChoreInstance(chore_id=chore.id, day=when, member_id=member_id, reward_cents=chore.reward_cents))
+            db.add(ChoreInstance(chore_id=chore.id, day=when, member_id=member_id, reward_cents=chore.reward_cents,
+                                         stars=chore.stars))
             added = True
     if added:
         db.commit()

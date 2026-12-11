@@ -28,8 +28,9 @@ device mode with a custom size such as 1280×800 (landscape) or 800×1280 (portr
 
 ## Calendar
 
-- The wall opens on **Today**: a card in each person's color with their events, chore
-  stars and bedtime or morning routine, plus a row for whole-family events.
+- The wall opens on **Today**: a card in each person's color with their events, plus a row
+  for whole-family events. Kids' cards also show their pet, today's stars, chores to tap and
+  their morning or bedtime routine.
 - **Week** shows 7 days starting today as notes on the fridge. Use ‹ › to move a week at a
   time; on the wall it drifts back to Today after 3 minutes untouched.
 - Tap a day's header for the day view, an event to edit or delete it, or **+ Add event**.
@@ -73,6 +74,20 @@ Two-way sync with family members' Google calendars. Setup (about 10 minutes, onc
 - **Parents → Money** shows balances and history. The app doesn't move money: pay kids
   however you like, then **Record payout** so the balance goes down. Bonuses, corrections
   and a savings goal per kid are there too.
+
+## Stars, pets and the family jar
+
+- Kids earn stars the moment they tap a chore done (each chore says how many: 0–10, set on
+  the chore) and one star for each morning or bedtime step. A "+2⭐" pops up with confetti
+  and a soft chime. Undoing a chore takes its stars back; nothing else ever takes stars away.
+- Each kid picks a pet on the wall (tap **Pick a pet!** on their Today card): a puppy, kitten,
+  bunny, fish or dragon. It grows with their stars and gets a scarf, a ball, a bed, a party hat,
+  a crown, then sparkles. Tap the pet to see what's next and their routine streaks.
+  Parents can rename a pet under **Parents → Family**.
+- The **family jar** at the top of Today fills with every kid's stars toward a treat. When
+  it's full, **Needs you** on the parent portal says so; start a new jar once you've had it.
+- Settings are under **Parents → Chores → Stars & family jar**: the jar's size and treat,
+  the chime (always quiet during night hours), and turning stars and pets off altogether.
 
 ## Profiles
 

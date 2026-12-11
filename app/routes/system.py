@@ -33,7 +33,8 @@ def _ctx(request: Request, parent: Member, **extra) -> dict:
 def screen_settings(db: Session = Depends(get_db)):
     """The wall checks this to know when to go dark."""
     h = get_household(db)
-    return {"timezone": h.timezone, "night": {"enabled": h.night_enabled, "start": h.night_start, "end": h.night_end}}
+    return {"timezone": h.timezone, "night": {"enabled": h.night_enabled, "start": h.night_start, "end": h.night_end},
+            "star_sound": h.stars_on and h.star_sound}
 
 
 @router.get("/portal/screen")
