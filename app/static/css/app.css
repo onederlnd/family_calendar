@@ -891,16 +891,9 @@ html.kiosk body { -webkit-touch-callout: none; }
 .kid-fields-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; }
 .field.grow { flex: 1; }
 
-/* ---------- Welcome screen and babysitter page ---------- */
+/* ---------- Guests screen and babysitter page ---------- */
 .guest-col { display: flex; flex-direction: column; gap: 1rem; }
-.welcome-message { font-size: 1.15rem; font-weight: 700; margin: 0 0 0.8rem; white-space: pre-line; }
-.sitter-btn { width: 100%; justify-content: center; }
-.note-form { display: flex; flex-direction: column; gap: 0.5rem; }
-.note-form input, .note-form textarea {
-  font: inherit; border: 2px solid var(--line); border-radius: 14px; padding: 0.6rem 0.8rem; background: #fff; color: var(--ink);
-}
-.note-form .btn { align-self: flex-start; }
-.guest-note-text { font-weight: 600; white-space: pre-line; margin: 0.15rem 0; }
+.sitter-btn { width: 100%; justify-content: center; box-shadow: var(--soft-shadow); }
 .sitter-avatar { --member-color: #8b6f47; }
 .sitter-page .emergency { margin-bottom: 1rem; }
 .tonight-note { background: #fff1d6; border-radius: var(--radius); padding: 0.9rem 1.1rem; margin-bottom: 1rem; }

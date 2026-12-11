@@ -79,11 +79,8 @@ class Household(Base):
     # A note for tonight's sitter ("Pizza money's on the counter"); hidden after tonight_note_until.
     tonight_note: Mapped[str | None] = mapped_column(Text, default=None)
     tonight_note_until: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
-    # The open Welcome screen (no code): things any guest can see.
-    welcome_message: Mapped[str | None] = mapped_column(Text, default=None)
-    where_things: Mapped[str | None] = mapped_column(Text, default=None)
-    how_things: Mapped[str | None] = mapped_column(Text, default=None)
-    pet_notes: Mapped[str | None] = mapped_column(Text, default=None)
+    # The open Guests screen (no code): one optional "Good to know" note beside the Wi-Fi.
+    good_to_know: Mapped[str | None] = mapped_column(Text, default=None)
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 
@@ -471,15 +468,3 @@ class SitterSession(Base):
 
     sitter: Mapped[Sitter] = relationship(lazy="joined")
 
-
-class GuestNote(Base):
-    """A note a guest left on the Welcome screen; shows in the parent portal's Needs you."""
-
-    __tablename__ = "guest_note"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
-    name: Mapped[str | None] = mapped_column(String(40), default=None)
-    text: Mapped[str] = mapped_column(String(500))
-    seen: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

@@ -99,7 +99,7 @@ calendar set to that person. Events naming nobody on a shared calendar are "Fami
   top ("34° and snowy · Bundle up! Up to 38° today"). It comes from Open-Meteo: free, no
   account, and only the town's map position is sent. Off until a place is picked.
 
-## House: trash night, guests, babysitters
+## House: trash night, guest Wi-Fi, babysitters
 
 Under **Parents → House**:
 
@@ -107,10 +107,9 @@ Under **Parents → House**:
   week. The evening before (from 5 PM, adjustable), every wall screen shows "Tonight: take
   out the trash and recycling". On pickup morning it shows again until 10 AM. Tapping
   **It's out** hides it. Holiday delays aren't handled; move the date by hand that week.
-- **Welcome screen** (the wall's **Guests** button, no code): a welcome message, the guest
-  Wi-Fi QR code, where things are, how things work, pets, and a **Leave a note** box.
-  Guests' notes show up in the parent portal's **Needs you**. Anyone on your home Wi-Fi
-  can open this screen, so keep private things off it.
+- **Guests screen** (the wall's **Guests** button, no code): the guest Wi-Fi QR code, an
+  optional **Good to know** note ("Help yourself to anything in the fridge"), and the way in
+  for babysitters. Anyone on your home Wi-Fi can open it, so keep private things off it.
 - **Guest Wi-Fi:** the password is stored encrypted (like Google tokens), so it isn't
   readable in a downloaded backup. Restoring a backup on a new device means typing it again.
 - **Babysitter:** each sitter gets their own 4–8 digit code (same lockouts as a parent's

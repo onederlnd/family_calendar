@@ -1,0 +1,27 @@
+{% extends "portal/_layout.html" %}
+{% block title %}Guests screen{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal/house">&lsaquo; House</a>
+<h1>Guests screen</h1>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+<p class="hint-line">The wall's <strong>Guests</strong> button shows your Wi-Fi code and this note. Anyone in the house can see it, no code needed, so keep private things (your address, phone numbers, allergies) on the <a href="/portal/sitter">Babysitter</a> page.</p>
+
+<a class="card link-card" href="/portal/wifi">
+  <span class="tile-icon" aria-hidden="true">&#128246;</span>
+  <span class="link-card-text">
+    <span class="tile-name">Guest Wi-Fi</span>
+    <span class="tile-line">{% if wifi_on %}Showing a QR code for {{ household.wifi_name }}{% else %}Not set up yet. Guests scan a code to join.{% endif %}</span>
+  </span>
+  <span class="chev" aria-hidden="true">&rsaquo;</span>
+</a>
+
+<form method="post" action="/portal/guests" class="card form">
+  <label class="field">
+    <span>Good to know <span class="optional">(optional)</span></span>
+    <textarea name="good_to_know" rows="5" maxlength="2000" placeholder="Help yourself to anything in the fridge.&#10;The bathroom door sticks, give it a push.">{{ household.good_to_know or '' }}</textarea>
+  </label>
+  <p class="hint-line">Shows next to the Wi-Fi code. Leave it blank to show just the Wi-Fi.</p>
+  <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+</form>
+{% endblock %}

@@ -152,33 +152,17 @@ def test_sitter_can_tick_bedtime_routine(client, settings):
     assert "Brush teeth" in client.get("/sitter").text
 
 
-def test_welcome_screen(client, settings):
+def test_guests_screen(client, settings):
     setup(client)
     html = client.get("/guests").text
-    assert "Make yourselves at home!" in html and 'href="/sitter"' in html
-    assert "Where things are" not in html  # blank sections don't show
-    client.post("/portal/welcome", data={"welcome_message": "Hi friends!", "where_things": "Towels: hall closet",
-                                         "how_things": "", "pet_notes": "Don't let the cat out"})
-    html = client.get("/guests").text
-    assert "Hi friends!" in html and "Towels: hall closet" in html and "Don&#39;t let the cat out" in html
-    assert "How things work" not in html
+    assert 'href="/sitter"' in html and "Good to know" not in html  # blank: just Wi-Fi and the sitter button
+    client.post("/portal/guests", data={"good_to_know": "Help yourself to anything in the fridge."})
+    assert "Help yourself to anything in the fridge." in client.get("/guests").text
+    assert "Help yourself" in client.get("/portal/guests").text
+    client.post("/portal/guests", data={"good_to_know": "  "})
+    assert rows(settings, "SELECT good_to_know FROM household") == [(None,)]
+    for gone in ["/guests/note", "/portal/welcome"]:
+        assert client.post(gone, data={}).status_code in (404, 405), gone
     client.post("/portal/lock")
-    assert client.post("/portal/welcome", data={"welcome_message": "hacked"}, follow_redirects=False).status_code == 303
+    assert client.post("/portal/guests", data={"good_to_know": "hacked"}, follow_redirects=False).status_code == 303
     assert "hacked" not in client.get("/guests").text
-
-
-def test_guest_notes(client, settings):
-    setup(client)
-    assert client.post("/guests/note", data={"name": "Pat", "text": "Thanks for dinner!"},
-                       follow_redirects=False).headers["location"] == "/guests?note=1#note"
-    client.post("/guests/note", data={"text": "   "})  # empty: ignored
-    assert "The family will see your note" in client.get("/guests?note=1").text
-    html = flat(client.get("/portal").text)
-    assert "<strong>Pat</strong> left a note" in html and "Thanks for dinner!" in html
-    client.post("/portal/notes/1/seen")
-    assert "Thanks for dinner!" not in client.get("/portal").text
-
-    for i in range(25):  # only the newest 20 unread are kept
-        client.post("/guests/note", data={"text": f"note {i}"})
-    assert rows(settings, "SELECT count(*), min(text) FROM guest_note")[0][0] == 20
-    assert "note 4<" not in client.get("/portal").text and "note 24" in client.get("/portal").text

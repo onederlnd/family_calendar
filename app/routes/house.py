@@ -19,7 +19,7 @@ from app.house import (
     wifi_qr_svg,
     wifi_ready,
 )
-from app.models import PICKUP_ICONS, GuestNote, Member, Pickup, Sitter, SitterContact
+from app.models import PICKUP_ICONS, Member, Pickup, Sitter, SitterContact
 from app.security import PasscodeError, set_passcode, validate_passcode
 from app.sitters import all_sitters, end_sitter_sessions, tonight_note
 from app.timeutil import utcnow
@@ -29,13 +29,12 @@ from app.routes.wall import WALL_RETURN_SECONDS
 router = APIRouter()
 
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-MAX_GUEST_NOTES = 20
 PHONE_RE = re.compile(r"^[0-9+()\-. ]{3,30}$")
 NOTICES = {
     "saved": ("Saved.", "ok"),
     "added": ("Added.", "ok"),
     "removed": ("Removed.", "ok"),
-    "wifi_off": ("Wi-Fi code removed from the Welcome screen.", "ok"),
+    "wifi_off": ("Wi-Fi code removed from the Guests screen.", "ok"),
 }
 
 
@@ -55,8 +54,8 @@ def _kids(db: Session) -> list[Member]:
 
 
 @router.get("/guests")
-def guests_page(request: Request, note: int = 0, db: Session = Depends(get_db)):
-    """The open Welcome screen: anything a guest can see without a code."""
+def guests_page(request: Request, db: Session = Depends(get_db)):
+    """The open Guests screen: the Wi-Fi code, a Good to know note, and the way in for sitters."""
     settings = request.app.state.settings
     h = get_household(db)
     show_wifi = wifi_ready(h, settings)
@@ -68,34 +67,9 @@ def guests_page(request: Request, note: int = 0, db: Session = Depends(get_db)):
             "members": active_members(db),
             "wifi_qr": wifi_qr_svg(h, settings) if show_wifi else None,
             "wifi_pass": wifi_password(h, settings) if show_wifi else "",
-            "note_sent": bool(note),
             "idle_seconds": WALL_RETURN_SECONDS if is_wall(request) else 0,
         },
     )
-
-
-@router.post("/guests/note")
-def guest_note(name: str = Form(""), text: str = Form(""), db: Session = Depends(get_db)):
-    """A guest's note to the family. Anyone on the home network can send one, so they're
-    short and only the newest MAX_GUEST_NOTES unread ones are kept."""
-    text = text.strip()[:500]
-    if text:
-        db.add(GuestNote(household_id=get_household(db).id, name=name.strip()[:40] or None, text=text))
-        db.flush()
-        unread = list(db.scalars(select(GuestNote).where(GuestNote.seen.is_(False)).order_by(GuestNote.id.desc())))
-        for old in unread[MAX_GUEST_NOTES:]:
-            db.delete(old)
-        db.commit()
-    return redirect("/guests?note=1#note")
-
-
-@router.post("/portal/notes/{note_id}/seen")
-def note_seen(note_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
-    note = db.get(GuestNote, note_id)
-    if note is not None:
-        db.delete(note)  # read and done: nothing to keep
-        db.commit()
-    return redirect("/portal")
 
 
 # ---------- Portal: House ----------
@@ -317,28 +291,25 @@ def contact_remove(contact_id: int, parent: Member = Depends(require_parent), db
     return redirect("/portal/sitter?notice=removed#contacts")
 
 
-# ---------- Welcome screen text ----------
-
-WELCOME_FIELDS = {"welcome_message": 500, "where_things": 2000, "how_things": 2000, "pet_notes": 2000}
+# ---------- Guests screen ----------
 
 
-@router.get("/portal/welcome")
-def welcome_page(
+@router.get("/portal/guests")
+def guests_settings(
     request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
 ):
-    return render(request, "portal/welcome.html",
-                  _ctx(request, parent, household=get_household(db), notice=NOTICES.get(notice or "")))
-
-
-@router.post("/portal/welcome")
-async def welcome_save(request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
-    form = await request.form()
     h = get_household(db)
-    for field, limit in WELCOME_FIELDS.items():
-        setattr(h, field, str(form.get(field, "")).strip()[:limit] or None)
+    return render(request, "portal/guests.html",
+                  _ctx(request, parent, household=h, wifi_on=wifi_ready(h, request.app.state.settings),
+                       notice=NOTICES.get(notice or "")))
+
+
+@router.post("/portal/guests")
+def guests_save(good_to_know: str = Form(""), parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    get_household(db).good_to_know = good_to_know.strip()[:2000] or None
     bump_version(db)
     db.commit()
-    return redirect("/portal/welcome?notice=saved")
+    return redirect("/portal/guests?notice=saved")
 
 
 # ---------- Tonight's note ----------

@@ -88,3 +88,24 @@ def test_existing_chores_keep_their_person(tmp_path):
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         indexes = [r[1] for r in conn.execute("PRAGMA index_list(chore_instance)")]
         assert "ix_chore_instance_day" in indexes
+
+
+def test_old_welcome_boxes_merge_into_good_to_know(tmp_path):
+    db = tmp_path / "old.db"
+    url = f"sqlite:///{db}"
+    command.upgrade(alembic_config(url), "ffce03a414f8")  # before the Guests screen was slimmed
+    with sqlite3.connect(db) as conn:
+        conn.execute("INSERT INTO household (id, name, timezone, created_at, data_version, welcome_message, where_things,"
+                     " pet_notes) VALUES (1,'F','UTC','2026-01-01',0,'Hi!','Towels: hall closet','Feed the cat')")
+        conn.execute("INSERT INTO guest_note (household_id, text, seen, created_at) VALUES (1,'thanks',0,'2026-01-01')")
+
+    upgrade_database(url)
+
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT good_to_know FROM household").fetchone()[0] == (
+            "Hi!\n\nWhere things are:\nTowels: hall closet\n\nPets:\nFeed the cat")
+        assert conn.execute("SELECT name FROM sqlite_master WHERE name='guest_note'").fetchall() == []
+
+    command.downgrade(alembic_config(url), "ffce03a414f8")  # and back, keeping the text
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT where_things FROM household").fetchone()[0].startswith("Hi!")

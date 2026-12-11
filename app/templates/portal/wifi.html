@@ -2,12 +2,12 @@
 {% block title %}Guest Wi-Fi{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal/house">&lsaquo; House</a>
+<a class="back" href="/portal/guests">&lsaquo; Guests screen</a>
 <h1>Guest Wi-Fi</h1>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
 <form method="post" action="/portal/wifi" class="card form" autocomplete="off">
-  <p class="hint-line">Guests scan a QR code on the wall's Welcome screen (the <strong>Guests</strong> button) to join. If your router has a separate guest network, use that one.</p>
+  <p class="hint-line">Guests scan a QR code on the wall's <strong>Guests</strong> screen to join. If your router has a separate guest network, use that one.</p>
   <label class="field">
     <span>Network name</span>
     <input type="text" name="name" value="{{ values.name }}" maxlength="32" required>
@@ -32,7 +32,7 @@
 {% if values.name %}
 <form method="post" action="/portal/wifi/off" class="card">
   <div class="card-head">
-    <p class="hint-line">Take the Wi-Fi code off the Welcome screen and forget the password.</p>
+    <p class="hint-line">Take the Wi-Fi code off the Guests screen and forget the password.</p>
     <button class="btn ghost" type="submit">Remove</button>
   </div>
 </form>

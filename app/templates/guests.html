@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
-{% block title %}Welcome · {{ household.name }}{% endblock %}
+{% block title %}Guests · {{ household.name }}{% endblock %}
 {% block body_class %}wall{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
 
@@ -28,32 +28,13 @@
   </div>
 
   <div class="guest-col">
-    {% for title, icon, text in [("Where things are", "&#128269;", household.where_things),
-                                 ("How things work", "&#128250;", household.how_things),
-                                 ("Pets", "&#128062;", household.pet_notes)] if text %}
+    {% if household.good_to_know %}
     <section class="guest-card">
-      <h2><span aria-hidden="true">{{ icon | safe }}</span> {{ title }}</h2>
-      <p class="sitter-notes">{{ text }}</p>
+      <h2><span aria-hidden="true">&#128161;</span> Good to know</h2>
+      <p class="sitter-notes">{{ household.good_to_know }}</p>
     </section>
-    {% endfor %}
-
-    <section class="guest-card welcome-card">
-      <h2><span aria-hidden="true">&#128075;</span> Welcome!</h2>
-      <p class="welcome-message">{{ household.welcome_message or "Make yourselves at home!" }}</p>
-      <a class="btn primary sitter-btn" href="/sitter"><span aria-hidden="true">&#129528;</span> Babysitter? Tap here</a>
-    </section>
-
-    <section class="guest-card" id="note">
-      <h2><span aria-hidden="true">&#9993;&#65039;</span> Leave a note</h2>
-      {% if note_sent %}
-      <p class="notice ok" role="status">Thanks! The family will see your note.</p>
-      {% endif %}
-      <form method="post" action="/guests/note" class="form note-form">
-        <input type="text" name="name" maxlength="40" placeholder="Your name (optional)" aria-label="Your name" autocomplete="off">
-        <textarea name="text" rows="2" maxlength="500" placeholder="Thanks for having us! / We used the last of the milk." aria-label="Your note" required></textarea>
-        <button class="btn primary" type="submit">Send note</button>
-      </form>
-    </section>
+    {% endif %}
+    <a class="btn sitter-btn" href="/sitter"><span aria-hidden="true">&#129528;</span> Babysitter? Tap here</a>
   </div>
 </main>
 
