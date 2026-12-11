@@ -108,8 +108,8 @@ def test_picking_a_picture(client, settings):
 
 # ---------- Routines ----------
 
-def add_step(client, title, period="morning", who=("2", "3")):
-    return client.post("/portal/routines/new", data={"title": title, "period": period, "member_ids": list(who)},
+def add_step(client, title, periods=("morning",), who=("2", "3")):
+    return client.post("/portal/routines/new", data={"title": title, "periods": list(periods), "member_ids": list(who)},
                        follow_redirects=False)
 
 
@@ -123,26 +123,51 @@ def test_routine_steps_show_and_tick(client, settings):
     all_day_morning(client)
     assert add_step(client, "Brush teeth").status_code == 303
     add_step(client, "Pack bag", who=("2",))
-    add_step(client, "Pajamas", period="bedtime")
+    add_step(client, "Pajamas", periods=("bedtime",))
     html = client.get("/chores").text
     assert "Morning · 0 of 2" in html and "Morning · 0 of 1" in html  # Sam has two steps, Kim one
     assert "Pajamas" not in html  # not bedtime yet
 
-    client.post("/routines/1/toggle", data={"member_id": "3", "next": "/chores"})
-    assert rows(settings, "SELECT step_id, member_id, day FROM routine_check") == [(1, 3, today().isoformat())]
+    client.post("/routines/1/toggle", data={"member_id": "3", "period": "morning", "next": "/chores"})
+    assert rows(settings, "SELECT step_id, member_id, day, period FROM routine_check") == [(1, 3, today().isoformat(), "morning")]
     assert "all done!" in client.get("/chores").text  # Kim finished
     assert "Morning · 1 of 1" not in client.get("/people/3").text and "all done!" in client.get("/people/3").text
 
-    client.post("/routines/1/toggle", data={"member_id": "3", "next": "/chores"})  # untick
+    client.post("/routines/1/toggle", data={"member_id": "3", "period": "morning", "next": "/chores"})  # untick
     assert rows(settings, "SELECT COUNT(*) FROM routine_check") == [(0,)]
+
+
+def test_a_step_can_be_morning_and_bedtime(client, settings):
+    setup(client)
+    assert add_step(client, "Brush teeth", periods=("morning", "bedtime"), who=("2",)).status_code == 303
+    assert rows(settings, "SELECT title, period FROM routine_step") == [("Brush teeth", "both")]
+    page = client.get("/portal/routines").text
+    assert page.count(">Brush teeth<") == 2 and "morning and bedtime" in page  # listed under both
+    form = " ".join(client.get("/portal/routines/1").text.split())
+    assert 'value="morning" checked' in form and 'value="bedtime" checked' in form
+
+    # Ticked separately: brushing in the morning doesn't tick bedtime.
+    all_day_morning(client)
+    client.post("/routines/1/toggle", data={"member_id": "2", "period": "morning"})
+    assert "Morning · all done!" in client.get("/chores").text
+    client.post("/portal/routines/times", data={"morning_until": "00:00", "bedtime_from": "00:01"})
+    if datetime.now(TZ).strftime("%H:%M") >= "00:01":
+        assert "Bedtime · 0 of 1" in client.get("/chores").text
+    client.post("/routines/1/toggle", data={"member_id": "2", "period": "bedtime"})
+    assert sorted(r[0] for r in rows(settings, "SELECT period FROM routine_check")) == ["bedtime", "morning"]
+
+    # Back to just mornings.
+    client.post("/portal/routines/1", data={"title": "Brush teeth", "periods": "morning", "member_ids": "2"})
+    assert rows(settings, "SELECT period FROM routine_step") == [("morning",)]
 
 
 def test_only_people_on_the_step_can_tick_it(client, settings):
     setup(client)
     add_step(client, "Pack bag", who=("2",))
-    client.post("/routines/1/toggle", data={"member_id": "3"})
-    client.post("/routines/1/toggle", data={"member_id": "99"})
-    client.post("/routines/99/toggle", data={"member_id": "2"})
+    client.post("/routines/1/toggle", data={"member_id": "3", "period": "morning"})
+    client.post("/routines/1/toggle", data={"member_id": "99", "period": "morning"})
+    client.post("/routines/99/toggle", data={"member_id": "2", "period": "morning"})
+    client.post("/routines/1/toggle", data={"member_id": "2", "period": "bedtime"})  # it's a morning step
     assert rows(settings, "SELECT COUNT(*) FROM routine_check") == [(0,)]
 
 
@@ -151,7 +176,7 @@ def test_routines_start_fresh_each_day(client, settings):
     all_day_morning(client)
     add_step(client, "Brush teeth", who=("2",))
     with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
-        conn.execute("INSERT INTO routine_check (step_id, member_id, day) VALUES (1, 2, '2020-01-01')")
+        conn.execute("INSERT INTO routine_check (step_id, member_id, day, period) VALUES (1, 2, '2020-01-01', 'morning')")
     assert "Morning · 0 of 1" in client.get("/chores").text
 
 
@@ -165,13 +190,14 @@ def test_parents_with_routines_get_a_column(client, settings):
 
 def test_routine_settings(client, settings):
     setup(client)
-    resp = add_step(client, "", who=())
+    resp = add_step(client, "", periods=(), who=())
     assert resp.status_code == 400 and "Enter the step" in resp.text and "Pick who" in resp.text
+    assert "Pick morning, bedtime or both" in resp.text
     resp = client.post("/portal/routines/times", data={"morning_until": "18:00", "bedtime_from": "17:00"})
     assert resp.status_code == 400 and "after the morning ends" in resp.text
 
     add_step(client, "Brush teeth")
-    client.post("/portal/routines/1", data={"title": "Brush teeth well", "period": "bedtime", "member_ids": ["3"]})
+    client.post("/portal/routines/1", data={"title": "Brush teeth well", "periods": "bedtime", "member_ids": ["3"]})
     assert rows(settings, "SELECT title, period FROM routine_step") == [("Brush teeth well", "bedtime")]
     assert rows(settings, "SELECT member_id FROM routine_step_member") == [(3,)]
     client.post("/portal/routines/1/remove")

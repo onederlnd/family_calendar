@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.deps import get_db, redirect, render, require_parent, safe_next
-from app.models import BEDTIME, MORNING, Member, RoutineStep
-from app.routines import PERIOD_NAMES, all_steps, toggle
+from app.models import BEDTIME, BOTH, MORNING, Member, RoutineStep
+from app.routines import PERIOD_NAMES, all_steps, periods_of, toggle
 from app.services import active_members, bump_version, get_active_member, get_household
 
 router = APIRouter()
@@ -22,14 +22,16 @@ NOTICES = {"saved": ("Saved.", "ok"), "added": ("Step added.", "ok"), "removed":
 
 
 @router.post("/routines/{step_id}/toggle")
-def tick(step_id: int, member_id: str = Form(""), next: str = Form(""), db: Session = Depends(get_db)):
+def tick(
+    step_id: int, member_id: str = Form(""), period: str = Form(""), next: str = Form(""), db: Session = Depends(get_db)
+):
     back = safe_next(next, "/chores")
     step = db.get(RoutineStep, step_id)
     member = get_active_member(db, int(member_id)) if member_id.isdigit() else None
-    if step is None or member is None or member not in step.members:
+    if step is None or member is None or member not in step.members or period not in periods_of(step):
         return redirect(back)
     today = datetime.now(ZoneInfo(get_household(db).timezone)).date()
-    toggle(db, step, member, today)
+    toggle(db, step, member, today, period)
     bump_version(db)
     db.commit()
     return redirect(back)
@@ -52,8 +54,8 @@ def _page(request, db, parent, *, form_values=None, errors=None, times=None, tim
         _ctx(
             request, parent,
             members=members,
-            groups=[(p, PERIOD_NAMES[p], [s for s in steps if s.period == p]) for p in (MORNING, BEDTIME)],
-            values=form_values or {"title": "", "period": MORNING, "member_ids": [str(m.id) for m in members if not m.is_parent]},
+            groups=[(p, PERIOD_NAMES[p], [s for s in steps if p in periods_of(s)]) for p in (MORNING, BEDTIME)],
+            values=form_values or {"title": "", "periods": [MORNING], "member_ids": [str(m.id) for m in members if not m.is_parent]},
             errors=errors or {},
             times=times or {"morning_until": household.morning_until, "bedtime_from": household.bedtime_from},
             time_errors=time_errors or {},
@@ -63,13 +65,16 @@ def _page(request, db, parent, *, form_values=None, errors=None, times=None, tim
     )
 
 
-def _clean_step(db: Session, title: str, period: str, member_ids: list[str]) -> tuple[dict, dict, list[Member]]:
-    values = {"title": title.strip(), "period": period, "member_ids": [v for v in member_ids if v]}
+def _clean_step(db: Session, title: str, periods: list[str], member_ids: list[str]) -> tuple[dict, dict, list[Member]]:
+    """Returns values for the form, errors, and the people. values["period"] is what to save."""
+    chosen = [p for p in (MORNING, BEDTIME) if p in periods]
+    values = {"title": title.strip(), "periods": chosen, "member_ids": [v for v in member_ids if v],
+              "period": BOTH if len(chosen) == 2 else (chosen[0] if chosen else None)}
     errors = {}
     if not 1 <= len(values["title"]) <= 60:
         errors["title"] = "Enter the step (up to 60 characters)."
-    if period not in PERIOD_NAMES:
-        errors["period"] = "Pick morning or bedtime."
+    if not chosen:
+        errors["period"] = "Pick morning, bedtime or both."
     people = []
     for v in values["member_ids"]:
         m = get_active_member(db, int(v)) if v.isdigit() else None
@@ -90,12 +95,12 @@ def routines_page(request: Request, notice: str | None = None, parent: Member = 
 @router.post("/portal/routines/new")
 async def step_create(request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
     form = await request.form()
-    period = form.get("period", MORNING)
-    values, errors, people = _clean_step(db, form.get("title", ""), period, form.getlist("member_ids"))
+    values, errors, people = _clean_step(db, form.get("title", ""), form.getlist("periods"), form.getlist("member_ids"))
     if errors:
         return _page(request, db, parent, form_values=values, errors=errors, status_code=400)
-    last = max((s.sort_order for s in all_steps(db) if s.period == period), default=-1)
-    db.add(RoutineStep(household_id=parent.household_id, title=values["title"], period=period, sort_order=last + 1, members=people))
+    last = max((s.sort_order for s in all_steps(db)), default=-1)
+    db.add(RoutineStep(household_id=parent.household_id, title=values["title"], period=values["period"],
+                       sort_order=last + 1, members=people))
     bump_version(db)
     db.commit()
     return redirect("/portal/routines?notice=added")
@@ -133,7 +138,7 @@ def _step_or_404(db: Session, step_id: int) -> RoutineStep:
 @router.get("/portal/routines/{step_id}")
 def step_edit_form(request: Request, step_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
     step = _step_or_404(db, step_id)
-    values = {"title": step.title, "period": step.period, "member_ids": [str(m.id) for m in step.members]}
+    values = {"title": step.title, "periods": periods_of(step), "member_ids": [str(m.id) for m in step.members]}
     return render(request, "portal/routine_form.html",
                   _ctx(request, parent, step=step, values=values, errors={}, members=active_members(db), periods=PERIOD_NAMES))
 
@@ -142,13 +147,12 @@ def step_edit_form(request: Request, step_id: int, parent: Member = Depends(requ
 async def step_update(request: Request, step_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
     step = _step_or_404(db, step_id)
     form = await request.form()
-    period = form.get("period", MORNING)
-    values, errors, people = _clean_step(db, form.get("title", ""), period, form.getlist("member_ids"))
+    values, errors, people = _clean_step(db, form.get("title", ""), form.getlist("periods"), form.getlist("member_ids"))
     if errors:
         return render(request, "portal/routine_form.html",
                       _ctx(request, parent, step=step, values=values, errors=errors, members=active_members(db), periods=PERIOD_NAMES),
                       status_code=400)
-    step.title, step.period, step.members = values["title"], period, people
+    step.title, step.period, step.members = values["title"], values["period"], people
     bump_version(db)
     db.commit()
     return redirect("/portal/routines?notice=saved")

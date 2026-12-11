@@ -36,6 +36,7 @@ AVATARS: list[str] = [
 
 MORNING = "morning"
 BEDTIME = "bedtime"
+BOTH = "both"  # a routine step done morning and bedtime, like brushing teeth
 
 
 class Household(Base):
@@ -350,7 +351,7 @@ class RoutineStep(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(60))
-    period: Mapped[str] = mapped_column(String(10))  # MORNING or BEDTIME
+    period: Mapped[str] = mapped_column(String(10))  # MORNING, BEDTIME or BOTH
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -360,10 +361,12 @@ class RoutineStep(Base):
 
 
 class RoutineCheck(Base):
-    """Someone ticked a routine step on a day."""
+    """Someone ticked a routine step on a day, in the morning or at bedtime
+    (a step in both is ticked separately for each)."""
 
     __tablename__ = "routine_check"
 
     step_id: Mapped[int] = mapped_column(ForeignKey("routine_step.id", ondelete="CASCADE"), primary_key=True)
     member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
+    period: Mapped[str] = mapped_column(String(10), primary_key=True)  # MORNING or BEDTIME

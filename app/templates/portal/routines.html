@@ -17,7 +17,7 @@
     {% for s in steps %}
     <li>
       <span class="avatar-stack">{% for m in s.members[:3] %}{{ avatar(m, "sm") }}{% endfor %}</span>
-      <span class="member-name">{{ s.title }}<span class="hint-line block">{{ s.members | map(attribute="name") | join(", ") }}</span></span>
+      <span class="member-name">{{ s.title }}<span class="hint-line block">{{ s.members | map(attribute="name") | join(", ") }}{% if s.period == "both" %} · morning and bedtime{% endif %}</span></span>
       <a class="btn" href="/portal/routines/{{ s.id }}">Edit</a>
     </li>
     {% endfor %}

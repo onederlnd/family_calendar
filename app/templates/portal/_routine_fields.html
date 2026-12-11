@@ -9,12 +9,13 @@
 <fieldset class="field">
   <legend>When</legend>
   <div class="who-picker">
-    <label class="who-chip"><input type="radio" name="period" value="morning" {% if values.period == "morning" %}checked{% endif %}>
+    <label class="who-chip"><input type="checkbox" name="periods" value="morning" {% if "morning" in values.periods %}checked{% endif %}>
       <span class="who-inner pad">&#127749; Morning</span></label>
-    <label class="who-chip"><input type="radio" name="period" value="bedtime" {% if values.period == "bedtime" %}checked{% endif %}>
+    <label class="who-chip"><input type="checkbox" name="periods" value="bedtime" {% if "bedtime" in values.periods %}checked{% endif %}>
       <span class="who-inner pad">&#127769; Bedtime</span></label>
   </div>
-  {% if errors.period %}<p class="field-error">{{ errors.period }}</p>{% endif %}
+  {% if errors.period %}<p class="field-error">{{ errors.period }}</p>
+  {% else %}<p class="hint">Tick both for things done twice a day, like brushing teeth. Each gets ticked off separately.</p>{% endif %}
 </fieldset>
 
 <fieldset class="field">

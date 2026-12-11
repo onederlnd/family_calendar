@@ -86,7 +86,8 @@ calendar set to that person. Events naming nobody on a shared calendar are "Fami
 ## Routines, birthdays, pictures and weather
 
 - **Routines** (**Parents → Routines**): morning and bedtime checklists ("Brush teeth",
-  "Pack bag") for one or more people. They show as tap-to-tick pills above each person's
+  "Pack bag") for one or more people. A step can be morning, bedtime or both (ticked off
+  separately each time). They show as tap-to-tick pills above each person's
   chores: morning steps until noon, bedtime steps from 5 PM (both changeable). They start
   fresh every day and don't pay.
 - **Birthdays** and **pictures** are on each family member's page in the portal. On someone's

@@ -54,6 +54,7 @@
     {% for step, done in r.steps %}
     <form method="post" action="/routines/{{ step.id }}/toggle">
       <input type="hidden" name="member_id" value="{{ member.id }}">
+      <input type="hidden" name="period" value="{{ r.period }}">
       <input type="hidden" name="next" value="{{ back }}">
       <button class="step{% if done %} is-done{% endif %}" type="submit" aria-pressed="{{ 'true' if done else 'false' }}">
         {% if done %}<span aria-hidden="true">&#10003;</span>{% endif %}{{ step.title }}</button>
