@@ -37,6 +37,12 @@
     });
   });
 
+  document.querySelectorAll("button[data-confirm-button]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      if (!confirm(btn.dataset.confirmButton)) e.preventDefault();
+    });
+  });
+
   // --- Event form: hide the time fields for all-day events.
   const allDay = document.getElementById("all-day");
   if (allDay) {

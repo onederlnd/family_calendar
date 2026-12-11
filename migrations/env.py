@@ -42,7 +42,7 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     # make_engine creates the data folder and applies the SQLite settings the app uses.
-    connectable = make_engine(config.get_main_option("sqlalchemy.url"))
+    connectable = make_engine(config.get_main_option("sqlalchemy.url"), foreign_keys=False)
     with connectable.connect() as connection:
         # render_as_batch: SQLite can't ALTER most columns; batch mode rebuilds tables instead.
         context.configure(
@@ -53,6 +53,10 @@ def run_migrations_online() -> None:
         )
         with context.begin_transaction():
             context.run_migrations()
+            # Rebuilt tables must still be consistent before we commit.
+            problems = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+            if problems:
+                raise RuntimeError(f"Migration left broken references: {problems[:5]}")
     connectable.dispose()
 
 

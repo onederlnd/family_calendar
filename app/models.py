@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Column, Date, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import Boolean, Column, Date, ForeignKey, Integer, String, Table, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -114,7 +114,71 @@ class Event(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
+    # --- Google sync. calendar_id is None for events that live only on the wall.
+    calendar_id: Mapped[int | None] = mapped_column(
+        ForeignKey("google_calendar.id", ondelete="CASCADE"), default=None, index=True
+    )
+    google_event_id: Mapped[str | None] = mapped_column(String(1024), default=None)
+    google_updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    # When someone last changed it here (not when sync touched it). Used for "latest edit wins".
+    edited_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    # Changed here and not yet sent to Google.
+    needs_push: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Deleted here; hidden, and removed for good once Google confirms.
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+
+    calendar: Mapped["GoogleCalendar | None"] = relationship(lazy="joined")
+
     # No members means the event is for everyone.
     members: Mapped[list[Member]] = relationship(
         secondary=event_members, lazy="selectin", order_by=lambda: (Member.sort_order, Member.id)
     )
+
+
+class GoogleAccount(Base):
+    """A Google account a family member connected. Tokens are encrypted (see app/crypto.py)."""
+
+    __tablename__ = "google_account"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    member_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="SET NULL"), default=None)
+    email: Mapped[str] = mapped_column(String(320))
+    refresh_token_enc: Mapped[str] = mapped_column(Text)
+    access_token_enc: Mapped[str | None] = mapped_column(Text, default=None)
+    access_token_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    status: Mapped[str] = mapped_column(String(20), default="ok")  # ok | reconnect
+    last_error: Mapped[str | None] = mapped_column(String(500), default=None)
+    last_synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    member: Mapped[Member | None] = relationship()
+    calendars: Mapped[list["GoogleCalendar"]] = relationship(
+        back_populates="account",
+        cascade="all, delete-orphan",
+        order_by="(GoogleCalendar.is_primary.desc(), GoogleCalendar.name)",
+    )
+
+
+class GoogleCalendar(Base):
+    __tablename__ = "google_calendar"
+    __table_args__ = (UniqueConstraint("account_id", "google_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("google_account.id", ondelete="CASCADE"))
+    google_id: Mapped[str] = mapped_column(String(320))
+    name: Mapped[str] = mapped_column(String(200))
+    color: Mapped[str] = mapped_column(String(7), default="#2f6f5e")
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
+    writable: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Only enabled calendars are synced and shown.
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # New events made on the wall go to the household's default calendar.
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Whose calendar this is: its events get that member's color. None = everyone's.
+    member_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="SET NULL"), default=None)
+    sync_token: Mapped[str | None] = mapped_column(Text, default=None)
+    last_synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+
+    account: Mapped[GoogleAccount] = relationship(back_populates="calendars")
+    member: Mapped[Member | None] = relationship()

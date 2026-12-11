@@ -12,7 +12,9 @@ class Base(DeclarativeBase):
     pass
 
 
-def make_engine(database_url: str) -> Engine:
+def make_engine(database_url: str, foreign_keys: bool = True) -> Engine:
+    """foreign_keys=False is for migrations: rebuilding a table must not cascade-delete
+    the rows that point at it."""
     if database_url.startswith("sqlite:///"):
         db_path = Path(database_url.removeprefix("sqlite:///"))
         db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -24,11 +26,21 @@ def make_engine(database_url: str) -> Engine:
         @event.listens_for(engine, "connect")
         def _sqlite_pragmas(dbapi_conn, _record):
             cur = dbapi_conn.cursor()
-            cur.execute("PRAGMA foreign_keys=ON")
+            cur.execute(f"PRAGMA foreign_keys={'ON' if foreign_keys else 'OFF'}")
             # WAL lets the web app read while the calendar sync job writes,
             # and is gentler on SD cards.
             cur.execute("PRAGMA journal_mode=WAL")
+            # The background sync and web requests both write; wait for each other briefly.
+            cur.execute("PRAGMA busy_timeout=5000")
             cur.close()
+            # Let SQLAlchemy control transactions (Python's sqlite3 module otherwise skips
+            # them for schema changes), so a failed migration is undone completely.
+            # https://docs.sqlalchemy.org/en/20/dialects/sqlite.html#serializable-isolation-savepoints-transactional-ddl
+            dbapi_conn.isolation_level = None
+
+        @event.listens_for(engine, "begin")
+        def _sqlite_begin(conn):
+            conn.exec_driver_sql("BEGIN")
 
     return engine
 

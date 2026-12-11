@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 
+import httpx2
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -9,30 +10,58 @@ from fastapi.templating import Jinja2Templates
 from app.config import PROJECT_ROOT, Settings, get_settings
 from app.db import make_engine, make_session_factory
 from app.deps import PortalLocked, redirect
+from app.google.runner import SyncRunner
 from app.migrate import upgrade_database
-from app.routes import events, portal, wall
+from app.routes import events, google, portal, wall
 from app.services import ensure_household
 
 APP_DIR = PROJECT_ROOT / "app"
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def make_localtime_filter(tz_name: str):
+    """Jinja filter: a stored UTC time shown in the household timezone, e.g. "Dec 11, 3:05 PM"."""
+    from zoneinfo import ZoneInfo
+
+    from app.agenda import fmt_time
+
+    tz = ZoneInfo(tz_name)
+
+    def localtime(value):
+        if value is None:
+            return ""
+        local = value.astimezone(tz)
+        return f"{local.strftime('%b')} {local.day}, {fmt_time(local)}"
+
+    return localtime
+
+
+def create_app(settings: Settings | None = None, google_transport: httpx2.BaseTransport | None = None) -> FastAPI:
+    """google_transport lets tests stand in a fake Google."""
     settings = settings or get_settings()
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
+    google_http = httpx2.Client(transport=google_transport) if google_transport else httpx2.Client()
+    sync_runner = SyncRunner(settings, session_factory, google_http)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         upgrade_database(settings.database_url)
         with session_factory() as db:
             ensure_household(db, settings)
+        sync_runner.start()
         yield
+        await sync_runner.stop()
+        google_http.close()
         engine.dispose()
 
     app = FastAPI(title="Family Calendar", lifespan=lifespan)
     app.state.settings = settings
     app.state.session_factory = session_factory
-    app.state.templates = Jinja2Templates(directory=APP_DIR / "templates")
+    templates = Jinja2Templates(directory=APP_DIR / "templates")
+    templates.env.filters["localtime"] = make_localtime_filter(settings.timezone)
+    app.state.templates = templates
+    app.state.google_http = google_http
+    app.state.sync = sync_runner
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
     @app.exception_handler(PortalLocked)
@@ -42,6 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(wall.router)
     app.include_router(portal.router)
     app.include_router(events.router)
+    app.include_router(google.router)
     return app
 
 

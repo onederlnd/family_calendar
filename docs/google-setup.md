@@ -1,0 +1,122 @@
+# Setting up Google Calendar sync
+
+The app needs its own Google sign-in credentials (an "OAuth client") before anyone in the
+family can connect a Google account. You do this once, in about 10 minutes. It's free.
+
+> Google reorganizes its Cloud Console now and then, so menu names may differ slightly
+> from what's written here. The pieces you need are always the same: a project, the Google
+> Calendar API turned on, a consent screen, and a "Web application" OAuth client.
+
+## 1. Create a project
+
+1. Go to <https://console.cloud.google.com/> and sign in with your Google account.
+2. Use the project picker at the top → **New project**. Name it `Family Calendar` → **Create**.
+3. Make sure the new project is selected in the picker.
+
+## 2. Turn on the Google Calendar API
+
+1. Open **APIs & Services → Library**.
+2. Search for **Google Calendar API** → open it → **Enable**.
+
+## 3. Set up the consent screen
+
+This is what people see when they connect their account.
+
+1. Open **Google Auth Platform** (it may also appear as **APIs & Services → OAuth consent
+   screen**) → **Get started**.
+2. **App name:** `Family Calendar`. **User support email:** your email.
+3. **Audience:** choose **External**.
+4. **Contact information:** your email. Agree to the policy → **Create**.
+
+### Publish it (important)
+
+Under **Audience**, click **Publish app** so the status says **In production**.
+
+If you leave it in **Testing**, Google disconnects everyone after **7 days** and they have
+to reconnect. Publishing doesn't make the app public or listed anywhere. It only means
+Google shows a warning screen when someone connects (see step 6), because the app hasn't
+been through Google's review. That's normal for a personal app.
+
+## 4. Create the OAuth client
+
+1. Open **Google Auth Platform → Clients** (or **APIs & Services → Credentials → Create
+   credentials → OAuth client ID**).
+2. **Application type:** **Web application**. **Name:** `Family Calendar`.
+3. Under **Authorized redirect URIs**, add exactly:
+
+   ```
+   http://localhost:8000/portal/google/callback
+   ```
+
+   (See "Using it on the Raspberry Pi" below for the Pi.)
+4. **Create**. Copy the **Client ID** and **Client secret**. Keep the secret private.
+
+## 5. Give the app the credentials
+
+In the project folder, copy `.env.example` to `.env` (if you haven't already) and fill in:
+
+```
+FC_GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+FC_GOOGLE_CLIENT_SECRET=GOCSPX-...
+```
+
+`.env` is ignored by Git, so the secret never goes to GitHub. Restart the app
+(`scripts/dev.sh`).
+
+## 6. Connect accounts
+
+1. On the wall (or your browser), tap **Parents**, unlock, then **Google Calendar → Manage**.
+2. Choose whose account it is → **Connect with Google**.
+3. Sign in. Google warns **"Google hasn't verified this app"**: tap **Advanced → Go to
+   Family Calendar (unsafe)**. It's your own app, so this is expected.
+4. Allow access to calendars. You'll come back to the settings page.
+
+Each person can connect their own Google account the same way.
+
+## 7. Choose calendars
+
+On the Google Calendar settings page:
+
+- **Show:** which calendars appear on the wall. At first only each account's main calendar
+  is on.
+- **Whose:** colors that calendar's events with that family member's color.
+- **New events:** the calendar that events added on the wall are saved to by default.
+  When adding an event you can pick another calendar, or **Only on this wall**.
+
+Calendars marked **read-only** (shared with view-only access, holidays, etc.) are shown but
+can't be edited from the wall.
+
+## How sync behaves
+
+- Sync runs every 5 minutes (`FC_GOOGLE_SYNC_MINUTES`), and within a few seconds after
+  anything is added, changed or deleted on the wall. **Sync now** runs it immediately.
+- After the first sync, only changes are downloaded.
+- If the same event is changed in both places before a sync, the **most recent edit wins**.
+- Repeating events from Google show as their individual occurrences. Editing or deleting one
+  on the wall changes just that occurrence. (Creating repeating events on the wall isn't
+  supported yet.)
+- Only events from 90 days ago to about a year ahead are kept on the wall.
+- Disconnecting an account removes its events from the wall, not from Google.
+
+## Using it on the Raspberry Pi
+
+Google only allows plain `http://` redirect addresses for `localhost`. So:
+
+- **Simplest:** connect accounts from the Pi's own screen. The app runs there, so
+  `http://localhost:8000` works as-is. You'll need the on-screen keyboard once per account.
+- **From phones or laptops:** give the Pi an `https://` address, for example with
+  [Tailscale Serve](https://tailscale.com/kb/1312/serve), which gives a name like
+  `https://family-pi.your-tailnet.ts.net`. Then:
+  1. Add `https://family-pi.your-tailnet.ts.net/portal/google/callback` as another
+     **Authorized redirect URI** in step 4.
+  2. Set `FC_PUBLIC_URL=https://family-pi.your-tailnet.ts.net` in the Pi's `.env`.
+  3. Connect accounts while using that address.
+
+## Troubleshooting
+
+- **"redirect_uri_mismatch"**: the address in step 4 must exactly match
+  `FC_PUBLIC_URL` + `/portal/google/callback`, including `http`/`https` and the port.
+- **"Needs reconnecting"** on an account: the person changed their Google password, removed
+  the app's access, or the app was left in Testing for 7 days. Connect the account again.
+- **Tokens:** Google tokens are stored encrypted in the database. The key is
+  `data/secret.key`. If that file is lost, everyone just reconnects.

@@ -1,0 +1,99 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Google Calendar{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal">&lsaquo; Parent portal</a>
+<h1>Google Calendar</h1>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+{% if not configured %}
+<section class="card">
+  <h2>Set up Google sign-in first</h2>
+  <p>Before anyone can connect a Google account, this app needs its own Google sign-in
+     credentials. It takes about 10 minutes, once. The steps are in
+     <code>docs/google-setup.md</code> in the project folder.</p>
+  <p>When Google asks for a redirect URI, use:</p>
+  <p><code class="copy">{{ redirect_uri }}</code></p>
+  <p>Then put the client ID and secret in the <code>.env</code> file and restart the app.</p>
+</section>
+{% else %}
+
+{% if accounts %}
+<form method="post" action="/portal/google/calendars">
+  {% for account in accounts %}
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ account.email }}</h2>
+        <p class="hint-line">
+          {% if account.member %}Connected by {{ account.member.name }} · {% endif %}
+          {% if account.status == "reconnect" %}<span class="bad">Needs reconnecting</span>
+          {% elif account.last_synced_at %}Last synced {{ account.last_synced_at | localtime }}
+          {% else %}Not synced yet{% endif %}
+        </p>
+        {% if account.last_error %}<p class="field-error">{{ account.last_error }}</p>{% endif %}
+      </div>
+      <button class="btn danger" type="submit" formaction="/portal/google/accounts/{{ account.id }}/remove"
+              data-confirm-button="Disconnect {{ account.email }}? Its events will disappear from the wall (they stay in Google).">
+        Disconnect
+      </button>
+    </div>
+
+    <table class="cal-table">
+      <thead><tr><th>Show</th><th>Calendar</th><th>Whose</th><th>New events</th></tr></thead>
+      <tbody>
+      {% for cal in account.calendars %}
+      <tr>
+        <td><input type="checkbox" class="big-check" name="enabled_{{ cal.id }}" value="1" {% if cal.enabled %}checked{% endif %}
+                   aria-label="Show {{ cal.name }}"></td>
+        <td>
+          <span class="cal-dot" style="background: {{ cal.color }}"></span>{{ cal.name }}
+          {% if not cal.writable %}<span class="tag">read-only</span>{% endif %}
+        </td>
+        <td>
+          <select name="member_{{ cal.id }}" aria-label="Whose calendar is {{ cal.name }}">
+            <option value="">Everyone</option>
+            {% for m in members %}<option value="{{ m.id }}" {% if cal.member_id == m.id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+          </select>
+        </td>
+        <td>
+          {% if cal.writable %}
+          <input type="radio" class="big-check" name="default_calendar" value="{{ cal.id }}" {% if cal.is_default %}checked{% endif %}
+                 aria-label="Save new events to {{ cal.name }}">
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endfor %}
+  <p class="hint">“Whose” colors that calendar's events with the person's color.
+     “New events” is where events added on the wall are saved, unless you pick another
+     calendar when adding one.</p>
+  <div class="actions">
+    <button class="btn primary" type="submit">Save calendar settings</button>
+    <button class="btn" type="submit" formaction="/portal/google/sync">Sync now</button>
+  </div>
+</form>
+{% endif %}
+
+<section class="card">
+  <h2>Connect a Google account</h2>
+  <p>Each person can connect their own Google account. You'll sign in with Google and then
+     come back here.</p>
+  <form method="post" action="/portal/google/connect" class="actions">
+    <label class="field inline">
+      <span>Whose account?</span>
+      <select name="member_id">
+        {% for m in members %}<option value="{{ m.id }}" {% if m.id == parent.id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn primary" type="submit">Connect with Google</button>
+  </form>
+  <p class="hint">Sign-in only works on a device where the app's address is
+     <code>{{ redirect_uri.rsplit('/portal', 1)[0] }}</code>. See docs/google-setup.md.</p>
+</section>
+{% endif %}
+{% endblock %}

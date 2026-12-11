@@ -1,0 +1,49 @@
+"""Upgrading an existing database must never lose family data."""
+
+import sqlite3
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import text
+
+from app.config import PROJECT_ROOT
+from app.db import make_engine
+from app.migrate import upgrade_database
+
+
+def alembic_config(url: str) -> Config:
+    cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(PROJECT_ROOT / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    return cfg
+
+
+def test_upgrade_keeps_events_and_their_members(tmp_path):
+    db = tmp_path / "old.db"
+    url = f"sqlite:///{db}"
+    command.upgrade(alembic_config(url), "ff75d814366a")  # step 3: events, before Google sync
+    with sqlite3.connect(db) as conn:
+        conn.execute("INSERT INTO household (id, name, timezone, created_at, data_version) VALUES (1,'F','UTC','2026-01-01',0)")
+        conn.execute("INSERT INTO member (id, household_id, name, color, role, failed_attempts, sort_order, active, created_at)"
+                     " VALUES (1,1,'Sam','#2563eb','kid',0,0,1,'2026-01-01')")
+        conn.execute("INSERT INTO event (id, household_id, title, all_day, start_date, end_date, created_at, updated_at)"
+                     " VALUES (1,1,'Piano',1,'2027-01-01','2027-01-02','2026-01-01','2026-01-01')")
+        conn.execute("INSERT INTO event_member (event_id, member_id) VALUES (1,1)")
+
+    upgrade_database(url)
+
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT title, needs_push, deleted FROM event").fetchall() == [("Piano", 0, 0)]
+        assert conn.execute("SELECT event_id, member_id FROM event_member").fetchall() == [(1, 1)]
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_failed_schema_change_is_rolled_back(tmp_path):
+    engine = make_engine(f"sqlite:///{tmp_path / 'x.db'}")
+    with pytest.raises(RuntimeError):
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE half_done (id INTEGER)"))
+            raise RuntimeError("migration failed halfway")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT name FROM sqlite_master WHERE name='half_done'")).fetchall() == []

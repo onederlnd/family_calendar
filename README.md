@@ -6,7 +6,7 @@ behind numeric passcodes, and shared lists. Phones use the same app in a browser
 
 Built with Python (FastAPI), SQLite, and server-rendered HTML.
 
-**Status:** steps 1–3 of the build order done (project skeleton; family members and parent portal; calendar with week and day views). See [PLAN.md](PLAN.md) for goals, decisions, data model, and build order.
+**Status:** steps 1–4 of the build order done (project skeleton; family members and parent portal; calendar with week and day views; two-way Google Calendar sync). See [PLAN.md](PLAN.md) for goals, decisions, data model, and build order.
 
 ## Running it
 
@@ -37,6 +37,18 @@ device mode with a custom size such as 1280×800 (landscape) or 800×1280 (portr
 - The wall checks for changes every 20 seconds and reloads itself, so events added from a
   phone show up without touching it.
 
+## Google Calendar sync
+
+Two-way sync with family members' Google calendars. Setup (about 10 minutes, once) is in
+[docs/google-setup.md](docs/google-setup.md). In short: create a Google OAuth client, put
+`FC_GOOGLE_CLIENT_ID` and `FC_GOOGLE_CLIENT_SECRET` in `.env`, then connect accounts under
+**Parents → Google Calendar**.
+
+- Syncs every 5 minutes and a few seconds after any change on the wall.
+- Choose which calendars show, whose they are (for colors), and where new events go.
+- If an event changes in both places, the most recent edit wins.
+- Google tokens are encrypted in the database with a key in `data/secret.key`.
+
 ## First run and the parent portal
 
 On a fresh database, tap **Parents** on the wall (or open `/setup`) to create the first
@@ -57,8 +69,10 @@ parent and their passcode. From the parent portal you can add kids and other par
 app/
   main.py         creates the FastAPI app
   routes/         wall.py (week view), events.py (event pages, day view),
-                  portal.py (setup, unlock, members)
+                  portal.py (setup, unlock, members), google.py (Google settings)
   agenda.py       calendar logic: events per day, time labels, event form
+  google/         Google sign-in, Calendar API client, sync engine, background runner
+  crypto.py       encryption for stored Google tokens
   security.py     passcode hashing, lockouts, portal sessions
   deps.py         shared FastAPI dependencies (database, parent access)
   services.py     shared database queries
@@ -71,7 +85,8 @@ app/
   static/         CSS and JavaScript
 migrations/       Alembic database migrations
 scripts/dev.sh    local development server
-tests/            pytest tests
+tests/            pytest tests (fake_google.py stands in for Google)
+docs/             setup guides
 ```
 
 ### Adding a database table or column

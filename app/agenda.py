@@ -52,6 +52,7 @@ def events_between(db: Session, first_day: date, end_day: date, tz: ZoneInfo) ->
     start, _ = day_bounds(first_day, tz)
     end, _ = day_bounds(end_day, tz)
     query = select(Event).where(
+        Event.deleted.is_(False),
         or_(
             and_(Event.all_day.is_(False), Event.starts_at < end, Event.ends_at > start),
             and_(Event.all_day.is_(True), Event.start_date < end_day, Event.end_date > first_day),

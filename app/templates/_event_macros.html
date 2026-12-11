@@ -4,10 +4,11 @@
 {% set first = e.members[0] if e.members else none %}
 <a class="ev{% if item.whole_day %} ev-allday{% endif %}{% if big %} ev-big{% endif %}"
    href="/events/{{ e.id }}?next={{ here | urlencode }}"
-   style="--ev-color: {{ first.color if first else 'var(--accent)' }}">
+   style="--ev-color: {{ first.color if first else (e.calendar.color if e.calendar else 'var(--accent)') }}">
   <span class="ev-time">{{ label }}</span>
   <span class="ev-title">{{ e.title }}</span>
   {% if big and e.location %}<span class="ev-where">{{ e.location }}</span>{% endif %}
+  {% if big and e.calendar %}<span class="ev-cal">{{ e.calendar.name }} · Google</span>{% endif %}
   {% if e.members | length > 1 or big %}
   <span class="ev-who">
     {% for m in e.members %}<span class="dot" style="--member-color: {{ m.color }}" title="{{ m.name }}"></span>{% if big %}<span class="ev-who-name">{{ m.name }}</span>{% endif %}{% endfor %}

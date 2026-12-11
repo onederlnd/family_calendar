@@ -6,10 +6,15 @@
 {% block title %}{{ "Add event" if is_new else values.title }}{% endblock %}
 
 {% block page %}
-<h1>{{ "Add event" if is_new else "Edit event" }}</h1>
+<h1>{{ "Add event" if is_new else ("Event" if read_only else "Edit event") }}</h1>
+{% if read_only %}
+<p class="readonly-note">This event is from <strong>{{ event.calendar.name }}</strong>, a calendar this
+  app can only read. Change it in Google Calendar.</p>
+{% endif %}
 
 <form method="post" action="{{ '/events/new' if is_new else '/events/' ~ event.id }}" class="card form" novalidate>
   <input type="hidden" name="next" value="{{ next }}">
+  <fieldset class="plain" {% if read_only %}disabled{% endif %}>
 
   <label class="field">
     <span>What</span>
@@ -69,13 +74,28 @@
     {% if errors.notes %}<p class="field-error">{{ errors.notes }}</p>{% endif %}
   </label>
 
+  {% if event and event.calendar %}
+  <p class="hint">Saved in Google Calendar: <strong>{{ event.calendar.name }}</strong></p>
+  {% elif calendars %}
+  <label class="field">
+    <span>Save to</span>
+    <select name="calendar_id">
+      {% for c in calendars %}
+      <option value="{{ c.id }}" {% if values.calendar_id == c.id|string %}selected{% endif %}>{{ c.name }} (Google)</option>
+      {% endfor %}
+      <option value="" {% if not values.calendar_id %}selected{% endif %}>Only on this wall</option>
+    </select>
+  </label>
+  {% endif %}
+  </fieldset>
+
   <div class="actions">
-    <button class="btn primary" type="submit">{{ "Add event" if is_new else "Save" }}</button>
-    <a class="btn ghost" href="{{ next }}">Cancel</a>
+    {% if not read_only %}<button class="btn primary" type="submit">{{ "Add event" if is_new else "Save" }}</button>{% endif %}
+    <a class="btn ghost" href="{{ next }}">{{ "Back" if read_only else "Cancel" }}</a>
   </div>
 </form>
 
-{% if not is_new %}
+{% if not is_new and not read_only %}
 <form method="post" action="/events/{{ event.id }}/delete" class="danger-zone"
       data-confirm="Delete “{{ event.title }}”?">
   <input type="hidden" name="next" value="{{ next }}">

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Google Calendar{% endblock %}
+{% block body_class %}portal{% endblock %}
+{% block content %}
+{% if not error %}<meta http-equiv="refresh" content="0; url={{ next }}">{% endif %}
+<main class="portal-main narrow center">
+  {% if error %}
+  <h1>Couldn't connect</h1>
+  <p class="notice error">{{ error }}</p>
+  {% else %}
+  <h1>Connected</h1>
+  <p class="lede">Taking you back…</p>
+  {% endif %}
+  <a class="btn primary" href="{{ next }}">Back to Google Calendar settings</a>
+</main>
+{% endblock %}

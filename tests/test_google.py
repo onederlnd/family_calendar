@@ -1,0 +1,376 @@
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+from tests.fake_google import FakeGoogle
+
+GREEN, BLUE = "#2f6f5e", "#2563eb"
+PRIMARY = "parent@example.com"
+
+# Event dates near "now" so they fall inside the sync window.
+SOON = (datetime.now(timezone.utc) + timedelta(days=3)).date()
+
+
+@pytest.fixture
+def google():
+    return FakeGoogle()
+
+
+@pytest.fixture
+def gsettings(tmp_path) -> Settings:
+    return Settings(
+        database_url=f"sqlite:///{tmp_path / 'test.db'}",
+        household_name="Testers",
+        timezone="America/New_York",
+        google_client_id="client-id.apps.googleusercontent.com",
+        google_client_secret="client-secret",
+        google_sync_minutes=0,  # tests sync explicitly
+    )
+
+
+@pytest.fixture
+def gclient(gsettings, google):
+    with TestClient(create_app(gsettings, google_transport=google.transport())) as c:
+        c.post("/setup", data={"household_name": "Testers", "name": "Alex", "color": GREEN,
+                               "passcode": "246810", "passcode_confirm": "246810"})
+        yield c
+
+
+def rows(settings, sql, *args):
+    with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
+        return conn.execute(sql, args).fetchall()
+
+
+def connect(client, member_id=1, code="good-code"):
+    resp = client.post("/portal/google/connect", data={"member_id": str(member_id)}, follow_redirects=False)
+    assert resp.status_code == 303
+    url = urlparse(resp.headers["location"])
+    assert url.netloc == "accounts.google.com"
+    query = parse_qs(url.query)
+    return client.get("/portal/google/callback", params={"state": query["state"][0], "code": code})
+
+
+def sync(client):
+    return client.post("/portal/google/sync", follow_redirects=False)
+
+
+def add_wall_event(client, **fields):
+    data = {"title": "Dentist", "start_date": SOON.isoformat(), "start_time": "15:00",
+            "end_date": "", "end_time": "16:00", "next": "/"}
+    data.update(fields)
+    return client.post("/events/new", data=data, follow_redirects=False)
+
+
+def week_html(client):
+    return client.get(f"/?start={SOON.isoformat()}").text
+
+
+def timed(day, start, end):
+    return {"start": {"dateTime": f"{day}T{start}:00-05:00"}, "end": {"dateTime": f"{day}T{end}:00-05:00"}}
+
+
+# ---------- Connecting ----------
+
+def test_settings_page_explains_setup_when_not_configured(client):
+    client.post("/setup", data={"household_name": "T", "name": "Alex", "color": GREEN,
+                                "passcode": "246810", "passcode_confirm": "246810"})
+    page = client.get("/portal/google")
+    assert "Set up Google sign-in first" in page.text
+    assert "http://localhost:8000/portal/google/callback" in page.text
+
+
+def test_connect_flow(gclient, gsettings, google):
+    page = connect(gclient)
+    assert page.status_code == 200 and "Connected" in page.text
+    assert 'url=/portal/google?notice=connected' in page.text
+
+    [(email, status, member_id, token_enc)] = rows(
+        gsettings, "SELECT email, status, member_id, refresh_token_enc FROM google_account")
+    assert (email, status, member_id) == (PRIMARY, "ok", 1)
+    assert google.refresh_token not in token_enc  # stored encrypted
+
+    [(name, enabled, is_default, writable, cal_member)] = rows(
+        gsettings, "SELECT name, enabled, is_default, writable, member_id FROM google_calendar")
+    assert (name, enabled, is_default, writable, cal_member) == ("Parent", 1, 1, 1, 1)
+
+    settings_page = gclient.get("/portal/google")
+    assert PRIMARY in settings_page.text and "Parent" in settings_page.text
+
+
+def test_authorization_request_asks_for_offline_access_with_pkce(gclient):
+    resp = gclient.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
+    query = parse_qs(urlparse(resp.headers["location"]).query)
+    assert query["access_type"] == ["offline"] and query["code_challenge_method"] == ["S256"]
+    assert query["redirect_uri"] == ["http://localhost:8000/portal/google/callback"]
+    assert "https://www.googleapis.com/auth/calendar.events" in query["scope"][0]
+
+
+def test_callback_rejects_wrong_state(gclient, gsettings):
+    gclient.post("/portal/google/connect", data={"member_id": "1"})
+    resp = gclient.get("/portal/google/callback", params={"state": "forged", "code": "good-code"})
+    assert resp.status_code == 400 and "expired or didn" in resp.text
+    assert rows(gsettings, "SELECT count(*) FROM google_account") == [(0,)]
+
+
+def test_callback_without_cookie_is_rejected(gsettings, google):
+    with TestClient(create_app(gsettings, google_transport=google.transport())) as fresh:
+        resp = fresh.get("/portal/google/callback", params={"state": "x", "code": "good-code"})
+        assert resp.status_code == 400
+
+
+def test_cancelled_sign_in(gclient):
+    resp = gclient.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
+    state = parse_qs(urlparse(resp.headers["location"]).query)["state"][0]
+    page = gclient.get("/portal/google/callback", params={"state": state, "error": "access_denied"})
+    assert page.status_code == 400 and "cancelled" in page.text
+
+
+def test_connect_requires_unlocked_portal(gclient):
+    gclient.post("/portal/lock")
+    resp = gclient.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
+    assert resp.headers["location"] == "/portal/unlock"
+
+
+# ---------- Pulling from Google ----------
+
+def test_first_sync_pulls_events(gclient, google):
+    google.put_event(PRIMARY, summary="Swim practice", **timed(SOON, "16:00", "17:00"))
+    google.put_event(PRIMARY, summary="Vacation", start={"date": SOON.isoformat()},
+                     end={"date": (SOON + timedelta(days=2)).isoformat()})
+    connect(gclient)
+    assert sync(gclient).headers["location"] == "/portal/google?notice=synced"
+
+    html = week_html(gclient)
+    assert "Swim practice" in html and "4 PM" in html
+    assert html.count(">Vacation<") == 2  # two days; Google's end date is exclusive like ours
+    assert f"--ev-color: {GREEN}" in html  # primary calendar belongs to Alex
+
+
+def test_remote_changes_and_deletes_are_pulled(gclient, google):
+    ev = google.put_event(PRIMARY, summary="Recital", **timed(SOON, "18:00", "19:00"))
+    connect(gclient)
+    sync(gclient)
+
+    google.put_event(PRIMARY, id=ev["id"], summary="Recital (moved)", **timed(SOON, "19:00", "20:00"))
+    sync(gclient)
+    html = week_html(gclient)
+    assert "Recital (moved)" in html and "7 PM" in html
+
+    google.cancel_event(PRIMARY, ev["id"])
+    sync(gclient)
+    assert "Recital" not in week_html(gclient)
+
+
+def test_incremental_sync_uses_sync_token(gclient, gsettings, google):
+    connect(gclient)
+    sync(gclient)
+    [(token,)] = rows(gsettings, "SELECT sync_token FROM google_calendar")
+    assert token and token.startswith("tok-")
+
+
+def test_expired_sync_token_triggers_full_resync(gclient, google):
+    google.put_event(PRIMARY, summary="Book club", **timed(SOON, "19:00", "20:00"))
+    connect(gclient)
+    sync(gclient)
+    google.expire_sync_tokens = True
+    assert sync(gclient).headers["location"].endswith("synced")
+    assert week_html(gclient).count(">Book club<") == 1
+
+
+def test_events_far_away_are_not_kept(gclient, gsettings, google):
+    far = (datetime.now(timezone.utc) + timedelta(days=900)).date()
+    google.put_event(PRIMARY, summary="Far future", **timed(far, "10:00", "11:00"))
+    connect(gclient)
+    sync(gclient)
+    assert rows(gsettings, "SELECT count(*) FROM event") == [(0,)]
+
+
+# ---------- Pushing to Google ----------
+
+def test_event_added_on_wall_goes_to_default_calendar(gclient, gsettings, google):
+    connect(gclient)
+    form = gclient.get("/events/new").text
+    assert "Parent (Google)" in form and "Only on this wall" in form
+
+    cal_id = rows(gsettings, "SELECT id FROM google_calendar")[0][0]
+    add_wall_event(gclient, calendar_id=str(cal_id))
+    sync(gclient)
+
+    [remote] = google.live_events(PRIMARY)
+    assert remote["summary"] == "Dentist"
+    assert remote["start"]["timeZone"] == "America/New_York"
+    assert remote["start"]["dateTime"].startswith(f"{SOON.isoformat()}T15:00:00")
+    [(google_id, needs_push)] = rows(gsettings, "SELECT google_event_id, needs_push FROM event")
+    assert google_id == remote["id"] and needs_push == 0
+
+
+def test_all_day_event_pushed_with_exclusive_end(gclient, gsettings, google):
+    connect(gclient)
+    cal_id = rows(gsettings, "SELECT id FROM google_calendar")[0][0]
+    add_wall_event(gclient, title="Trip", all_day="1", end_date=(SOON + timedelta(days=1)).isoformat(),
+                   calendar_id=str(cal_id))
+    sync(gclient)
+    [remote] = google.live_events(PRIMARY)
+    assert remote["start"] == {"date": SOON.isoformat()}
+    assert remote["end"] == {"date": (SOON + timedelta(days=2)).isoformat()}
+
+
+def test_wall_only_events_stay_local(gclient, google):
+    connect(gclient)
+    add_wall_event(gclient, calendar_id="")
+    sync(gclient)
+    assert google.live_events(PRIMARY) == []
+    assert "Dentist" in week_html(gclient)
+
+
+def test_edit_and_delete_are_pushed(gclient, gsettings, google):
+    ev = google.put_event(PRIMARY, summary="Practice", **timed(SOON, "16:00", "17:00"))
+    connect(gclient)
+    sync(gclient)
+    local_id = rows(gsettings, "SELECT id FROM event")[0][0]
+
+    gclient.post(f"/events/{local_id}", data={"title": "Practice (gym)", "start_date": SOON.isoformat(),
+                                              "start_time": "17:00", "end_date": SOON.isoformat(), "end_time": "18:00"})
+    sync(gclient)
+    assert google.events[PRIMARY][ev["id"]]["summary"] == "Practice (gym)"
+    assert google.events[PRIMARY][ev["id"]]["start"]["dateTime"].startswith(f"{SOON.isoformat()}T17:00")
+
+    gclient.post(f"/events/{local_id}/delete", data={"next": "/"})
+    assert "Practice" not in week_html(gclient)  # hidden right away
+    sync(gclient)
+    assert google.events[PRIMARY][ev["id"]]["status"] == "cancelled"
+    assert rows(gsettings, "SELECT count(*) FROM event") == [(0,)]
+
+
+# ---------- Latest edit wins ----------
+
+def test_newer_local_edit_beats_older_google_change(gclient, gsettings, google):
+    ev = google.put_event(PRIMARY, summary="Party", **timed(SOON, "14:00", "15:00"))
+    connect(gclient)
+    sync(gclient)
+    local_id = rows(gsettings, "SELECT id FROM event")[0][0]
+
+    google.clock = datetime.now(timezone.utc) - timedelta(minutes=5)  # Google edit happened earlier
+    google.put_event(PRIMARY, id=ev["id"], summary="Party (Google edit)")
+    gclient.post(f"/events/{local_id}", data={"title": "Party (wall edit)", "start_date": SOON.isoformat(),
+                                              "start_time": "14:00", "end_date": SOON.isoformat(), "end_time": "15:00"})
+    google.clock = None
+    sync(gclient)
+    assert google.events[PRIMARY][ev["id"]]["summary"] == "Party (wall edit)"
+    assert "Party (wall edit)" in week_html(gclient)
+
+
+def test_newer_google_change_beats_older_local_edit(gclient, gsettings, google):
+    ev = google.put_event(PRIMARY, summary="Party", **timed(SOON, "14:00", "15:00"))
+    connect(gclient)
+    sync(gclient)
+    local_id = rows(gsettings, "SELECT id FROM event")[0][0]
+
+    gclient.post(f"/events/{local_id}", data={"title": "Party (wall edit)", "start_date": SOON.isoformat(),
+                                              "start_time": "14:00", "end_date": SOON.isoformat(), "end_time": "15:00"})
+    google.clock = datetime.now(timezone.utc) + timedelta(minutes=5)  # Google edit happened later
+    google.put_event(PRIMARY, id=ev["id"], summary="Party (Google edit)")
+    google.clock = None
+    sync(gclient)
+    assert google.events[PRIMARY][ev["id"]]["summary"] == "Party (Google edit)"
+    assert "Party (Google edit)" in week_html(gclient)
+
+
+# ---------- Calendars ----------
+
+def test_choose_calendars_and_owners(gclient, gsettings, google):
+    google.add_calendar("kids@group.calendar.google.com", "Kids", color="#ff0000")
+    google.put_event("kids@group.calendar.google.com", summary="Field trip", **timed(SOON, "09:00", "12:00"))
+    connect(gclient)
+    gclient.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    sync(gclient)
+    assert "Field trip" not in week_html(gclient)  # only the main calendar starts enabled
+
+    cals = dict(rows(gsettings, "SELECT google_id, id FROM google_calendar"))
+    primary_id, kids_id = cals[PRIMARY], cals["kids@group.calendar.google.com"]
+    sam_id = rows(gsettings, "SELECT id FROM member WHERE name='Sam'")[0][0]
+    gclient.post("/portal/google/calendars", data={
+        f"enabled_{primary_id}": "1", f"member_{primary_id}": "1",
+        f"enabled_{kids_id}": "1", f"member_{kids_id}": str(sam_id),
+        "default_calendar": str(primary_id),
+    })
+    sync(gclient)
+    html = week_html(gclient)
+    assert "Field trip" in html and f"--ev-color: {BLUE}" in html
+
+    # Turning a calendar off removes its events from the wall.
+    gclient.post("/portal/google/calendars", data={f"enabled_{primary_id}": "1", "default_calendar": str(primary_id)})
+    assert "Field trip" not in week_html(gclient)
+
+
+def test_read_only_calendar_events_cannot_be_changed(gclient, gsettings, google):
+    google.add_calendar("holidays@group.v.calendar.google.com", "Holidays", role="reader")
+    google.put_event("holidays@group.v.calendar.google.com", summary="Holiday",
+                     start={"date": SOON.isoformat()}, end={"date": (SOON + timedelta(days=1)).isoformat()})
+    connect(gclient)
+    cals = dict(rows(gsettings, "SELECT google_id, id FROM google_calendar"))
+    gclient.post("/portal/google/calendars", data={
+        f"enabled_{cals[PRIMARY]}": "1", f"enabled_{cals['holidays@group.v.calendar.google.com']}": "1",
+        "default_calendar": str(cals[PRIMARY]),
+    })
+    sync(gclient)
+    event_id = rows(gsettings, "SELECT id FROM event WHERE title='Holiday'")[0][0]
+
+    page = gclient.get(f"/events/{event_id}")
+    assert "can only read" in page.text and "Delete event" not in page.text
+    resp = gclient.post(f"/events/{event_id}", data={"title": "Hacked", "start_date": SOON.isoformat(), "all_day": "1"})
+    assert resp.status_code == 403
+    gclient.post(f"/events/{event_id}/delete", data={"next": "/"})
+    assert rows(gsettings, "SELECT title FROM event WHERE id=?", event_id) == [("Holiday",)]
+    # And the read-only calendar isn't offered for new events.
+    assert "Holidays (Google)" not in gclient.get("/events/new").text
+
+
+def test_calendar_removed_in_google_disappears(gclient, gsettings, google):
+    google.add_calendar("old@group.calendar.google.com", "Old")
+    connect(gclient)
+    del google.calendars["old@group.calendar.google.com"]
+    sync(gclient)
+    names = [r[0] for r in rows(gsettings, "SELECT name FROM google_calendar")]
+    assert names == ["Parent"]
+
+
+# ---------- Problems ----------
+
+def test_revoked_access_asks_to_reconnect(gclient, gsettings, google):
+    connect(gclient)
+    rows(gsettings, "UPDATE google_account SET access_token_expires_at = '2000-01-01 00:00:00'")
+    google.revoked = True
+    assert sync(gclient).headers["location"].endswith("sync_problem")
+    assert rows(gsettings, "SELECT status FROM google_account") == [("reconnect",)]
+    assert "Needs reconnecting" in gclient.get("/portal/google").text
+
+    # Reconnecting fixes it.
+    google.revoked = False
+    connect(gclient)
+    assert rows(gsettings, "SELECT status FROM google_account") == [("ok",)]
+
+
+def test_disconnect_removes_account_and_events(gclient, gsettings, google):
+    google.put_event(PRIMARY, summary="Lunch", **timed(SOON, "12:00", "13:00"))
+    connect(gclient)
+    sync(gclient)
+    account_id = rows(gsettings, "SELECT id FROM google_account")[0][0]
+    gclient.post(f"/portal/google/accounts/{account_id}/remove")
+    assert rows(gsettings, "SELECT count(*) FROM google_account") == [(0,)]
+    assert rows(gsettings, "SELECT count(*) FROM event") == [(0,)]
+    assert google.revoked
+    assert len(google.live_events(PRIMARY)) == 1  # still in Google
+
+
+def test_google_pages_need_unlock(gclient):
+    gclient.post("/portal/lock")
+    for method, url in [("get", "/portal/google"), ("post", "/portal/google/sync"),
+                        ("post", "/portal/google/calendars"), ("post", "/portal/google/accounts/1/remove")]:
+        resp = getattr(gclient, method)(url, follow_redirects=False)
+        assert resp.headers["location"] == "/portal/unlock", url

@@ -18,6 +18,18 @@ class Settings(BaseSettings):
     portal_idle_minutes_wall: int = 2
     portal_idle_minutes_other: int = 15
 
+    # Google Calendar (see docs/google-setup.md). Sync is off until a client ID is set.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    # The address Google sends people back to after they sign in. Must match the
+    # redirect URI registered with Google: {public_url}/portal/google/callback
+    public_url: str = "http://localhost:8000"
+    google_sync_minutes: int = 5  # 0 turns off background sync (tests)
+
+    @property
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
 
 @lru_cache
 def get_settings() -> Settings:
