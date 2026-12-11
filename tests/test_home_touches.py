@@ -311,3 +311,18 @@ def test_chore_rows_show_coins_and_round_buttons(client, settings):
     client.post("/chores/1/done")
     html = client.get("/chores").text
     assert "check-btn is-waiting" in html and "waiting for a parent" in html
+
+
+def test_drawn_husky_picture(client, settings):
+    setup(client)
+    form = client.get("/portal/members/2").text
+    assert 'value="img:husky"' in form and "Brown husky" in form
+    client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "avatar": "img:husky"})
+    assert rows(settings, "SELECT avatar FROM member WHERE id = 2") == [("img:husky",)]
+    html = client.get("/").text
+    assert '<img class="avatar-img" src="/static/avatars/husky.svg' in html
+    assert ">S<" not in html.split("member-chips")[1].split("</ul>")[0].replace(">Sam<", "")  # no initial for Sam
+    assert client.get("/static/avatars/husky.svg").status_code == 200
+    # Only pictures that exist can be picked.
+    resp = client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "avatar": "img:../../secrets"})
+    assert resp.status_code == 400

@@ -1,5 +1,5 @@
 {% macro avatar(member, size="") -%}
-<span class="avatar {{ size }}{% if member.avatar %} pic{% endif %}" style="--member-color: {{ member.color }}" aria-hidden="true">{{ member.badge }}</span>
+<span class="avatar {{ size }}{% if member.avatar %} pic{% endif %}" style="--member-color: {{ member.color }}" aria-hidden="true">{{ badge_content(member) }}</span>
 {%- endmacro %}
 
 {% macro color_picker(colors, selected, error=None) -%}
@@ -36,7 +36,12 @@
 {%- endmacro %}
 
 
-{% macro avatar_picker(avatars, selected, error=None) -%}
+{# Inside someone's circle: their drawn picture, emoji or initial. #}
+{% macro badge_content(member) -%}
+{% if member.avatar_image %}<img class="avatar-img" src="{{ static_url(member.avatar_image) }}" alt="">{% else %}{{ member.badge }}{% endif %}
+{%- endmacro %}
+
+{% macro avatar_picker(avatars, images, selected, error=None) -%}
 <fieldset class="field">
   <legend>Picture <span class="optional">(optional)</span></legend>
   <div class="pics">
@@ -48,6 +53,13 @@
     <label class="pic-choice">
       <input type="radio" name="avatar" value="{{ a }}" {% if a == selected %}checked{% endif %}>
       <span class="pic-dot">{{ a }}</span>
+    </label>
+    {% endfor %}
+    {% for name, label in images.items() %}
+    <label class="pic-choice">
+      <input type="radio" name="avatar" value="img:{{ name }}" {% if "img:" ~ name == selected %}checked{% endif %}>
+      <span class="pic-dot"><img src="{{ static_url('avatars/' ~ name ~ '.svg') }}" alt=""></span>
+      <span class="visually-hidden">{{ label }}</span>
     </label>
     {% endfor %}
   </div>

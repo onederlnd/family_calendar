@@ -34,6 +34,11 @@ AVATARS: list[str] = [
     "🌙", "🍕", "🍓", "⚽", "🏀", "🎸", "🚀", "🎨",
 ]
 
+# Drawn pictures (app/static/avatars/<name>.svg), for animals emoji don't have.
+# Saved as "img:<name>".
+AVATAR_IMAGES: dict[str, str] = {"husky": "Brown husky"}
+AVATAR_CHOICES = set(AVATARS) | {f"img:{name}" for name in AVATAR_IMAGES}
+
 MORNING = "morning"
 BEDTIME = "bedtime"
 BOTH = "both"  # a routine step done morning and bedtime, like brushing teeth
@@ -96,8 +101,15 @@ class Member(Base):
 
     @property
     def badge(self) -> str:
-        """What shows in their circle: their picture, or their initial."""
-        return self.avatar or self.initial
+        """What shows in their circle: their emoji, or their initial (drawn pictures use avatar_image)."""
+        return self.avatar if self.avatar and not self.avatar.startswith("img:") else self.initial
+
+    @property
+    def avatar_image(self) -> str | None:
+        """The static path of their drawn picture, if they picked one."""
+        if self.avatar and self.avatar.startswith("img:") and self.avatar[4:] in AVATAR_IMAGES:
+            return f"avatars/{self.avatar[4:]}.svg"
+        return None
 
 
 class ParentSession(Base):

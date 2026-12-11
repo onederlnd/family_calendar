@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Brown husky">
+  <!-- Ears -->
+  <path d="M17 44 L22 8 L44 28 Z" fill="#7a4a24"/>
+  <path d="M83 44 L78 8 L56 28 Z" fill="#7a4a24"/>
+  <path d="M24 34 L26 17 L37 28 Z" fill="#f1d9bd"/>
+  <path d="M76 34 L74 17 L63 28 Z" fill="#f1d9bd"/>
+  <!-- Head -->
+  <ellipse cx="50" cy="56" rx="36" ry="33" fill="#8b5a2b"/>
+  <!-- White mask: cheeks and muzzle -->
+  <path d="M20 62 C22 48 34 46 42 54 C46 58 54 58 58 54 C66 46 78 48 80 62 C80 80 66 89 50 89 C34 89 20 80 20 62 Z" fill="#fffaf3"/>
+  <!-- Eyebrow spots -->
+  <ellipse cx="37" cy="42" rx="5" ry="3.5" fill="#fffaf3"/>
+  <ellipse cx="63" cy="42" rx="5" ry="3.5" fill="#fffaf3"/>
+  <!-- Brown stripe down the forehead -->
+  <path d="M44 26 C47 24 53 24 56 26 L53 56 C51 58 49 58 47 56 Z" fill="#6b3f1e"/>
+  <!-- Eyes: husky blue -->
+  <ellipse cx="36" cy="53" rx="5.2" ry="5.6" fill="#5aa9e6"/>
+  <ellipse cx="64" cy="53" rx="5.2" ry="5.6" fill="#5aa9e6"/>
+  <circle cx="36" cy="53.5" r="2.6" fill="#1d1a17"/>
+  <circle cx="64" cy="53.5" r="2.6" fill="#1d1a17"/>
+  <circle cx="37.3" cy="51.8" r="1.1" fill="#fff"/>
+  <circle cx="65.3" cy="51.8" r="1.1" fill="#fff"/>
+  <!-- Nose and mouth -->
+  <ellipse cx="50" cy="68" rx="7" ry="5" fill="#2b1d14"/>
+  <ellipse cx="48" cy="66.5" rx="2" ry="1.2" fill="#5a4636"/>
+  <path d="M50 73 L50 77 M50 77 C47 81 42 81 40 78 M50 77 C53 81 58 81 60 78" stroke="#2b1d14" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- Tongue -->
+  <path d="M46 80 C46 86 54 86 54 80 Z" fill="#f28ba0"/>
+</svg>

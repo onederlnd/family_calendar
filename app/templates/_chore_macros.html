@@ -2,6 +2,7 @@
    assigned_to: the person whose column/profile it's shown in (None on the Chores screen's open jobs).
    claimer: on a profile, open jobs get one "I did it" button for this person instead of everyone's.
    back: the page to return to after tapping. #}
+{% from "_macros.html" import badge_content %}
 {% macro chore_card(inst, kids, today, assigned_to=None, claimer=None, back="/chores") -%}
 {% set c = inst.chore %}
 {% set color = assigned_to.color if assigned_to else (claimer.color if claimer else 'var(--accent)') %}
@@ -36,7 +37,7 @@
       <span class="claim-label">Who did it?</span>
       {% for k in kids %}
       <button class="claim-btn{% if k.avatar %} pic{% endif %}" type="submit" name="member_id" value="{{ k.id }}" title="{{ k.name }}"
-              style="--member-color: {{ k.color }}" aria-label="{{ k.name }} did it">{{ k.badge }}</button>
+              style="--member-color: {{ k.color }}" aria-label="{{ k.name }} did it">{{ badge_content(k) }}</button>
       {% endfor %}
     </form>
   {% endif %}

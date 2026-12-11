@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.chores import pending_approvals
 from app.deps import get_db, is_wall, redirect, render, require_parent
-from app.models import AVATARS, COLOR_VALUES, COLORS, KID, PARENT, Member
+from app.models import AVATAR_CHOICES, AVATAR_IMAGES, AVATARS, COLOR_VALUES, COLORS, KID, PARENT, Member
 from app.security import (
     SESSION_COOKIE,
     PasscodeError,
@@ -51,7 +51,7 @@ def _clean_member_fields(name: str, color: str, avatar: str = "", birthday: str 
         errors["name"] = "Enter a name (up to 40 characters)."
     if color not in COLOR_VALUES:
         errors["color"] = "Pick a color."
-    if avatar and avatar not in AVATARS:
+    if avatar and avatar not in AVATAR_CHOICES:
         errors["avatar"] = "Pick a picture from the list."
     if values["birthday"]:
         try:
@@ -219,7 +219,7 @@ def member_new_form(request: Request, role: str = KID, parent: Member = Depends(
         "portal/member_form.html",
         _portal_context(
             request, parent, member=None, values={"role": role, "color": COLORS[0][0]}, errors={}, colors=COLORS,
-            avatars=AVATARS,
+            avatars=AVATARS, avatar_images=AVATAR_IMAGES,
         ),
     )
 
@@ -249,7 +249,7 @@ def member_create(
         return render(
             request,
             "portal/member_form.html",
-            _portal_context(request, parent, member=None, values=values, errors=errors, colors=COLORS, avatars=AVATARS),
+            _portal_context(request, parent, member=None, values=values, errors=errors, colors=COLORS, avatars=AVATARS, avatar_images=AVATAR_IMAGES),
             status_code=400,
         )
 
@@ -294,7 +294,7 @@ def member_edit_form(
             },
             errors={},
             colors=COLORS,
-            avatars=AVATARS,
+            avatars=AVATARS, avatar_images=AVATAR_IMAGES,
         ),
     )
 
@@ -325,7 +325,7 @@ def member_update(
         return render(
             request,
             "portal/member_form.html",
-            _portal_context(request, parent, member=member, values=values, errors=errors, colors=COLORS, avatars=AVATARS),
+            _portal_context(request, parent, member=member, values=values, errors=errors, colors=COLORS, avatars=AVATARS, avatar_images=AVATAR_IMAGES),
             status_code=400,
         )
 
