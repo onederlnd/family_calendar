@@ -9,12 +9,6 @@
 
 <main class="guests">
   <div class="guest-col">
-    <section class="guest-card welcome-card">
-      <h2><span aria-hidden="true">&#128075;</span> Welcome!</h2>
-      <p class="welcome-message">{{ household.welcome_message or "Make yourselves at home!" }}</p>
-      <a class="btn primary sitter-btn" href="/sitter"><span aria-hidden="true">&#129528;</span> Babysitter? Tap here</a>
-    </section>
-
     <section class="guest-card wifi-card" aria-labelledby="wifi-title">
       <h2 id="wifi-title"><span aria-hidden="true">&#128246;</span> Wi-Fi</h2>
       {% if wifi_qr %}
@@ -42,6 +36,12 @@
       <p class="sitter-notes">{{ text }}</p>
     </section>
     {% endfor %}
+
+    <section class="guest-card welcome-card">
+      <h2><span aria-hidden="true">&#128075;</span> Welcome!</h2>
+      <p class="welcome-message">{{ household.welcome_message or "Make yourselves at home!" }}</p>
+      <a class="btn primary sitter-btn" href="/sitter"><span aria-hidden="true">&#129528;</span> Babysitter? Tap here</a>
+    </section>
 
     <section class="guest-card" id="note">
       <h2><span aria-hidden="true">&#9993;&#65039;</span> Leave a note</h2>
