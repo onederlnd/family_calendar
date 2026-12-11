@@ -1,0 +1,35 @@
+{% extends "portal/_layout.html" %}
+{% block title %}House{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal">&lsaquo; Home</a>
+<h1>House</h1>
+
+<a class="card link-card" href="/portal/pickups">
+  <span class="tile-icon" aria-hidden="true">&#128465;&#65039;</span>
+  <span class="link-card-text">
+    <span class="tile-name">Trash and recycling</span>
+    <span class="tile-line">{% if next_up %}Next: {% for p, day in next_up[:2] %}{{ p.name }} {{ day.strftime('%a %b ') ~ day.day }}{{ ", " if not loop.last }}{% endfor %}{% else %}Get a reminder on the wall the night before pickup{% endif %}</span>
+  </span>
+  <span class="chev" aria-hidden="true">&rsaquo;</span>
+</a>
+
+<a class="card link-card" href="/portal/wifi">
+  <span class="tile-icon" aria-hidden="true">&#128246;</span>
+  <span class="link-card-text">
+    <span class="tile-name">Guest Wi-Fi</span>
+    <span class="tile-line">{% if wifi_on %}QR code for {{ household.wifi_name }} is on the Guests screen{% else %}Guests scan a code on the wall to join{% endif %}</span>
+  </span>
+  <span class="chev" aria-hidden="true">&rsaquo;</span>
+</a>
+
+<a class="card link-card" href="/portal/sitter">
+  <span class="tile-icon" aria-hidden="true">&#129528;</span>
+  <span class="link-card-text">
+    <span class="tile-name">Babysitter</span>
+    <span class="tile-line">{% if contacts %}{{ contacts | length }} phone number{{ "s" if contacts | length != 1 }}{% else %}Phone numbers, bedtimes, allergies and house rules{% endif %}</span>
+  </span>
+  <span class="chev" aria-hidden="true">&rsaquo;</span>
+</a>
+<p class="hint-line">Wi-Fi and babysitter info show on the wall's <strong>Guests</strong> screen, which anyone on your home Wi-Fi can open (like the calendar). No passcode needed, so a sitter can find it.</p>
+{% endblock %}

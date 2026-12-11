@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
+{% from "_macros.html" import avatar %}
+{% block title %}Guests · {{ household.name }}{% endblock %}
+{% block body_class %}wall{% endblock %}
+{% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
+
+{% block content %}
+{{ wall_header(household, members) }}
+
+<main class="guests">
+  <section class="guest-card wifi-card" aria-labelledby="wifi-title">
+    <h2 id="wifi-title"><span aria-hidden="true">&#128246;</span> Wi-Fi</h2>
+    {% if wifi_qr %}
+    <div class="qr-wrap">{{ wifi_qr }}</div>
+    <p class="wifi-how">Point your phone's camera here and tap <strong>Join</strong>.</p>
+    <dl class="wifi-facts">
+      <dt>Network</dt><dd>{{ household.wifi_name }}</dd>
+      {% if wifi_pass %}
+      <dt>Password</dt>
+      <dd><button class="btn reveal" type="button" data-secret="{{ wifi_pass }}" aria-live="polite">Show password</button></dd>
+      {% endif %}
+    </dl>
+    {% else %}
+    <p class="empty-note">No guest Wi-Fi saved yet. A parent can add it under <strong>Parents → House → Wi-Fi</strong>.</p>
+    {% endif %}
+  </section>
+
+  <section class="guest-card sitter-card" aria-labelledby="sitter-title">
+    <h2 id="sitter-title"><span aria-hidden="true">&#129528;</span> For the babysitter</h2>
+    {% if has_sitter %}
+    <p class="emergency">In an emergency, call <a href="tel:911"><strong>911</strong></a>{% if household.home_address %} and give this address: <strong>{{ household.home_address }}</strong>{% endif %}</p>
+    {% if contacts %}
+    <h3>Phone numbers</h3>
+    <ul class="contact-list">
+      {% for c in contacts %}
+      <li><span>{{ c.name }}</span> <a href="tel:{{ c.phone | replace(' ', '') }}">{{ c.phone }}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if kids %}
+    <h3>The kids</h3>
+    <ul class="kid-care">
+      {% for k in kids %}
+      <li style="--member-color: {{ k.color }}">
+        {{ avatar(k) }}
+        <span class="kid-care-text">
+          <strong>{{ k.name }}</strong>{% if k.bedtime %} <span class="bedtime">&#127769; bed at {{ k.bedtime | hhmm }}</span>{% endif %}
+          {% if k.care_notes %}<span class="care-notes">{{ k.care_notes }}</span>{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if household.sitter_notes %}
+    <h3>House rules and notes</h3>
+    <p class="sitter-notes">{{ household.sitter_notes }}</p>
+    {% endif %}
+    {% else %}
+    <p class="empty-note">Nothing here yet. A parent can add phone numbers, bedtimes and house rules under <strong>Parents → House → Babysitter</strong>.</p>
+    {% endif %}
+  </section>
+</main>
+
+{{ wall_nav("guests", members) }}
+{% endblock %}
+
+{% block scripts %}
+{{ wall_scripts() }}
+<script src="{{ static_url('js/guests.js') }}"></script>
+{% endblock %}

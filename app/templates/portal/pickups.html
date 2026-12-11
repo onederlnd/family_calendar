@@ -1,0 +1,70 @@
+{% extends "portal/_layout.html" %}
+{% block title %}Trash and recycling{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal/house">&lsaquo; House</a>
+<h1>Trash and recycling</h1>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+<section class="card">
+  {% if pickups %}
+  <ul class="pickup-list">
+    {% for p, day in pickups %}
+    <li>
+      <span class="pickup-icons" aria-hidden="true">{{ p.icon }}</span>
+      <span class="member-name">{{ p.name }}
+        <span class="hint-line block">{{ "Every week" if p.every_weeks == 1 else "Every other week" }} on {{ day.strftime('%A') }}s · next {{ day.strftime('%b') }} {{ day.day }}</span></span>
+      <form method="post" action="/portal/pickups/{{ p.id }}/remove"><button class="btn ghost" type="submit" aria-label="Remove {{ p.name }}">Remove</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint-line">Add your pickups and the wall reminds everyone the night before: "Tonight: take out the trash and recycling."</p>
+  {% endif %}
+</section>
+
+<form method="post" action="/portal/pickups/new" class="card form">
+  <h2>Add a pickup</h2>
+  <label class="field">
+    <span>What gets picked up</span>
+    <input type="text" name="name" value="{{ values.name }}" maxlength="30" placeholder="Trash, Recycling, Yard waste…" list="pickup-names" required>
+    <datalist id="pickup-names"><option value="Trash"><option value="Recycling"><option value="Yard waste"><option value="Compost"><option value="Bulk pickup"></datalist>
+    {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+  </label>
+  <fieldset class="field">
+    <legend>Picture</legend>
+    <div class="pics">
+      {% for i in icons %}
+      <label class="pic-choice"><input type="radio" name="icon" value="{{ i }}" {% if values.icon == i %}checked{% endif %}><span class="pic-dot">{{ i }}</span></label>
+      {% endfor %}
+    </div>
+    {% if errors.icon %}<p class="field-error">{{ errors.icon }}</p>{% endif %}
+  </fieldset>
+  <div class="field-row">
+    <label class="field">
+      <span>Next pickup day</span>
+      <input type="date" name="next_date" value="{{ values.next_date }}" required>
+      {% if errors.next_date %}<p class="field-error">{{ errors.next_date }}</p>{% endif %}
+    </label>
+    <label class="field">
+      <span>How often</span>
+      <select name="every_weeks">
+        <option value="1" {% if values.every_weeks == "1" %}selected{% endif %}>Every week</option>
+        <option value="2" {% if values.every_weeks == "2" %}selected{% endif %}>Every other week</option>
+      </select>
+      {% if errors.every_weeks %}<p class="field-error">{{ errors.every_weeks }}</p>{% endif %}
+    </label>
+  </div>
+  <div class="actions"><button class="btn primary" type="submit">Add pickup</button></div>
+</form>
+
+<form method="post" action="/portal/pickups/time" class="card form">
+  <h2>Reminder time</h2>
+  <label class="field">
+    <span>Show the reminder the night before, starting at</span>
+    <input class="time-input" type="time" name="reminder_from" value="{{ household.pickup_reminder_from }}" required>
+  </label>
+  <p class="hint-line">On pickup day it shows again until 10 AM. Tapping <strong>It's out</strong> on the wall hides it.</p>
+  <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+</form>
+{% endblock %}

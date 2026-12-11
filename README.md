@@ -99,6 +99,23 @@ calendar set to that person. Events naming nobody on a shared calendar are "Fami
   top ("34° and snowy · Bundle up! Up to 38° today"). It comes from Open-Meteo: free, no
   account, and only the town's map position is sent. Off until a place is picked.
 
+## House: trash night, guest Wi-Fi, babysitter
+
+Under **Parents → House**:
+
+- **Trash and recycling:** add each pickup with its next date, every week or every other
+  week. The evening before (from 5 PM, adjustable), every wall screen shows "Tonight: take
+  out the trash and recycling". On pickup morning it shows again until 10 AM. Tapping
+  **It's out** hides it. Holiday delays aren't handled; move the date by hand that week.
+- **Guest Wi-Fi:** the wall's **Guests** screen shows a QR code that phones scan to join.
+  The password is stored encrypted (like Google tokens), so it isn't readable in a
+  downloaded backup. Restoring a backup on a new device means typing it again.
+- **Babysitter:** phone numbers, your address (to give 911), each kid's bedtime and
+  allergies or medicine, and house rules, all shown on the **Guests** screen.
+
+The Guests screen needs no passcode, so a sitter can use it. Like the calendar, anyone on
+your home Wi-Fi can open it.
+
 ## Lists and phones
 
 - The wall's **Lists** screen starts with **Groceries** and **To-do**. Anyone can add items,
@@ -157,10 +174,12 @@ app/
                   lists.py (Lists screen and portal list settings), profile.py (one person's page),
                   system.py (night mode, weather, backups, updates),
                   routines.py (morning and bedtime routines)
+                  house.py (trash night, guest Wi-Fi, babysitter)
   agenda.py       calendar logic: events per day, time labels, event form
   chores.py       chore schedules, approvals, balances, dollar amounts
   lists.py        shared lists: adding without duplicates, checking off
   routines.py     morning and bedtime routines: which steps show now, ticking them
+  house.py        pickup dates, the Wi-Fi QR code, babysitter info
   birthdays.py    today's birthdays and the next one coming up
   weather.py      weather from Open-Meteo, kept for 30 minutes
   backup.py       database backups (nightly, before upgrades, on demand)

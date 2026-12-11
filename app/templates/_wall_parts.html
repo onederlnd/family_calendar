@@ -37,6 +37,15 @@
     <span>{{ news.next.member.name }}'s birthday is {{ "tomorrow!" if news.next.days == 1 else "in " ~ news.next.days ~ " days" }}</span>
   </div>
   {% endif %}
+  {% set trash = pickup_news(household) %}
+  {% for when, items, key, attr in [("tonight", trash.tonight, trash.tomorrow, 'data-show-from="' ~ household.pickup_reminder_from ~ '"'),
+                                    ("today", trash.today, trash.today_date, 'data-show-until="10:00"')] if items %}
+  <div class="pickup-banner" role="status" data-pickup="{{ when }}-{{ key }}" {{ attr | safe }} hidden>
+    <span class="pickup-icons" aria-hidden="true">{% for p in items %}{{ p.icon }}{% endfor %}</span>
+    <span>{% if when == "tonight" %}Tonight: take out the <strong>{{ pickup_names(items) | lower }}</strong>. Pickup is tomorrow.{% else %}<strong>{{ pickup_names(items) }}</strong> pickup is today. Is it at the curb?{% endif %}</span>
+    <button class="btn pickup-done" type="button">It's out &#10003;</button>
+  </div>
+  {% endfor %}
 </header>
 {%- endmacro %}
 
@@ -45,6 +54,7 @@
   <a class="nav-btn{% if active == 'calendar' %} active{% endif %}" href="/">Calendar</a>
   <a class="nav-btn{% if active == 'chores' %} active{% endif %}" href="/chores">Chores</a>
   <a class="nav-btn{% if active == 'lists' %} active{% endif %}" href="/lists">Lists</a>
+  <a class="nav-btn{% if active == 'guests' %} active{% endif %}" href="/guests">Guests</a>
   <a class="nav-btn parent" href="{{ '/portal' if members else '/setup' }}">&#128274; Parents</a>
 </nav>
 {%- endmacro %}

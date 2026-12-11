@@ -1,0 +1,40 @@
+{% extends "portal/_layout.html" %}
+{% block title %}Guest Wi-Fi{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal/house">&lsaquo; House</a>
+<h1>Guest Wi-Fi</h1>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+<form method="post" action="/portal/wifi" class="card form" autocomplete="off">
+  <p class="hint-line">Guests scan a QR code on the wall's <strong>Guests</strong> screen to join. If your router has a separate guest network, use that one.</p>
+  <label class="field">
+    <span>Network name</span>
+    <input type="text" name="name" value="{{ values.name }}" maxlength="32" required>
+    {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+  </label>
+  <label class="field">
+    <span>Security</span>
+    <select name="security">
+      {% for key, label in security.items() %}<option value="{{ key }}" {% if values.security == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% if errors.security %}<p class="field-error">{{ errors.security }}</p>{% endif %}
+  </label>
+  <label class="field">
+    <span>Password</span>
+    <input type="password" name="password" maxlength="63" autocomplete="new-password" {% if has_password %}placeholder="Saved. Leave blank to keep it."{% endif %}>
+    {% if errors.password %}<p class="field-error">{{ errors.password }}</p>{% endif %}
+  </label>
+  <label class="check"><input type="checkbox" name="hidden" value="1" {% if values.hidden %}checked{% endif %}> The network is hidden (doesn't show in the Wi-Fi list)</label>
+  <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+</form>
+
+{% if values.name %}
+<form method="post" action="/portal/wifi/off" class="card">
+  <div class="card-head">
+    <p class="hint-line">Take the Wi-Fi code off the Guests screen and forget the password.</p>
+    <button class="btn ghost" type="submit">Remove</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

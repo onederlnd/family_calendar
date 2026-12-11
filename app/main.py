@@ -13,6 +13,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.backup import BackupRunner, backup_dir
+from app.house import names as pickup_names, pickup_news
 from app.birthdays import birthday_news, is_birthday
 from app.chores import fmt_coin, fmt_money
 from app.config import PROJECT_ROOT, Settings, get_settings
@@ -20,7 +21,7 @@ from app.db import make_engine, make_session_factory
 from app.deps import PortalLocked, redirect
 from app.google.runner import SyncRunner
 from app.migrate import upgrade_database
-from app.routes import chores, events, google, lists, money, portal, profile, routines, system, wall
+from app.routes import chores, events, google, house, lists, money, portal, profile, routines, system, wall
 from app.services import ensure_household
 from app.updater import Updater
 from app.weather import WeatherService
@@ -103,6 +104,18 @@ def create_app(
     templates.env.globals["family_news"] = lambda household, members: birthday_news(
         members, datetime.now(ZoneInfo(household.timezone)).date()
     )
+    def _pickup_news(household):
+        with session_factory() as db:
+            return pickup_news(db, datetime.now(ZoneInfo(household.timezone)).date())
+
+    def _hhmm(value: str) -> str:
+        """"20:00" → "8 PM", "19:30" → "7:30 PM"."""
+        h, m = (int(x) for x in value.split(":"))
+        return f"{(h % 12) or 12}{':%02d' % m if m else ''} {'AM' if h < 12 else 'PM'}"
+
+    templates.env.filters["hhmm"] = _hhmm
+    templates.env.globals["pickup_news"] = _pickup_news
+    templates.env.globals["pickup_names"] = pickup_names
     app.state.templates = templates
     app.state.google_http = google_http
     app.state.sync = sync_runner
@@ -146,6 +159,7 @@ def create_app(
     app.include_router(profile.router)
     app.include_router(system.router)
     app.include_router(routines.router)
+    app.include_router(house.router)
     return app
 
 

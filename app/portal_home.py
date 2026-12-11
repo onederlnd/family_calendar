@@ -2,11 +2,13 @@
 summary for each section's tile."""
 
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.backup import backup_dir, list_backups
+from app.house import upcoming
 from app.chores import balances, fmt_money, pending_approvals
 from app.models import Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep
 from app.services import active_members, get_household
@@ -45,6 +47,7 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
     kids = [m for m in members if not m.is_parent]
     parents = [m for m in members if m.is_parent]
     now = utcnow()
+    local_today = datetime.now(ZoneInfo(household.timezone)).date()
 
     chores = db.scalar(select(func.count()).select_from(Chore).where(Chore.active.is_(True))) or 0
     steps = db.scalar(select(func.count()).select_from(RoutineStep)) or 0
@@ -69,6 +72,15 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
     else:
         app_line = "Backups and updates"
 
+    soon = upcoming(db, local_today)
+    if soon:
+        p, day = soon[0]
+        days = (day - local_today).days
+        house_line = (f"{p.name} pickup today" if days == 0 else f"{p.name} goes out tonight" if days == 1
+                      else f"Next: {p.name} on {day.strftime('%A')}")
+    else:
+        house_line = "Trash night, Wi-Fi, babysitter"
+
     screen = [
         f"Weather for {household.weather_place.split(',')[0]}" if household.weather_place else "Weather off",
         "night mode on" if household.night_enabled else "night mode off",
@@ -86,6 +98,7 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
         {"href": "/portal/google", "icon": "📅", "name": "Calendars", "line": calendars,
          "warn": any(a.status == "reconnect" for a in accounts)},
         {"href": "/portal/lists", "icon": "📝", "name": "Lists", "line": ", ".join(lists[:3]) or "No lists yet"},
+        {"href": "/portal/house", "icon": "🏠", "name": "House", "line": house_line},
         {"href": "/portal/screen", "icon": "🖼️", "name": "Wall screen", "line": " · ".join(screen)},
         {"href": "/portal/app", "icon": "⚙️", "name": "App", "line": app_line},
     ]

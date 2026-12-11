@@ -65,6 +65,17 @@ class Household(Base):
     # Routines: morning ones show until morning_until; bedtime ones from bedtime_from.
     morning_until: Mapped[str] = mapped_column(String(5), default="12:00", server_default="12:00")
     bedtime_from: Mapped[str] = mapped_column(String(5), default="17:00", server_default="17:00")
+    # Trash night: the wall's reminder shows from this time the evening before a pickup.
+    pickup_reminder_from: Mapped[str] = mapped_column(String(5), default="17:00", server_default="17:00")
+    # Guest Wi-Fi for the QR code on the Guests screen. The password is encrypted (app/crypto.py)
+    # so it isn't readable in a downloaded backup.
+    wifi_name: Mapped[str | None] = mapped_column(String(64), default=None)
+    wifi_password_enc: Mapped[str | None] = mapped_column(Text, default=None)
+    wifi_security: Mapped[str] = mapped_column(String(6), default="WPA", server_default="WPA")  # WPA, WEP or nopass
+    wifi_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    # For the babysitter: the address (to give 911) and house rules.
+    home_address: Mapped[str | None] = mapped_column(String(200), default=None)
+    sitter_notes: Mapped[str | None] = mapped_column(Text, default=None)
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 
@@ -84,6 +95,9 @@ class Member(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     avatar: Mapped[str | None] = mapped_column(String(16), default=None)  # one of AVATARS, or None for the initial
     birthday: Mapped[date | None] = mapped_column(Date, default=None)
+    # For the babysitter page: bedtime ("HH:MM") and allergies, medicine and the like.
+    bedtime: Mapped[str | None] = mapped_column(String(5), default=None)
+    care_notes: Mapped[str | None] = mapped_column(Text, default=None)
     # Removed members are deactivated rather than deleted, so their chore and
     # money history (later steps) stays intact.
     active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -382,3 +396,33 @@ class RoutineCheck(Base):
     member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     period: Mapped[str] = mapped_column(String(10), primary_key=True)  # MORNING or BEDTIME
+
+
+PICKUP_ICONS = ["🗑️", "♻️", "🍂", "📦", "🧴", "📰"]
+
+
+class Pickup(Base):
+    """A curbside pickup (trash, recycling, yard waste) every week or every other week.
+    `next_date` is any pickup day; the rest follow from it."""
+
+    __tablename__ = "pickup"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(30))
+    icon: Mapped[str] = mapped_column(String(8))
+    next_date: Mapped[date] = mapped_column(Date)
+    every_weeks: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class SitterContact(Base):
+    """A phone number for the babysitter page ("Mom's cell", "Grandma", "Poison control")."""
+
+    __tablename__ = "sitter_contact"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    phone: Mapped[str] = mapped_column(String(30))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)

@@ -1,0 +1,73 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Babysitter{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal/house">&lsaquo; House</a>
+<h1>Babysitter</h1>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+<p class="hint-line">This shows on the wall's <strong>Guests</strong> screen, so a sitter can find it without a passcode.</p>
+
+<section class="card" id="contacts">
+  <h2>Phone numbers</h2>
+  {% if contacts %}
+  <ul class="pickup-list">
+    {% for c in contacts %}
+    <li>
+      <span class="member-name">{{ c.name }} <span class="hint-line block">{{ c.phone }}</span></span>
+      <form method="post" action="/portal/sitter/contacts/{{ c.id }}/remove"><button class="btn ghost" type="submit" aria-label="Remove {{ c.name }}">Remove</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint-line">Add your cell numbers, a neighbor or grandparent, and Poison Control (1-800-222-1222 in the US).</p>
+  {% endif %}
+  <form method="post" action="/portal/sitter/contacts/new" class="form">
+    <div class="field-row">
+      <label class="field">
+        <span>Who</span>
+        <input type="text" name="name" value="{{ contact.name }}" maxlength="60" placeholder="Mom's cell" required>
+        {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+      </label>
+      <label class="field">
+        <span>Phone</span>
+        <input type="tel" name="phone" value="{{ contact.phone }}" maxlength="30" required>
+        {% if errors.phone %}<p class="field-error">{{ errors.phone }}</p>{% endif %}
+      </label>
+    </div>
+    <div class="actions"><button class="btn" type="submit">Add number</button></div>
+  </form>
+</section>
+
+<form method="post" action="/portal/sitter" class="card form">
+  <h2>Kids</h2>
+  {% for k in kids %}
+  <div class="kid-fields">
+    <div class="kid-fields-head">{{ avatar(k, "sm") }} <strong>{{ k.name }}</strong></div>
+    <div class="field-row">
+      <label class="field">
+        <span>Bedtime</span>
+        <input class="time-input" type="time" name="bedtime_{{ k.id }}" value="{{ k.bedtime or '' }}">
+      </label>
+      <label class="field grow">
+        <span>Allergies, medicine, things to know</span>
+        <textarea name="care_notes_{{ k.id }}" rows="2" maxlength="500">{{ k.care_notes or '' }}</textarea>
+      </label>
+    </div>
+  </div>
+  {% else %}
+  <p class="hint-line">Add kids under <a href="/portal/family">Family</a> first.</p>
+  {% endfor %}
+
+  <h2>The house</h2>
+  <label class="field">
+    <span>Home address (to give 911)</span>
+    <input type="text" name="home_address" value="{{ household.home_address or '' }}" maxlength="200">
+  </label>
+  <label class="field">
+    <span>House rules and notes</span>
+    <textarea name="sitter_notes" rows="5" maxlength="2000" placeholder="Screens off by 7. Snacks in the blue bin. Dog goes out at 8.">{{ household.sitter_notes or '' }}</textarea>
+  </label>
+  <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+</form>
+{% endblock %}
