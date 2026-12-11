@@ -2,7 +2,7 @@ import sqlite3
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from app.routes.wall import week_days
+from app.agenda import week_of
 
 
 def test_healthz(client):
@@ -37,9 +37,34 @@ def test_startup_migrates_and_seeds_one_household(settings, client):
     assert version is not None
 
 
-def test_week_days_starts_today_in_household_timezone():
-    tz = "Pacific/Auckland"
-    days = week_days(tz)
+def test_week_starts_today_in_household_timezone(client):
+    tz = ZoneInfo("Pacific/Auckland")
+    today = datetime.now(tz).date()
+    with client.app.state.session_factory() as db:
+        days = week_of(today, tz, db)
     assert len(days) == 7
     assert days[0]["is_today"] and not any(d["is_today"] for d in days[1:])
-    assert days[0]["date"] == datetime.now(ZoneInfo(tz)).date()
+    assert days[0]["date"] == today
+
+
+def test_upgrades_a_database_from_an_older_version(tmp_path):
+    """A database made by an earlier version of the app gets new tables and columns on startup."""
+    from alembic import command
+    from alembic.config import Config
+    from fastapi.testclient import TestClient
+
+    from app.config import PROJECT_ROOT, Settings
+    from app.main import create_app
+
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(PROJECT_ROOT / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "9c8172ae2917")  # step 2: members, no events yet
+    with sqlite3.connect(tmp_path / "old.db") as conn:
+        conn.execute("INSERT INTO household (name, timezone, created_at) VALUES ('Old', 'UTC', '2026-01-01')")
+
+    settings = Settings(database_url=url, household_name="New", timezone="UTC")
+    with TestClient(create_app(settings)) as client:
+        assert "Old" in client.get("/").text
+        assert client.get("/api/version").json() == {"version": 0}

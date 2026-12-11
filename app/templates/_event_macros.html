@@ -1,0 +1,18 @@
+{# One event in a list. `label` is the time text; `here` is the page to return to after editing. #}
+{% macro event_item(item, label, here, big=False) -%}
+{% set e = item.event %}
+{% set first = e.members[0] if e.members else none %}
+<a class="ev{% if item.whole_day %} ev-allday{% endif %}{% if big %} ev-big{% endif %}"
+   href="/events/{{ e.id }}?next={{ here | urlencode }}"
+   style="--ev-color: {{ first.color if first else 'var(--accent)' }}">
+  <span class="ev-time">{{ label }}</span>
+  <span class="ev-title">{{ e.title }}</span>
+  {% if big and e.location %}<span class="ev-where">{{ e.location }}</span>{% endif %}
+  {% if e.members | length > 1 or big %}
+  <span class="ev-who">
+    {% for m in e.members %}<span class="dot" style="--member-color: {{ m.color }}" title="{{ m.name }}"></span>{% if big %}<span class="ev-who-name">{{ m.name }}</span>{% endif %}{% endfor %}
+    {% if big and not e.members %}<span class="ev-who-name">Everyone</span>{% endif %}
+  </span>
+  {% endif %}
+</a>
+{%- endmacro %}

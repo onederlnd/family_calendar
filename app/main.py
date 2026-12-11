@@ -10,7 +10,7 @@ from app.config import PROJECT_ROOT, Settings, get_settings
 from app.db import make_engine, make_session_factory
 from app.deps import PortalLocked, redirect
 from app.migrate import upgrade_database
-from app.routes import portal, wall
+from app.routes import events, portal, wall
 from app.services import ensure_household
 
 APP_DIR = PROJECT_ROOT / "app"
@@ -41,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(wall.router)
     app.include_router(portal.router)
+    app.include_router(events.router)
     return app
 
 

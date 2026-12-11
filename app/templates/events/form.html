@@ -1,0 +1,85 @@
+{% extends "_page.html" %}
+{% from "_macros.html" import avatar %}
+{% set is_new = event is none %}
+{% set back_href = next %}
+{% set back_label = "Back" %}
+{% block title %}{{ "Add event" if is_new else values.title }}{% endblock %}
+
+{% block page %}
+<h1>{{ "Add event" if is_new else "Edit event" }}</h1>
+
+<form method="post" action="{{ '/events/new' if is_new else '/events/' ~ event.id }}" class="card form" novalidate>
+  <input type="hidden" name="next" value="{{ next }}">
+
+  <label class="field">
+    <span>What</span>
+    <input type="text" name="title" value="{{ values.title }}" maxlength="200" required
+           {% if is_new %}autofocus{% endif %} placeholder="Soccer practice">
+    {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
+  </label>
+
+  <label class="check">
+    <input type="checkbox" name="all_day" id="all-day" value="1" {% if values.all_day %}checked{% endif %}>
+    <span>All day</span>
+  </label>
+
+  <div class="field-row">
+    <div class="field">
+      <span>Starts</span>
+      <div class="when">
+        <input type="date" name="start_date" value="{{ values.start_date }}" aria-label="Start date" required>
+        <input type="time" name="start_time" value="{{ values.start_time }}" aria-label="Start time" class="time-input">
+      </div>
+      {% if errors.start %}<p class="field-error">{{ errors.start }}</p>{% endif %}
+    </div>
+    <div class="field">
+      <span>Ends</span>
+      <div class="when">
+        <input type="date" name="end_date" value="{{ values.end_date }}" aria-label="End date">
+        <input type="time" name="end_time" value="{{ values.end_time }}" aria-label="End time" class="time-input">
+      </div>
+      {% if errors.end %}<p class="field-error">{{ errors.end }}</p>{% endif %}
+    </div>
+  </div>
+
+  {% if members %}
+  <fieldset class="field">
+    <legend>Who</legend>
+    <div class="who-picker">
+      {% for m in members %}
+      <label class="who-chip" style="--member-color: {{ m.color }}">
+        <input type="checkbox" name="member_ids" value="{{ m.id }}" {% if m.id in values.member_ids %}checked{% endif %}>
+        <span class="who-inner">{{ avatar(m, "sm") }}{{ m.name }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="hint">Leave everyone unticked for a whole-family event.</p>
+  </fieldset>
+  {% endif %}
+
+  <label class="field">
+    <span>Where <span class="optional">(optional)</span></span>
+    <input type="text" name="location" value="{{ values.location }}" maxlength="200">
+    {% if errors.location %}<p class="field-error">{{ errors.location }}</p>{% endif %}
+  </label>
+
+  <label class="field">
+    <span>Notes <span class="optional">(optional)</span></span>
+    <textarea name="notes" rows="3" maxlength="2000">{{ values.notes }}</textarea>
+    {% if errors.notes %}<p class="field-error">{{ errors.notes }}</p>{% endif %}
+  </label>
+
+  <div class="actions">
+    <button class="btn primary" type="submit">{{ "Add event" if is_new else "Save" }}</button>
+    <a class="btn ghost" href="{{ next }}">Cancel</a>
+  </div>
+</form>
+
+{% if not is_new %}
+<form method="post" action="/events/{{ event.id }}/delete" class="danger-zone"
+      data-confirm="Delete “{{ event.title }}”?">
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn danger" type="submit">Delete event</button>
+</form>
+{% endif %}
+{% endblock %}

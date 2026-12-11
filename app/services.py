@@ -33,3 +33,9 @@ def active_parents(db: Session) -> list[Member]:
 def get_active_member(db: Session, member_id: int) -> Member | None:
     member = db.get(Member, member_id)
     return member if member is not None and member.active else None
+
+
+def bump_version(db: Session) -> None:
+    """Record that family data changed so walls refresh. Caller commits."""
+    household = get_household(db)
+    household.data_version = (household.data_version or 0) + 1

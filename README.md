@@ -6,7 +6,7 @@ behind numeric passcodes, and shared lists. Phones use the same app in a browser
 
 Built with Python (FastAPI), SQLite, and server-rendered HTML.
 
-**Status:** steps 1–2 of the build order done (project skeleton; family members and parent portal). See [PLAN.md](PLAN.md) for goals, decisions, data model, and build order.
+**Status:** steps 1–3 of the build order done (project skeleton; family members and parent portal; calendar with week and day views). See [PLAN.md](PLAN.md) for goals, decisions, data model, and build order.
 
 ## Running it
 
@@ -25,6 +25,17 @@ pending migrations every time it starts. Settings can go in a `.env` file — se
 
 To preview the wall screen without the hardware, open the app in Chrome, press F12, and use
 device mode with a custom size such as 1280×800 (landscape) or 800×1280 (portrait).
+
+## Calendar
+
+- The wall shows 7 days starting today. Use ‹ › to move a week at a time; on the wall it
+  drifts back to the current week after 3 minutes untouched.
+- Tap a day's header for the day view, an event to edit or delete it, or **+ Add event**.
+- Anyone in the family can add and edit events — no passcode needed.
+- Events can be assigned to family members (colored by the first one) or left for everyone.
+- Times are stored in UTC and shown in the household timezone (`FC_TIMEZONE`).
+- The wall checks for changes every 20 seconds and reloads itself, so events added from a
+  phone show up without touching it.
 
 ## First run and the parent portal
 
@@ -45,7 +56,9 @@ parent and their passcode. From the parent portal you can add kids and other par
 ```
 app/
   main.py         creates the FastAPI app
-  routes/         wall.py (wall display), portal.py (setup, unlock, members)
+  routes/         wall.py (week view), events.py (event pages, day view),
+                  portal.py (setup, unlock, members)
+  agenda.py       calendar logic: events per day, time labels, event form
   security.py     passcode hashing, lockouts, portal sessions
   deps.py         shared FastAPI dependencies (database, parent access)
   services.py     shared database queries

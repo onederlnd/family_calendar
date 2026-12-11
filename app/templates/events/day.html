@@ -1,0 +1,27 @@
+{% extends "_page.html" %}
+{% from "_event_macros.html" import event_item %}
+{% set back_href = week_link %}
+{% set back_label = "Week" %}
+{% block title %}{{ day.strftime('%A, %B %-d') }}{% endblock %}
+
+{% block bar_actions %}
+<div class="actions">
+  <a class="btn" href="/day/{{ prev_day.isoformat() }}" aria-label="Previous day">&lsaquo;</a>
+  <a class="btn" href="/day/{{ next_day.isoformat() }}" aria-label="Next day">&rsaquo;</a>
+</div>
+{% endblock %}
+
+{% block page %}
+<div class="day-title">
+  <h1>{% if is_today %}Today · {% endif %}{{ day.strftime('%A, %B %-d') }}</h1>
+  <a class="btn primary" href="/events/new?day={{ day.isoformat() }}&next={{ here | urlencode }}">+ Add event</a>
+</div>
+
+{% if items %}
+<div class="agenda">
+  {% for item in items %}{{ event_item(item, item.detail, here, big=True) }}{% endfor %}
+</div>
+{% else %}
+<p class="card muted-card">Nothing planned.</p>
+{% endif %}
+{% endblock %}

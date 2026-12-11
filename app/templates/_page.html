@@ -1,0 +1,16 @@
+{# Layout for everyday pages (events, day view): a top bar with a way back to the calendar. #}
+{% extends "base.html" %}
+{% block body_class %}portal{% endblock %}
+{% block body_attrs %}{% if idle_seconds %}data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
+
+{% block content %}
+<header class="portal-bar">
+  <a class="portal-title" href="{{ back_href | default('/') }}">&lsaquo; {{ back_label | default('Calendar') }}</a>
+  {% block bar_actions %}{% endblock %}
+</header>
+<main class="portal-main">
+  {% block page %}{% endblock %}
+</main>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', path='js/page.js') }}"></script>{% endblock %}

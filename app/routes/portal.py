@@ -15,7 +15,7 @@ from app.security import (
     start_session,
     validate_passcode,
 )
-from app.services import active_members, active_parents, get_active_member, get_household
+from app.services import active_members, active_parents, bump_version, get_active_member, get_household
 
 router = APIRouter()
 
@@ -101,6 +101,7 @@ def setup_submit(
     parent = Member(household_id=household.id, name=values["name"], color=values["color"], role=PARENT, sort_order=0)
     set_passcode(parent, code)
     db.add(parent)
+    bump_version(db)
     db.commit()
     return _login(request, db, parent, "/portal?notice=welcome")
 
@@ -233,6 +234,7 @@ def member_create(
     if code:
         set_passcode(member, code)
     db.add(member)
+    bump_version(db)
     db.commit()
     return redirect("/portal?notice=added")
 
@@ -295,6 +297,7 @@ def member_update(
     member.color = values["color"]
     if code:
         set_passcode(member, code)  # also clears any lockout
+    bump_version(db)
     db.commit()
     return redirect("/portal?notice=saved")
 
@@ -310,5 +313,6 @@ def member_remove(
         return redirect("/portal?notice=last_parent")
     member.active = False
     end_member_sessions(db, member.id)
+    bump_version(db)
     db.commit()
     return redirect("/portal?notice=removed")

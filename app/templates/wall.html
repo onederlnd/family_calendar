@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import avatar %}
+{% from "_event_macros.html" import event_item %}
 {% block title %}{{ household.name }}{% endblock %}
 {% block body_class %}wall{% endblock %}
+{% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
 
 {% block content %}
 <header class="wall-header">
@@ -21,15 +23,29 @@
   </div>
 </header>
 
+<div class="week-bar">
+  <div class="actions">
+    <a class="btn" href="/?start={{ prev_start }}" aria-label="Previous week">&lsaquo;</a>
+    <a class="btn{% if on_this_week %} is-current{% endif %}" href="/">Today</a>
+    <a class="btn" href="/?start={{ next_start }}" aria-label="Next week">&rsaquo;</a>
+    <span class="week-title">{{ week_title }}</span>
+  </div>
+  <a class="btn primary" href="/events/new?day={{ add_day }}&next={{ here | urlencode }}">+ Add event</a>
+</div>
+
 <main class="week">
   {% for d in days %}
   <section class="day{% if d.is_today %} today{% endif %}" aria-label="{{ d.date.strftime('%A %B %-d') }}">
-    <div class="day-head">
+    <a class="day-head" href="/day/{{ d.date.isoformat() }}">
       <span class="day-name">{{ 'Today' if d.is_today else d.weekday }}</span>
       <span class="day-num">{{ d.day }}</span>
-    </div>
+    </a>
     <div class="day-body">
-      <p class="empty">No events</p>
+      {% for item in d["items"] %}
+      {{ event_item(item, item.label, here) }}
+      {% else %}
+      <a class="empty" href="/events/new?day={{ d.date.isoformat() }}&next={{ here | urlencode }}">+ Add</a>
+      {% endfor %}
     </div>
   </section>
   {% endfor %}
@@ -45,4 +61,6 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', path='js/clock.js') }}"></script>
+<script src="{{ url_for('static', path='js/page.js') }}"></script>
+<script src="{{ url_for('static', path='js/refresh.js') }}"></script>
 {% endblock %}

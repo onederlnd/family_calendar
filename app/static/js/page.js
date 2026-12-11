@@ -1,4 +1,4 @@
-// Parent portal behavior: on-screen keypad, idle auto-lock, and remove confirmations.
+// Shared page behavior: on-screen keypad, idle timeout, confirmations, all-day toggle.
 (function () {
   // --- Keypad: buttons type into the passcode field (phones can also type directly).
   const pin = document.getElementById("pin-input");
@@ -36,4 +36,14 @@
       if (!confirm(form.dataset.confirm)) e.preventDefault();
     });
   });
+
+  // --- Event form: hide the time fields for all-day events.
+  const allDay = document.getElementById("all-day");
+  if (allDay) {
+    const sync = () => document.querySelectorAll(".time-input").forEach((el) => {
+      el.hidden = allDay.checked;
+    });
+    allDay.addEventListener("change", sync);
+    sync();
+  }
 })();
