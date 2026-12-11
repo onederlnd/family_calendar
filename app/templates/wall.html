@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ household.name }}{% endblock %}
+{% block body_class %}wall{% endblock %}
+
+{% block content %}
+<header class="wall-header">
+  <div class="household">{{ household.name }}</div>
+  <div class="clock" data-timezone="{{ household.timezone }}">
+    <div class="clock-time" id="clock-time">--:--</div>
+    <div class="clock-date" id="clock-date"></div>
+  </div>
+</header>
+
+<main class="week">
+  {% for d in days %}
+  <section class="day{% if d.is_today %} today{% endif %}" aria-label="{{ d.date.strftime('%A %B %-d') }}">
+    <div class="day-head">
+      <span class="day-name">{{ 'Today' if d.is_today else d.weekday }}</span>
+      <span class="day-num">{{ d.day }}</span>
+    </div>
+    <div class="day-body">
+      <p class="empty">No events</p>
+    </div>
+  </section>
+  {% endfor %}
+</main>
+
+<nav class="wall-nav" aria-label="Sections">
+  <a class="nav-btn active" href="/">Calendar</a>
+  <span class="nav-btn disabled" title="Coming soon">Chores</span>
+  <span class="nav-btn disabled" title="Coming soon">Lists</span>
+  <span class="nav-btn disabled parent" title="Coming soon">Parents</span>
+</nav>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='js/clock.js') }}"></script>
+{% endblock %}
