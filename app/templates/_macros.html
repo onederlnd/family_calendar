@@ -66,3 +66,18 @@
   {% if error %}<p class="field-error">{{ error }}</p>{% else %}<p class="hint">Shows in their circle instead of their first letter.</p>{% endif %}
 </fieldset>
 {%- endmacro %}
+{% macro keypad(action, message=None) -%}
+  <form method="post" action="{{ action }}" class="keypad" autocomplete="off">
+    <input class="pin-input" type="password" name="passcode" id="pin-input" inputmode="numeric" pattern="[0-9]*"
+           maxlength="8" autocomplete="off" aria-label="Passcode" autofocus>
+    {% if message %}<p class="pin-message" role="alert">{{ message }}</p>{% endif %}
+    <div class="keys">
+      {% for k in ["1","2","3","4","5","6","7","8","9"] %}
+      <button type="button" class="key" data-key="{{ k }}">{{ k }}</button>
+      {% endfor %}
+      <button type="button" class="key key-fn" data-key="back" aria-label="Delete">&#9003;</button>
+      <button type="button" class="key" data-key="0">0</button>
+      <button type="submit" class="key key-go" aria-label="Unlock">&#10003;</button>
+    </div>
+  </form>
+{%- endmacro %}

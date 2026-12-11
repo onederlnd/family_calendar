@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% from "_chore_macros.html" import routine_block %}
+{% block title %}Babysitter · {{ household.name }}{% endblock %}
+{% block body_class %}portal{% endblock %}
+{% block body_attrs %}{% if idle_seconds %}data-idle-seconds="{{ idle_seconds }}" data-idle-form="sitter-lock"{% endif %}{% endblock %}
+
+{% block content %}
+<header class="portal-bar">
+  <span class="portal-title">&#129528; Babysitter</span>
+  <div class="portal-who">
+    {% if sitter %}
+    <span>{{ sitter.name }}</span>
+    <form method="post" action="/sitter/lock" id="sitter-lock"><button class="btn" type="submit">Lock &amp; exit</button></form>
+    {% else %}
+    <a class="btn" href="/portal/sitter">Back to the portal</a>
+    {% endif %}
+  </div>
+</header>
+
+<main class="portal-main sitter-page">
+  {% if parent_preview %}<p class="notice ok" role="status">This is what babysitters see after entering their code.</p>{% endif %}
+
+  {% if note %}
+  <section class="tonight-note">
+    <h2>Tonight's note</h2>
+    <p>{{ note }}</p>
+  </section>
+  {% endif %}
+
+  <p class="emergency">In an emergency, call <a href="tel:911"><strong>911</strong></a>{% if household.home_address %} and give this address: <strong>{{ household.home_address }}</strong>{% endif %}</p>
+
+  <div class="sitter-grid">
+    <section class="card">
+      <h2>Phone numbers</h2>
+      {% if contacts %}
+      <ul class="contact-list">
+        {% for c in contacts %}
+        <li><span>{{ c.name }}</span> <a href="tel:{{ c.phone | replace(' ', '') }}">{{ c.phone }}</a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="empty-note">No numbers added yet.</p>{% endif %}
+
+      <h2 class="spaced">Today</h2>
+      {% if events %}
+      <ul class="contact-list">
+        {% for item in events %}
+        <li><span>{{ item.event.title }}</span> <span class="muted">{{ item.detail }}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="empty-note">Nothing on the calendar today.</p>{% endif %}
+
+      {% if household.sitter_notes %}
+      <h2 class="spaced">House rules</h2>
+      <p class="sitter-notes">{{ household.sitter_notes }}</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>The kids</h2>
+      {% for k in kids %}
+      <div class="kid-care-block" style="--member-color: {{ k.color }}">
+        <div class="kid-care-head">
+          {{ avatar(k) }}
+          <span class="kid-care-text"><strong>{{ k.name }}</strong>
+            {% if k.bedtime %}<span class="bedtime">&#127769; bed at {{ k.bedtime | hhmm }}</span>{% endif %}</span>
+        </div>
+        {% if k.care_notes %}<p class="care-notes">{{ k.care_notes }}</p>{% endif %}
+        {% if routines.get(k.id) %}{{ routine_block(routines[k.id], k, "/sitter") }}{% endif %}
+      </div>
+      {% else %}
+      <p class="empty-note">No kids added yet.</p>
+      {% endfor %}
+    </section>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}<script src="{{ static_url('js/page.js') }}"></script>{% endblock %}

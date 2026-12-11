@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import keypad %}
+{% block title %}Babysitter{% endblock %}
+{% block body_class %}portal{% endblock %}
+{% block body_attrs %}data-idle-seconds="{{ idle_seconds }}" data-idle-href="/guests"{% endblock %}
+
+{% block content %}
+<main class="portal-main narrow center">
+  <span class="avatar lg sitter-avatar" aria-hidden="true">{{ sitter.name[:1] | upper }}</span>
+  <h1>Hi {{ sitter.name }}</h1>
+  <p class="lede">Enter your babysitter code</p>
+
+  {{ keypad("/sitter/unlock/" ~ sitter.id, message) }}
+
+  <div class="actions center">
+    {% if others %}<a class="btn ghost" href="/sitter/unlock">Not {{ sitter.name }}?</a>{% endif %}
+    <a class="btn ghost" href="/guests">Back</a>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}<script src="{{ static_url('js/page.js') }}"></script>{% endblock %}

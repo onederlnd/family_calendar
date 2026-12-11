@@ -6,7 +6,7 @@
 <h1 class="portal-hello">Hi {{ parent.name }}</h1>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
-{% set count = needs.approvals | length + needs.reconnect | length %}
+{% set count = needs.approvals | length + needs.reconnect | length + needs.notes | length %}
 {% if count %}
 <section class="needs" aria-labelledby="needs-title">
   <div class="card-head">
@@ -35,6 +35,15 @@
         <input type="hidden" name="next" value="/portal">
         <button class="btn primary" type="submit">Approve</button>
       </form>
+    </li>
+    {% endfor %}
+    {% for n in needs.notes %}
+    <li class="need-row">
+      <span class="need-icon" aria-hidden="true">&#9993;&#65039;</span>
+      <span class="need-text"><span><strong>{{ n.name or "A guest" }}</strong> left a note</span>
+        <span class="guest-note-text">{{ n.text }}</span>
+        <span class="need-sub">{{ n.created_at | localtime }}</span></span>
+      <form method="post" action="/portal/notes/{{ n.id }}/seen"><button class="btn" type="submit">Got it</button></form>
     </li>
     {% endfor %}
     {% for a in needs.reconnect %}

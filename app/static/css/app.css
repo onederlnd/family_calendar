@@ -876,3 +876,31 @@ html.kiosk body { -webkit-touch-callout: none; }
 .kid-fields { border-bottom: 1px solid var(--line); padding-bottom: 0.6rem; margin-bottom: 0.6rem; }
 .kid-fields-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; }
 .field.grow { flex: 1; }
+
+/* ---------- Welcome screen and babysitter page ---------- */
+.guest-col { display: flex; flex-direction: column; gap: 1rem; }
+.welcome-message { font-size: 1.15rem; font-weight: 700; margin: 0 0 0.8rem; white-space: pre-line; }
+.sitter-btn { width: 100%; justify-content: center; }
+.note-form { display: flex; flex-direction: column; gap: 0.5rem; }
+.note-form input, .note-form textarea {
+  font: inherit; border: 2px solid var(--line); border-radius: 14px; padding: 0.6rem 0.8rem; background: #fff; color: var(--ink);
+}
+.note-form .btn { align-self: flex-start; }
+.guest-note-text { font-weight: 600; white-space: pre-line; margin: 0.15rem 0; }
+.sitter-avatar { --member-color: #8b6f47; }
+.sitter-page .emergency { margin-bottom: 1rem; }
+.tonight-note { background: #fff1d6; border-radius: var(--radius); padding: 0.9rem 1.1rem; margin-bottom: 1rem; }
+.tonight-note h2 { margin: 0 0 0.3rem; font-size: 1.1rem; }
+.tonight-note p { margin: 0; font-weight: 700; white-space: pre-line; }
+.sitter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.sitter-grid .card { margin: 0; }
+.sitter-grid h2 { font-size: 1.15rem; margin: 0 0 0.4rem; }
+.sitter-grid h2.spaced { margin-top: 1.2rem; }
+.kid-care-block { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+.kid-care-block:last-child { border-bottom: 0; }
+.kid-care-head { display: flex; align-items: center; gap: 0.7rem; }
+.kid-care-block .care-notes { margin: 0.4rem 0 0; }
+.kid-care-block .routine { margin-top: 0.5rem; }
+.muted { color: var(--muted); font-weight: 600; white-space: nowrap; }
+@media (max-width: 760px) { .sitter-grid { grid-template-columns: 1fr; } }
+.hint-line a { color: var(--accent); font-weight: 700; }

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.backup import backup_dir, list_backups
 from app.house import upcoming
 from app.chores import balances, fmt_money, pending_approvals
-from app.models import Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep
+from app.models import GuestNote, Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep
 from app.services import active_members, get_household
 from app.timeutil import utcnow
 
@@ -38,6 +38,7 @@ def needs_you(db: Session) -> dict:
     return {
         "approvals": pending_approvals(db),
         "reconnect": [a for a in accounts if a.status == "reconnect"],
+        "notes": list(db.scalars(select(GuestNote).where(GuestNote.seen.is_(False)).order_by(GuestNote.id))),
     }
 
 

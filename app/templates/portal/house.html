@@ -14,11 +14,20 @@
   <span class="chev" aria-hidden="true">&rsaquo;</span>
 </a>
 
+<a class="card link-card" href="/portal/welcome">
+  <span class="tile-icon" aria-hidden="true">&#128075;</span>
+  <span class="link-card-text">
+    <span class="tile-name">Welcome screen</span>
+    <span class="tile-line">What any guest sees: where things are, how things work, pets</span>
+  </span>
+  <span class="chev" aria-hidden="true">&rsaquo;</span>
+</a>
+
 <a class="card link-card" href="/portal/wifi">
   <span class="tile-icon" aria-hidden="true">&#128246;</span>
   <span class="link-card-text">
     <span class="tile-name">Guest Wi-Fi</span>
-    <span class="tile-line">{% if wifi_on %}QR code for {{ household.wifi_name }} is on the Guests screen{% else %}Guests scan a code on the wall to join{% endif %}</span>
+    <span class="tile-line">{% if wifi_on %}QR code for {{ household.wifi_name }} is on the Welcome screen{% else %}Guests scan a code on the wall to join{% endif %}</span>
   </span>
   <span class="chev" aria-hidden="true">&rsaquo;</span>
 </a>
@@ -27,9 +36,9 @@
   <span class="tile-icon" aria-hidden="true">&#129528;</span>
   <span class="link-card-text">
     <span class="tile-name">Babysitter</span>
-    <span class="tile-line">{% if contacts %}{{ contacts | length }} phone number{{ "s" if contacts | length != 1 }}{% else %}Phone numbers, bedtimes, allergies and house rules{% endif %}</span>
+    <span class="tile-line">{% if sitters %}{{ sitters | length }} sitter code{{ "s" if sitters | length != 1 }} · {% endif %}Tonight's note, phone numbers, bedtimes, allergies</span>
   </span>
   <span class="chev" aria-hidden="true">&rsaquo;</span>
 </a>
-<p class="hint-line">Wi-Fi and babysitter info show on the wall's <strong>Guests</strong> screen, which anyone on your home Wi-Fi can open (like the calendar). No passcode needed, so a sitter can find it.</p>
+<p class="hint-line">The wall's <strong>Guests</strong> button opens the Welcome screen (no code). Babysitter info is behind each sitter's own code.</p>
 {% endblock %}

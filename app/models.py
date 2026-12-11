@@ -76,6 +76,14 @@ class Household(Base):
     # For the babysitter: the address (to give 911) and house rules.
     home_address: Mapped[str | None] = mapped_column(String(200), default=None)
     sitter_notes: Mapped[str | None] = mapped_column(Text, default=None)
+    # A note for tonight's sitter ("Pizza money's on the counter"); hidden after tonight_note_until.
+    tonight_note: Mapped[str | None] = mapped_column(Text, default=None)
+    tonight_note_until: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    # The open Welcome screen (no code): things any guest can see.
+    welcome_message: Mapped[str | None] = mapped_column(Text, default=None)
+    where_things: Mapped[str | None] = mapped_column(Text, default=None)
+    how_things: Mapped[str | None] = mapped_column(Text, default=None)
+    pet_notes: Mapped[str | None] = mapped_column(Text, default=None)
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 
@@ -426,3 +434,52 @@ class SitterContact(Base):
     name: Mapped[str] = mapped_column(String(60))
     phone: Mapped[str] = mapped_column(String(30))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Sitter(Base):
+    """A babysitter with their own passcode, for the locked babysitter page. Parents can turn
+    a code off, or have it work only until a set time. Lockout fields work like a parent's."""
+
+    __tablename__ = "sitter"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(40))
+    passcode_hash: Mapped[str | None] = mapped_column(String(255), default=None)
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    works_until: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)  # None: no end
+    last_unlocked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    def usable(self, now: datetime) -> bool:
+        return self.enabled and (self.works_until is None or now < self.works_until)
+
+
+class SitterSession(Base):
+    """An unlocked babysitter page. Separate from parent sessions: it opens nothing else."""
+
+    __tablename__ = "sitter_session"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    sitter_id: Mapped[int] = mapped_column(ForeignKey("sitter.id", ondelete="CASCADE"))
+    idle_minutes: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    sitter: Mapped[Sitter] = relationship(lazy="joined")
+
+
+class GuestNote(Base):
+    """A note a guest left on the Welcome screen; shows in the parent portal's Needs you."""
+
+    __tablename__ = "guest_note"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    name: Mapped[str | None] = mapped_column(String(40), default=None)
+    text: Mapped[str] = mapped_column(String(500))
+    seen: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

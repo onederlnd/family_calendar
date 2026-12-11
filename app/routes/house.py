@@ -2,10 +2,11 @@
 parent portal's House pages."""
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.deps import get_db, is_wall, redirect, render, require_parent
@@ -13,25 +14,28 @@ from app.house import (
     WIFI_SECURITY,
     contacts,
     set_wifi_password,
-    sitter_ready,
     upcoming,
     wifi_password,
     wifi_qr_svg,
     wifi_ready,
 )
-from app.models import PICKUP_ICONS, Member, Pickup, SitterContact
+from app.models import PICKUP_ICONS, GuestNote, Member, Pickup, Sitter, SitterContact
+from app.security import PasscodeError, set_passcode, validate_passcode
+from app.sitters import all_sitters, end_sitter_sessions, tonight_note
+from app.timeutil import utcnow
 from app.services import active_members, bump_version, get_household
 from app.routes.wall import WALL_RETURN_SECONDS
 
 router = APIRouter()
 
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+MAX_GUEST_NOTES = 20
 PHONE_RE = re.compile(r"^[0-9+()\-. ]{3,30}$")
 NOTICES = {
     "saved": ("Saved.", "ok"),
     "added": ("Added.", "ok"),
     "removed": ("Removed.", "ok"),
-    "wifi_off": ("Wi-Fi code removed from the Guests screen.", "ok"),
+    "wifi_off": ("Wi-Fi code removed from the Welcome screen.", "ok"),
 }
 
 
@@ -51,10 +55,10 @@ def _kids(db: Session) -> list[Member]:
 
 
 @router.get("/guests")
-def guests_page(request: Request, db: Session = Depends(get_db)):
+def guests_page(request: Request, note: int = 0, db: Session = Depends(get_db)):
+    """The open Welcome screen: anything a guest can see without a code."""
     settings = request.app.state.settings
     h = get_household(db)
-    kids = _kids(db)
     show_wifi = wifi_ready(h, settings)
     return render(
         request,
@@ -62,14 +66,36 @@ def guests_page(request: Request, db: Session = Depends(get_db)):
         {
             "household": h,
             "members": active_members(db),
-            "kids": [k for k in kids if k.bedtime or k.care_notes],
-            "contacts": contacts(db),
             "wifi_qr": wifi_qr_svg(h, settings) if show_wifi else None,
             "wifi_pass": wifi_password(h, settings) if show_wifi else "",
-            "has_sitter": sitter_ready(db, h, kids),
+            "note_sent": bool(note),
             "idle_seconds": WALL_RETURN_SECONDS if is_wall(request) else 0,
         },
     )
+
+
+@router.post("/guests/note")
+def guest_note(name: str = Form(""), text: str = Form(""), db: Session = Depends(get_db)):
+    """A guest's note to the family. Anyone on the home network can send one, so they're
+    short and only the newest MAX_GUEST_NOTES unread ones are kept."""
+    text = text.strip()[:500]
+    if text:
+        db.add(GuestNote(household_id=get_household(db).id, name=name.strip()[:40] or None, text=text))
+        db.flush()
+        unread = list(db.scalars(select(GuestNote).where(GuestNote.seen.is_(False)).order_by(GuestNote.id.desc())))
+        for old in unread[MAX_GUEST_NOTES:]:
+            db.delete(old)
+        db.commit()
+    return redirect("/guests?note=1#note")
+
+
+@router.post("/portal/notes/{note_id}/seen")
+def note_seen(note_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    note = db.get(GuestNote, note_id)
+    if note is not None:
+        db.delete(note)  # read and done: nothing to keep
+        db.commit()
+    return redirect("/portal")
 
 
 # ---------- Portal: House ----------
@@ -82,7 +108,7 @@ def house_page(request: Request, parent: Member = Depends(require_parent), db: S
     return render(
         request,
         "portal/house.html",
-        _ctx(request, parent, household=h, next_up=upcoming(db, _today(db)), contacts=contacts(db),
+        _ctx(request, parent, household=h, next_up=upcoming(db, _today(db)), contacts=contacts(db), sitters=all_sitters(db),
              wifi_on=wifi_ready(h, settings)),
     )
 
@@ -229,6 +255,7 @@ def _sitter_page(request, db, parent, notice=None, errors=None, contact=None, st
         request,
         "portal/sitter.html",
         _ctx(request, parent, household=get_household(db), kids=_kids(db), contacts=contacts(db),
+             sitters=all_sitters(db), now=utcnow(), note=tonight_note(get_household(db), utcnow()),
              contact=contact or {"name": "", "phone": ""}, errors=errors or {}, notice=NOTICES.get(notice or "")),
         status,
     )
@@ -288,3 +315,162 @@ def contact_remove(contact_id: int, parent: Member = Depends(require_parent), db
     bump_version(db)
     db.commit()
     return redirect("/portal/sitter?notice=removed#contacts")
+
+
+# ---------- Welcome screen text ----------
+
+WELCOME_FIELDS = {"welcome_message": 500, "where_things": 2000, "how_things": 2000, "pet_notes": 2000}
+
+
+@router.get("/portal/welcome")
+def welcome_page(
+    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    return render(request, "portal/welcome.html",
+                  _ctx(request, parent, household=get_household(db), notice=NOTICES.get(notice or "")))
+
+
+@router.post("/portal/welcome")
+async def welcome_save(request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    form = await request.form()
+    h = get_household(db)
+    for field, limit in WELCOME_FIELDS.items():
+        setattr(h, field, str(form.get(field, "")).strip()[:limit] or None)
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/welcome?notice=saved")
+
+
+# ---------- Tonight's note ----------
+
+
+@router.post("/portal/sitter/tonight")
+def tonight_save(note: str = Form(""), parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    """Shows on the babysitter page until noon tomorrow, then clears itself."""
+    h = get_household(db)
+    note = note.strip()[:1000]
+    if note:
+        tz = ZoneInfo(h.timezone)
+        tomorrow = datetime.now(tz).date() + timedelta(days=1)
+        h.tonight_note = note
+        h.tonight_note_until = datetime.combine(tomorrow, time(12, 0), tzinfo=tz).astimezone(timezone.utc)
+    else:
+        h.tonight_note = h.tonight_note_until = None
+    db.commit()
+    return redirect("/portal/sitter?notice=saved")
+
+
+# ---------- Babysitter codes ----------
+
+
+def _sitter_or_404(db: Session, sitter_id: int) -> Sitter:
+    s = db.get(Sitter, sitter_id)
+    if s is None:
+        raise HTTPException(404)
+    return s
+
+
+def _sitter_form(request, db, parent, sitter=None, values=None, errors=None, status=200):
+    if values is None:
+        tz = ZoneInfo(get_household(db).timezone)
+        until = sitter.works_until.astimezone(tz) if sitter and sitter.works_until else None
+        values = {
+            "name": sitter.name if sitter else "",
+            "enabled": sitter.enabled if sitter else True,
+            "limit": "until" if until else "always",
+            "until_date": until.date().isoformat() if until else (datetime.now(tz).date() + timedelta(days=1)).isoformat(),
+            "until_time": until.strftime("%H:%M") if until else "12:00",
+        }
+    return render(request, "portal/sitter_form.html",
+                  _ctx(request, parent, sitter=sitter, values=values, errors=errors or {}), status)
+
+
+@router.get("/portal/sitters/new")
+def sitter_new(request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    return _sitter_form(request, db, parent)
+
+
+@router.get("/portal/sitters/{sitter_id}")
+def sitter_edit(request: Request, sitter_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    return _sitter_form(request, db, parent, _sitter_or_404(db, sitter_id))
+
+
+def _save_sitter(request, db, parent, sitter, name, passcode, passcode_confirm, limit, until_date, until_time, enabled):
+    values = {"name": name.strip(), "enabled": bool(enabled), "limit": limit,
+              "until_date": until_date, "until_time": until_time}
+    errors = {}
+    if not 1 <= len(values["name"]) <= 40:
+        errors["name"] = "Type their name."
+    code = None
+    if passcode or sitter is None:
+        try:
+            code = validate_passcode(passcode, passcode_confirm)
+        except PasscodeError as e:
+            errors["passcode"] = str(e)
+    until = None
+    if limit == "until":
+        tz = ZoneInfo(get_household(db).timezone)
+        try:
+            until = datetime.combine(date.fromisoformat(until_date), time.fromisoformat(until_time), tzinfo=tz)
+        except ValueError:
+            errors["until"] = "Pick a day and time."
+        else:
+            if until <= datetime.now(tz):
+                errors["until"] = "Pick a time that hasn't passed yet."
+    elif limit != "always":
+        errors["until"] = "Pick one."
+    if errors:
+        return _sitter_form(request, db, parent, sitter, values, errors, 400)
+
+    if sitter is None:
+        sitter = Sitter(household_id=get_household(db).id, name=values["name"])
+        db.add(sitter)
+    sitter.name = values["name"]
+    sitter.enabled = values["enabled"] if sitter.id else True
+    sitter.works_until = until.astimezone(timezone.utc) if until else None
+    if code:
+        set_passcode(sitter, code)
+        if sitter.id:
+            end_sitter_sessions(db, sitter.id)  # a new code signs out anyone using the old one
+    db.commit()
+    return redirect("/portal/sitter?notice=saved#codes")
+
+
+@router.post("/portal/sitters/new")
+def sitter_create(
+    request: Request,
+    name: str = Form(""),
+    passcode: str = Form(""),
+    passcode_confirm: str = Form(""),
+    limit: str = Form("always"),
+    until_date: str = Form(""),
+    until_time: str = Form(""),
+    parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
+):
+    return _save_sitter(request, db, parent, None, name, passcode, passcode_confirm, limit, until_date, until_time, "1")
+
+
+@router.post("/portal/sitters/{sitter_id}")
+def sitter_update(
+    request: Request,
+    sitter_id: int,
+    name: str = Form(""),
+    passcode: str = Form(""),
+    passcode_confirm: str = Form(""),
+    limit: str = Form("always"),
+    until_date: str = Form(""),
+    until_time: str = Form(""),
+    enabled: str = Form(""),
+    parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
+):
+    sitter = _sitter_or_404(db, sitter_id)
+    return _save_sitter(request, db, parent, sitter, name, passcode, passcode_confirm, limit, until_date, until_time, enabled)
+
+
+@router.post("/portal/sitters/{sitter_id}/remove")
+def sitter_remove(sitter_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    db.delete(_sitter_or_404(db, sitter_id))  # their sessions go with them
+    db.commit()
+    return redirect("/portal/sitter?notice=removed#codes")

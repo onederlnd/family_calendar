@@ -12,7 +12,7 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models import Member, ParentSession
+from app.models import Member, ParentSession, Sitter
 from app.timeutil import utcnow
 
 SESSION_COOKIE = "fc_parent"
@@ -57,8 +57,8 @@ class UnlockResult:
     attempts_left: int | None = None  # wrong tries left before a lockout
 
 
-def check_passcode(member: Member, code: str) -> UnlockResult:
-    """Check a passcode attempt and update the member's lockout state. Caller commits."""
+def check_passcode(member: Member | Sitter, code: str) -> UnlockResult:
+    """Check a passcode attempt (a parent's or a babysitter's) and update the lockout state. Caller commits."""
     now = utcnow()
     if member.locked_until and member.locked_until > now:
         return UnlockResult(False, locked_seconds=math.ceil((member.locked_until - now).total_seconds()))
@@ -86,7 +86,7 @@ def check_passcode(member: Member, code: str) -> UnlockResult:
     return UnlockResult(False, attempts_left=FREE_ATTEMPTS - member.failed_attempts)
 
 
-def _hash_token(token: str) -> str:
+def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -96,7 +96,7 @@ def start_session(db: Session, member: Member, idle_minutes: int) -> str:
     # Tidy up sessions that are long dead.
     db.execute(delete(ParentSession).where(ParentSession.last_seen_at < now - SESSION_MAX_AGE))
     token = secrets.token_urlsafe(32)
-    db.add(ParentSession(token_hash=_hash_token(token), member_id=member.id, idle_minutes=idle_minutes))
+    db.add(ParentSession(token_hash=hash_token(token), member_id=member.id, idle_minutes=idle_minutes))
     db.commit()
     return token
 
@@ -105,7 +105,7 @@ def get_active_session(db: Session, token: str | None) -> ParentSession | None:
     """Return the session if it is still valid (and mark it as used); otherwise end it."""
     if not token:
         return None
-    session = db.scalars(select(ParentSession).where(ParentSession.token_hash == _hash_token(token))).first()
+    session = db.scalars(select(ParentSession).where(ParentSession.token_hash == hash_token(token))).first()
     if session is None:
         return None
     now = utcnow()
@@ -126,7 +126,7 @@ def get_active_session(db: Session, token: str | None) -> ParentSession | None:
 
 def end_session(db: Session, token: str | None) -> None:
     if token:
-        db.execute(delete(ParentSession).where(ParentSession.token_hash == _hash_token(token)))
+        db.execute(delete(ParentSession).where(ParentSession.token_hash == hash_token(token)))
         db.commit()
 
 

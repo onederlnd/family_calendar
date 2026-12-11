@@ -6,7 +6,38 @@
 <a class="back" href="/portal/house">&lsaquo; House</a>
 <h1>Babysitter</h1>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
-<p class="hint-line">This shows on the wall's <strong>Guests</strong> screen, so a sitter can find it without a passcode.</p>
+<p class="hint-line">Sitters open this from the wall's <strong>Guests</strong> screen (or on their phone on your Wi-Fi) with their own code. <a href="/sitter">See what they see &rsaquo;</a></p>
+
+<form method="post" action="/portal/sitter/tonight" class="card form">
+  <h2>Tonight's note</h2>
+  <label class="field"><textarea name="note" rows="3" maxlength="1000" aria-label="Tonight's note" placeholder="Pizza money's on the counter. Home by 11. Leo can stay up till 8:30 since it's Friday.">{{ note or '' }}</textarea></label>
+  <p class="hint-line">Shows at the top of the babysitter page until noon tomorrow, then clears itself.</p>
+  <div class="actions"><button class="btn primary" type="submit">{{ "Update note" if note else "Save note" }}</button></div>
+</form>
+
+<section class="card" id="codes">
+  <div class="card-head">
+    <h2>Babysitter codes</h2>
+    <a class="btn primary" href="/portal/sitters/new">Add a babysitter</a>
+  </div>
+  {% if sitters %}
+  <ul class="member-list">
+    {% for s in sitters %}
+    <li>
+      <a class="member-row" href="/portal/sitters/{{ s.id }}">
+        <span class="avatar sitter-avatar" aria-hidden="true">{{ s.name[:1] | upper }}</span>
+        <span class="member-name">{{ s.name }}
+          <span class="hint-line block">{% if not s.enabled %}Code is off{% elif s.works_until and s.works_until <= now %}Code has ended{% elif s.works_until %}Works until {{ s.works_until | localtime }}{% else %}Works any time{% endif %}{% if s.last_unlocked_at %} · last opened {{ s.last_unlocked_at | localtime }}{% endif %}</span>
+        </span>
+        <span class="chev" aria-hidden="true">&rsaquo;</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint-line">Give each sitter their own code, so you can see when they opened it and turn one off without changing anyone else's.</p>
+  {% endif %}
+</section>
 
 <section class="card" id="contacts">
   <h2>Phone numbers</h2>

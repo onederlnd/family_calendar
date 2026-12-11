@@ -1,0 +1,55 @@
+{% extends "portal/_layout.html" %}
+{% block title %}{{ "Babysitter code" if sitter else "Add a babysitter" }}{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal/sitter#codes">&lsaquo; Babysitter</a>
+<h1>{{ sitter.name if sitter else "Add a babysitter" }}</h1>
+
+<form method="post" action="{{ '/portal/sitters/' ~ sitter.id if sitter else '/portal/sitters/new' }}" class="card form" autocomplete="off">
+  <label class="field">
+    <span>Name</span>
+    <input type="text" name="name" value="{{ values.name }}" maxlength="40" placeholder="Grandma, Sarah…" required>
+    {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+  </label>
+  <div class="field-row">
+    <label class="field">
+      <span>{{ "New code (leave blank to keep it)" if sitter else "Their code (4 to 8 digits)" }}</span>
+      <input type="password" name="passcode" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" {% if not sitter %}required{% endif %}>
+    </label>
+    <label class="field">
+      <span>Code again</span>
+      <input type="password" name="passcode_confirm" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" {% if not sitter %}required{% endif %}>
+    </label>
+  </div>
+  {% if errors.passcode %}<p class="field-error">{{ errors.passcode }}</p>{% endif %}
+  <p class="hint-line">Give it to them yourself. It opens only the babysitter page, never the parent portal.</p>
+
+  <fieldset class="field">
+    <legend>The code works</legend>
+    <label class="check"><input type="radio" name="limit" value="always" {% if values.limit == "always" %}checked{% endif %}> Any time (a regular sitter or grandparent)</label>
+    <label class="check"><input type="radio" name="limit" value="until" {% if values.limit == "until" %}checked{% endif %}> Only until</label>
+    <div class="field-row">
+      <input type="date" name="until_date" value="{{ values.until_date }}" aria-label="Last day">
+      <input class="time-input" type="time" name="until_time" value="{{ values.until_time }}" aria-label="Until what time">
+    </div>
+    {% if errors.until %}<p class="field-error">{{ errors.until }}</p>{% endif %}
+  </fieldset>
+
+  {% if sitter %}
+  <label class="check"><input type="checkbox" name="enabled" value="1" {% if values.enabled %}checked{% endif %}> Code is on</label>
+  {% endif %}
+  <div class="actions">
+    <button class="btn primary" type="submit">Save</button>
+    <a class="btn ghost" href="/portal/sitter#codes">Cancel</a>
+  </div>
+</form>
+
+{% if sitter %}
+<form method="post" action="/portal/sitters/{{ sitter.id }}/remove" class="card" data-confirm="Remove {{ sitter.name }}'s code?">
+  <div class="card-head">
+    <p class="hint-line">Remove {{ sitter.name }} and their code.</p>
+    <button class="btn ghost" type="submit">Remove</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

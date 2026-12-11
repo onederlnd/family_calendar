@@ -138,9 +138,8 @@ def test_open_network_needs_no_password(client, settings):
 
 # ---------- Babysitter ----------
 
-def test_sitter_page(client, settings):
+def test_sitter_info_stays_off_the_open_screen(client, settings):
     setup(client)
-    assert "Nothing here yet" in client.get("/guests").text
     bad = client.post("/portal/sitter/contacts/new", data={"name": "", "phone": "call me"})
     assert bad.status_code == 400 and "Who is it?" in bad.text and "Type a phone number" in bad.text
     client.post("/portal/sitter/contacts/new", data={"name": "Mom's cell", "phone": "555-010-0199"})
@@ -152,12 +151,16 @@ def test_sitter_page(client, settings):
     assert rows(settings, "SELECT name, bedtime, care_notes FROM member WHERE role='kid' ORDER BY id") == [
         ("Sam", "19:30", "Peanut allergy: EpiPen in the kitchen drawer"), ("Kim", None, None)]
 
-    html = flat(client.get("/guests").text)
+    open_screen = client.get("/guests").text
+    for private in ["12 Example Lane", "555-010-0199", "Peanut", "Screens off"]:
+        assert private not in open_screen, private
+
+    # A parent can preview the babysitter page.
+    html = flat(client.get("/sitter").text)
+    assert "This is what babysitters see" in html
     assert "12 Example Lane" in html and 'href="tel:911"' in html
     assert "Mom&#39;s cell" in html and 'href="tel:555-010-0199"' in html
-    assert "bed at 7:30 PM" in html and "Peanut allergy" in html
-    assert "Kim" not in html.split("The kids")[1].split("House rules")[0]  # nothing to say about Kim
-    assert "Screens off by 7." in html
+    assert "bed at 7:30 PM" in html and "Peanut allergy" in html and "Screens off by 7." in html
 
     client.post("/portal/sitter/contacts/1/remove")
     assert rows(settings, "SELECT count(*) FROM sitter_contact") == [(0,)]

@@ -104,7 +104,3 @@ def wifi_qr_svg(household: Household, settings: Settings) -> Markup:
 def contacts(db: Session) -> list[SitterContact]:
     return list(db.scalars(select(SitterContact).order_by(SitterContact.sort_order, SitterContact.id)))
 
-
-def sitter_ready(db: Session, household: Household, kids) -> bool:
-    return bool(contacts(db) or household.home_address or household.sitter_notes
-                or any(k.bedtime or k.care_notes for k in kids))

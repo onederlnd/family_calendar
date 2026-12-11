@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
-{% from "_macros.html" import avatar %}
-{% block title %}Guests · {{ household.name }}{% endblock %}
+{% block title %}Welcome · {{ household.name }}{% endblock %}
 {% block body_class %}wall{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
 
@@ -9,57 +8,53 @@
 {{ wall_header(household, members) }}
 
 <main class="guests">
-  <section class="guest-card wifi-card" aria-labelledby="wifi-title">
-    <h2 id="wifi-title"><span aria-hidden="true">&#128246;</span> Wi-Fi</h2>
-    {% if wifi_qr %}
-    <div class="qr-wrap">{{ wifi_qr }}</div>
-    <p class="wifi-how">Point your phone's camera here and tap <strong>Join</strong>.</p>
-    <dl class="wifi-facts">
-      <dt>Network</dt><dd>{{ household.wifi_name }}</dd>
-      {% if wifi_pass %}
-      <dt>Password</dt>
-      <dd><button class="btn reveal" type="button" data-secret="{{ wifi_pass }}" aria-live="polite">Show password</button></dd>
-      {% endif %}
-    </dl>
-    {% else %}
-    <p class="empty-note">No guest Wi-Fi saved yet. A parent can add it under <strong>Parents → House → Wi-Fi</strong>.</p>
-    {% endif %}
-  </section>
+  <div class="guest-col">
+    <section class="guest-card welcome-card">
+      <h2><span aria-hidden="true">&#128075;</span> Welcome!</h2>
+      <p class="welcome-message">{{ household.welcome_message or "Make yourselves at home!" }}</p>
+      <a class="btn primary sitter-btn" href="/sitter"><span aria-hidden="true">&#129528;</span> Babysitter? Tap here</a>
+    </section>
 
-  <section class="guest-card sitter-card" aria-labelledby="sitter-title">
-    <h2 id="sitter-title"><span aria-hidden="true">&#129528;</span> For the babysitter</h2>
-    {% if has_sitter %}
-    <p class="emergency">In an emergency, call <a href="tel:911"><strong>911</strong></a>{% if household.home_address %} and give this address: <strong>{{ household.home_address }}</strong>{% endif %}</p>
-    {% if contacts %}
-    <h3>Phone numbers</h3>
-    <ul class="contact-list">
-      {% for c in contacts %}
-      <li><span>{{ c.name }}</span> <a href="tel:{{ c.phone | replace(' ', '') }}">{{ c.phone }}</a></li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-    {% if kids %}
-    <h3>The kids</h3>
-    <ul class="kid-care">
-      {% for k in kids %}
-      <li style="--member-color: {{ k.color }}">
-        {{ avatar(k) }}
-        <span class="kid-care-text">
-          <strong>{{ k.name }}</strong>{% if k.bedtime %} <span class="bedtime">&#127769; bed at {{ k.bedtime | hhmm }}</span>{% endif %}
-          {% if k.care_notes %}<span class="care-notes">{{ k.care_notes }}</span>{% endif %}
-        </span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-    {% if household.sitter_notes %}
-    <h3>House rules and notes</h3>
-    <p class="sitter-notes">{{ household.sitter_notes }}</p>
-    {% endif %}
-    {% else %}
-    <p class="empty-note">Nothing here yet. A parent can add phone numbers, bedtimes and house rules under <strong>Parents → House → Babysitter</strong>.</p>
-    {% endif %}
-  </section>
+    <section class="guest-card wifi-card" aria-labelledby="wifi-title">
+      <h2 id="wifi-title"><span aria-hidden="true">&#128246;</span> Wi-Fi</h2>
+      {% if wifi_qr %}
+      <div class="qr-wrap">{{ wifi_qr }}</div>
+      <p class="wifi-how">Point your phone's camera here and tap <strong>Join</strong>.</p>
+      <dl class="wifi-facts">
+        <dt>Network</dt><dd>{{ household.wifi_name }}</dd>
+        {% if wifi_pass %}
+        <dt>Password</dt>
+        <dd><button class="btn reveal" type="button" data-secret="{{ wifi_pass }}" aria-live="polite">Show password</button></dd>
+        {% endif %}
+      </dl>
+      {% else %}
+      <p class="empty-note">No guest Wi-Fi saved yet. A parent can add it under <strong>Parents → House → Guest Wi-Fi</strong>.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="guest-col">
+    {% for title, icon, text in [("Where things are", "&#128269;", household.where_things),
+                                 ("How things work", "&#128250;", household.how_things),
+                                 ("Pets", "&#128062;", household.pet_notes)] if text %}
+    <section class="guest-card">
+      <h2><span aria-hidden="true">{{ icon | safe }}</span> {{ title }}</h2>
+      <p class="sitter-notes">{{ text }}</p>
+    </section>
+    {% endfor %}
+
+    <section class="guest-card" id="note">
+      <h2><span aria-hidden="true">&#9993;&#65039;</span> Leave a note</h2>
+      {% if note_sent %}
+      <p class="notice ok" role="status">Thanks! The family will see your note.</p>
+      {% endif %}
+      <form method="post" action="/guests/note" class="form note-form">
+        <input type="text" name="name" maxlength="40" placeholder="Your name (optional)" aria-label="Your name" autocomplete="off">
+        <textarea name="text" rows="2" maxlength="500" placeholder="Thanks for having us! / We used the last of the milk." aria-label="Your note" required></textarea>
+        <button class="btn primary" type="submit">Send note</button>
+      </form>
+    </section>
+  </div>
 </main>
 
 {{ wall_nav("guests", members) }}
