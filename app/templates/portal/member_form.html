@@ -1,0 +1,38 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import color_picker, passcode_fields %}
+{% set is_new = member is none %}
+{% set is_parent_role = values.role == "parent" %}
+{% block title %}{{ "Add" if is_new else "Edit" }} member{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal">&lsaquo; Family members</a>
+<h1>{% if is_new %}Add {{ "parent" if is_parent_role else "kid" }}{% else %}{{ member.name }}{% endif %}</h1>
+
+<form method="post" action="{{ '/portal/members/new' if is_new else '/portal/members/' ~ member.id }}" class="card form">
+  {% if is_new %}<input type="hidden" name="role" value="{{ values.role }}">{% endif %}
+
+  <label class="field">
+    <span>Name</span>
+    <input type="text" name="name" value="{{ values.name or '' }}" maxlength="40" required {% if is_new %}autofocus{% endif %}>
+    {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+  </label>
+
+  {{ color_picker(colors, values.color, errors.color) }}
+
+  {% if is_parent_role %}
+  {{ passcode_fields(errors.passcode, optional=not is_new) }}
+  {% endif %}
+
+  <div class="actions">
+    <button class="btn primary" type="submit">{{ "Add" if is_new else "Save" }}</button>
+    <a class="btn ghost" href="/portal">Cancel</a>
+  </div>
+</form>
+
+{% if not is_new and member.id != parent.id %}
+<form method="post" action="/portal/members/{{ member.id }}/remove" class="danger-zone"
+      data-confirm="Remove {{ member.name }} from the family?">
+  <button class="btn danger" type="submit">Remove {{ member.name }}</button>
+</form>
+{% endif %}
+{% endblock %}

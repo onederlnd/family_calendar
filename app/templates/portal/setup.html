@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import color_picker, passcode_fields %}
+{% block title %}Set up Family Calendar{% endblock %}
+{% block body_class %}portal{% endblock %}
+
+{% block content %}
+<main class="portal-main narrow">
+  <h1>Welcome</h1>
+  <p class="lede">Let's set up the first parent. You'll use this passcode to open the parent portal.</p>
+
+  <form method="post" action="/setup" class="card form">
+    <label class="field">
+      <span>Family name</span>
+      <input type="text" name="household_name" value="{{ values.household_name or '' }}" maxlength="100" required>
+      {% if errors.household_name %}<p class="field-error">{{ errors.household_name }}</p>{% endif %}
+    </label>
+
+    <label class="field">
+      <span>Your name</span>
+      <input type="text" name="name" value="{{ values.name or '' }}" maxlength="40" required autofocus>
+      {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+    </label>
+
+    {{ color_picker(colors, values.color, errors.color) }}
+    {{ passcode_fields(errors.passcode) }}
+
+    <div class="actions">
+      <button class="btn primary" type="submit">Create parent</button>
+    </div>
+  </form>
+</main>
+{% endblock %}

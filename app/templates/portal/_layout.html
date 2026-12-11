@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block body_class %}portal{% endblock %}
+{% block body_attrs %}data-idle-seconds="{{ idle_seconds }}" data-idle-form="lock-form"{% endblock %}
+
+{% block content %}
+{% from "_macros.html" import avatar %}
+<header class="portal-bar">
+  <a class="portal-title" href="/portal">Parent portal</a>
+  <div class="portal-who">
+    {{ avatar(parent, "sm") }} <span>{{ parent.name }}</span>
+    <form method="post" action="/portal/lock" id="lock-form">
+      <button class="btn" type="submit">Lock &amp; exit</button>
+    </form>
+  </div>
+</header>
+<main class="portal-main">
+  {% block portal %}{% endblock %}
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='js/portal.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Parent portal{% endblock %}
+
+{% block portal %}
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <h2>Family members</h2>
+    <div class="actions">
+      <a class="btn" href="/portal/members/new?role=kid">Add kid</a>
+      <a class="btn" href="/portal/members/new?role=parent">Add parent</a>
+    </div>
+  </div>
+  <ul class="member-list">
+    {% for m in members %}
+    <li>
+      <a class="member-row" href="/portal/members/{{ m.id }}">
+        {{ avatar(m) }}
+        <span class="member-name">{{ m.name }}</span>
+        <span class="tag">{{ "Parent" if m.is_parent else "Kid" }}</span>
+        <span class="chev" aria-hidden="true">&rsaquo;</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card muted-card">
+  <h2>Coming next</h2>
+  <p>Chore approvals, payouts and Google Calendar connections will live here.</p>
+</section>
+{% endblock %}

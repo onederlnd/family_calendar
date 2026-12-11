@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Parent portal{% endblock %}
+{% block body_class %}portal{% endblock %}
+{% block body_attrs %}data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endblock %}
+
+{% block content %}
+<main class="portal-main narrow center">
+  {{ avatar(parent, "lg") }}
+  <h1>Hi {{ parent.name }}</h1>
+  <p class="lede">Enter your passcode</p>
+
+  <form method="post" action="/portal/unlock/{{ parent.id }}" class="keypad" autocomplete="off">
+    <input class="pin-input" type="password" name="passcode" id="pin-input" inputmode="numeric" pattern="[0-9]*"
+           maxlength="8" autocomplete="off" aria-label="Passcode" autofocus>
+    {% if message %}<p class="pin-message" role="alert">{{ message }}</p>{% endif %}
+    <div class="keys">
+      {% for k in ["1","2","3","4","5","6","7","8","9"] %}
+      <button type="button" class="key" data-key="{{ k }}">{{ k }}</button>
+      {% endfor %}
+      <button type="button" class="key key-fn" data-key="back" aria-label="Delete">&#9003;</button>
+      <button type="button" class="key" data-key="0">0</button>
+      <button type="submit" class="key key-go" aria-label="Unlock">&#10003;</button>
+    </div>
+  </form>
+
+  <div class="actions center">
+    {% if other_parents %}<a class="btn ghost" href="/portal/unlock">Not {{ parent.name }}?</a>{% endif %}
+    <a class="btn ghost" href="/">Back to calendar</a>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', path='js/portal.js') }}"></script>{% endblock %}

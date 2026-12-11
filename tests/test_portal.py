@@ -1,0 +1,239 @@
+import sqlite3
+from datetime import timedelta
+
+import pytest
+
+import app.security as security
+from app.timeutil import utcnow
+
+GREEN = "#2f6f5e"
+BLUE = "#2563eb"
+
+
+def setup_parent(client, name="Alex", code="246810"):
+    return client.post(
+        "/setup",
+        data={"household_name": "The Testers", "name": name, "color": GREEN,
+              "passcode": code, "passcode_confirm": code},
+        follow_redirects=False,
+    )
+
+
+def member_rows(settings):
+    with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
+        return conn.execute("SELECT id, name, role, passcode_hash, active FROM member ORDER BY id").fetchall()
+
+
+def advance_clock(monkeypatch, **delta):
+    later = utcnow() + timedelta(**delta)
+    monkeypatch.setattr(security, "utcnow", lambda: later)
+
+
+# ---------- Setup ----------
+
+def test_fresh_install_sends_portal_to_setup(client):
+    resp = client.get("/portal")
+    assert resp.url.path == "/setup"
+    assert "Welcome" in resp.text
+
+
+def test_setup_creates_parent_and_unlocks_portal(client, settings):
+    resp = setup_parent(client)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/portal?notice=welcome"
+
+    home = client.get("/portal")
+    assert home.status_code == 200
+    assert "Family members" in home.text and "Alex" in home.text
+
+    [(_, name, role, passcode_hash, active)] = member_rows(settings)
+    assert (name, role, active) == ("Alex", "parent", 1)
+    assert passcode_hash.startswith("$argon2") and "246810" not in passcode_hash
+
+    wall = client.get("/")
+    assert "The Testers" in wall.text and "Alex" in wall.text
+
+
+def test_setup_only_works_once(client, settings):
+    setup_parent(client)
+    client.post("/portal/lock")
+    resp = setup_parent(client, name="Intruder", code="111111")
+    assert resp.headers["location"] == "/portal"
+    assert [r[1] for r in member_rows(settings)] == ["Alex"]
+
+
+@pytest.mark.parametrize(
+    "code,confirm,message",
+    [("12", "12", "4 to 8 digits"), ("12ab56", "12ab56", "4 to 8 digits"),
+     ("123456789", "123456789", "4 to 8 digits"), ("123456", "654321", "didn&#39;t match")],
+)
+def test_setup_rejects_bad_passcodes(client, code, confirm, message):
+    resp = client.post("/setup", data={"household_name": "X", "name": "Alex", "color": GREEN,
+                                       "passcode": code, "passcode_confirm": confirm})
+    assert resp.status_code == 400
+    assert message in resp.text
+
+
+# ---------- Unlocking ----------
+
+def test_portal_requires_unlock(client):
+    setup_parent(client)
+    client.post("/portal/lock")
+    resp = client.get("/portal", follow_redirects=False)
+    assert resp.status_code == 303 and resp.headers["location"] == "/portal/unlock"
+
+
+def test_unlock_with_right_and_wrong_passcode(client, settings):
+    setup_parent(client)
+    client.post("/portal/lock")
+    parent_id = member_rows(settings)[0][0]
+
+    # One parent: skip the picker and go straight to their keypad.
+    assert client.get("/portal/unlock").url.path == f"/portal/unlock/{parent_id}"
+
+    wrong = client.post(f"/portal/unlock/{parent_id}", data={"passcode": "000000"})
+    assert wrong.status_code == 401 and "4 tries left" in wrong.text
+
+    right = client.post(f"/portal/unlock/{parent_id}", data={"passcode": "246810"}, follow_redirects=False)
+    assert right.headers["location"] == "/portal"
+    assert client.get("/portal").status_code == 200
+
+
+def test_lockout_after_five_wrong_tries(client, settings, monkeypatch):
+    setup_parent(client)
+    client.post("/portal/lock")
+    parent_id = member_rows(settings)[0][0]
+
+    for _ in range(4):
+        client.post(f"/portal/unlock/{parent_id}", data={"passcode": "000000"})
+    fifth = client.post(f"/portal/unlock/{parent_id}", data={"passcode": "000000"})
+    assert fifth.status_code == 429 and "30 seconds" in fifth.text
+
+    # Even the right code is refused while locked out.
+    locked = client.post(f"/portal/unlock/{parent_id}", data={"passcode": "246810"})
+    assert locked.status_code == 429
+
+    # After the lockout passes, the right code works and resets the counter.
+    advance_clock(monkeypatch, seconds=31)
+    ok = client.post(f"/portal/unlock/{parent_id}", data={"passcode": "246810"}, follow_redirects=False)
+    assert ok.status_code == 303
+
+
+def test_lockouts_grow_longer(client, settings, monkeypatch):
+    setup_parent(client)
+    client.post("/portal/lock")
+    parent_id = member_rows(settings)[0][0]
+    for _ in range(5):
+        client.post(f"/portal/unlock/{parent_id}", data={"passcode": "000000"})
+    advance_clock(monkeypatch, seconds=31)
+    sixth = client.post(f"/portal/unlock/{parent_id}", data={"passcode": "000000"})
+    assert sixth.status_code == 429 and "60 seconds" in sixth.text
+
+
+# ---------- Sessions ----------
+
+def test_wall_session_locks_after_two_idle_minutes(client, monkeypatch):
+    client.get("/?kiosk=1")  # mark this browser as the wall
+    setup_parent(client)
+    advance_clock(monkeypatch, minutes=3)
+    assert client.get("/portal").url.path.startswith("/portal/unlock")
+
+
+def test_phone_session_survives_short_idle(client, monkeypatch):
+    setup_parent(client)
+    advance_clock(monkeypatch, minutes=3)
+    assert client.get("/portal").url.path == "/portal"
+    advance_clock(monkeypatch, minutes=20)
+    assert client.get("/portal").url.path.startswith("/portal/unlock")
+
+
+def test_lock_ends_session(client):
+    setup_parent(client)
+    resp = client.post("/portal/lock", follow_redirects=False)
+    assert resp.headers["location"] == "/"
+    assert client.get("/portal").url.path.startswith("/portal/unlock")
+
+
+# ---------- Members ----------
+
+def test_add_kid_and_second_parent(client, settings):
+    setup_parent(client)
+    resp = client.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE},
+                       follow_redirects=False)
+    assert resp.headers["location"] == "/portal?notice=added"
+
+    no_code = client.post("/portal/members/new", data={"name": "Jo", "role": "parent", "color": BLUE})
+    assert no_code.status_code == 400 and "4 to 8 digits" in no_code.text
+
+    client.post("/portal/members/new", data={"name": "Jo", "role": "parent", "color": BLUE,
+                                             "passcode": "1357", "passcode_confirm": "1357"})
+    rows = member_rows(settings)
+    assert [(r[1], r[2]) for r in rows] == [("Alex", "parent"), ("Sam", "kid"), ("Jo", "parent")]
+    assert rows[1][3] is None  # kids have no passcode
+
+    # Two parents now: the picker shows both.
+    client.post("/portal/lock")
+    picker = client.get("/portal/unlock")
+    assert "unlocking?" in picker.text and "Alex" in picker.text and "Jo" in picker.text
+
+
+def test_member_form_rejects_bad_input(client):
+    setup_parent(client)
+    resp = client.post("/portal/members/new", data={"name": "  ", "role": "kid", "color": "#000000"})
+    assert resp.status_code == 400
+    assert "Enter a name" in resp.text and "Pick a color" in resp.text
+
+
+def test_edit_member_and_change_passcode(client, settings):
+    setup_parent(client)
+    parent_id = member_rows(settings)[0][0]
+    client.post(f"/portal/members/{parent_id}", data={"name": "Alexis", "color": BLUE,
+                                                      "passcode": "8642", "passcode_confirm": "8642"})
+    assert member_rows(settings)[0][1] == "Alexis"
+
+    client.post("/portal/lock")
+    old = client.post(f"/portal/unlock/{parent_id}", data={"passcode": "246810"})
+    assert old.status_code == 401
+    new = client.post(f"/portal/unlock/{parent_id}", data={"passcode": "8642"}, follow_redirects=False)
+    assert new.status_code == 303
+
+
+def test_edit_without_passcode_keeps_it(client, settings):
+    setup_parent(client)
+    before = member_rows(settings)[0][3]
+    client.post(f"/portal/members/{member_rows(settings)[0][0]}", data={"name": "Alex", "color": BLUE})
+    assert member_rows(settings)[0][3] == before
+
+
+def test_remove_rules(client, settings):
+    setup_parent(client)
+    client.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    alex_id, sam_id = member_rows(settings)[0][0], member_rows(settings)[1][0]
+
+    me = client.post(f"/portal/members/{alex_id}/remove", follow_redirects=False)
+    assert me.headers["location"] == "/portal?notice=cant_remove_self"
+
+    kid = client.post(f"/portal/members/{sam_id}/remove", follow_redirects=False)
+    assert kid.headers["location"] == "/portal?notice=removed"
+    assert member_rows(settings)[1][4] == 0  # deactivated, not deleted
+    assert "Sam" not in client.get("/").text
+    assert client.get(f"/portal/members/{sam_id}").status_code == 404
+
+
+def test_removed_parent_loses_access(client, settings):
+    setup_parent(client)
+    client.post("/portal/members/new", data={"name": "Jo", "role": "parent", "color": BLUE,
+                                             "passcode": "1357", "passcode_confirm": "1357"})
+    jo_id = member_rows(settings)[1][0]
+    client.post(f"/portal/members/{jo_id}/remove")
+    resp = client.get(f"/portal/unlock/{jo_id}", follow_redirects=False)
+    assert resp.headers["location"] == "/portal/unlock"
+
+
+def test_member_pages_need_unlock(client, settings):
+    setup_parent(client)
+    client.post("/portal/lock")
+    for method, url in [("get", "/portal/members/new"), ("post", "/portal/members/new"),
+                        ("get", "/portal/members/1"), ("post", "/portal/members/1/remove")]:
+        resp = getattr(client, method)(url, follow_redirects=False)
+        assert resp.headers["location"] == "/portal/unlock", url

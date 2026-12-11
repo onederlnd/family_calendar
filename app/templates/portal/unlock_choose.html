@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Parent portal{% endblock %}
+{% block body_class %}portal{% endblock %}
+{% block body_attrs %}data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endblock %}
+
+{% block content %}
+<main class="portal-main narrow center">
+  <h1>Who's unlocking?</h1>
+  <div class="parent-picker">
+    {% for p in parents %}
+    <a class="parent-choice" href="/portal/unlock/{{ p.id }}">
+      {{ avatar(p, "lg") }}
+      <span>{{ p.name }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  <a class="btn ghost" href="/">Back to calendar</a>
+</main>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', path='js/portal.js') }}"></script>{% endblock %}

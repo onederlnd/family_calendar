@@ -2,7 +2,7 @@ import sqlite3
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from app.main import week_days
+from app.routes.wall import week_days
 
 
 def test_healthz(client):

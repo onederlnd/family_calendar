@@ -1,0 +1,314 @@
+"""First-run setup, unlocking the parent portal, and managing family members."""
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from sqlalchemy.orm import Session
+
+from app.deps import get_db, is_wall, redirect, render, require_parent
+from app.models import COLOR_VALUES, COLORS, KID, PARENT, Member
+from app.security import (
+    SESSION_COOKIE,
+    PasscodeError,
+    check_passcode,
+    end_member_sessions,
+    end_session,
+    set_passcode,
+    start_session,
+    validate_passcode,
+)
+from app.services import active_members, active_parents, get_active_member, get_household
+
+router = APIRouter()
+
+KEYPAD_IDLE_SECONDS = 60  # keypad page returns to the wall if nobody finishes
+
+# Messages shown after a redirect, keyed by ?notice=... (never echo raw query text).
+NOTICES = {
+    "welcome": ("You're all set. Add the rest of your family below.", "ok"),
+    "added": ("Member added.", "ok"),
+    "saved": ("Changes saved.", "ok"),
+    "removed": ("Member removed.", "ok"),
+    "cant_remove_self": ("You can't remove yourself. Ask another parent to do it.", "error"),
+    "last_parent": ("There must always be at least one parent.", "error"),
+}
+
+
+def _login(request: Request, db: Session, member: Member, url: str):
+    settings = request.app.state.settings
+    idle = settings.portal_idle_minutes_wall if is_wall(request) else settings.portal_idle_minutes_other
+    token = start_session(db, member, idle)
+    response = redirect(url)
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="strict")
+    return response
+
+
+def _clean_member_fields(name: str, color: str) -> tuple[dict, dict]:
+    values = {"name": name.strip(), "color": color}
+    errors = {}
+    if not 1 <= len(values["name"]) <= 40:
+        errors["name"] = "Enter a name (up to 40 characters)."
+    if color not in COLOR_VALUES:
+        errors["color"] = "Pick a color."
+    return values, errors
+
+
+def _next_sort_order(db: Session) -> int:
+    members = active_members(db)
+    return (max(m.sort_order for m in members) + 1) if members else 0
+
+
+# ---------- First-run setup ----------
+
+
+@router.get("/setup")
+def setup_form(request: Request, db: Session = Depends(get_db)):
+    if active_parents(db):
+        return redirect("/portal")
+    household = get_household(db)
+    return render(
+        request,
+        "portal/setup.html",
+        {"values": {"household_name": household.name, "color": COLORS[0][0]}, "errors": {}, "colors": COLORS},
+    )
+
+
+@router.post("/setup")
+def setup_submit(
+    request: Request,
+    household_name: str = Form(""),
+    name: str = Form(""),
+    color: str = Form(""),
+    passcode: str = Form(""),
+    passcode_confirm: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    if active_parents(db):
+        return redirect("/portal")
+    household = get_household(db)
+    values, errors = _clean_member_fields(name, color)
+    values["household_name"] = household_name.strip()
+    if not 1 <= len(values["household_name"]) <= 100:
+        errors["household_name"] = "Enter a family name."
+    try:
+        code = validate_passcode(passcode, passcode_confirm)
+    except PasscodeError as e:
+        errors["passcode"] = str(e)
+    if errors:
+        return render(
+            request, "portal/setup.html", {"values": values, "errors": errors, "colors": COLORS}, status_code=400
+        )
+
+    household.name = values["household_name"]
+    parent = Member(household_id=household.id, name=values["name"], color=values["color"], role=PARENT, sort_order=0)
+    set_passcode(parent, code)
+    db.add(parent)
+    db.commit()
+    return _login(request, db, parent, "/portal?notice=welcome")
+
+
+# ---------- Unlock / lock ----------
+
+
+@router.get("/portal/unlock")
+def unlock_choose(request: Request, db: Session = Depends(get_db)):
+    parents = active_parents(db)
+    if not parents:
+        return redirect("/setup")
+    if len(parents) == 1:
+        return redirect(f"/portal/unlock/{parents[0].id}")
+    return render(request, "portal/unlock_choose.html", {"parents": parents, "idle_seconds": KEYPAD_IDLE_SECONDS})
+
+
+def _keypad(request: Request, db: Session, parent: Member, message: str | None = None, status_code: int = 200):
+    return render(
+        request,
+        "portal/keypad.html",
+        {
+            "parent": parent,
+            "message": message,
+            "idle_seconds": KEYPAD_IDLE_SECONDS,
+            "other_parents": len(active_parents(db)) > 1,
+        },
+        status_code=status_code,
+    )
+
+
+@router.get("/portal/unlock/{member_id}")
+def unlock_keypad(request: Request, member_id: int, db: Session = Depends(get_db)):
+    parent = get_active_member(db, member_id)
+    if parent is None or not parent.is_parent:
+        return redirect("/portal/unlock")
+    return _keypad(request, db, parent)
+
+
+@router.post("/portal/unlock/{member_id}")
+def unlock_submit(request: Request, member_id: int, passcode: str = Form(""), db: Session = Depends(get_db)):
+    parent = get_active_member(db, member_id)
+    if parent is None or not parent.is_parent:
+        return redirect("/portal/unlock")
+
+    result = check_passcode(parent, passcode.strip())
+    db.commit()
+    if result.ok:
+        return _login(request, db, parent, "/portal")
+    if result.locked_seconds:
+        wait = result.locked_seconds
+        when = f"{wait} seconds" if wait < 90 else f"{round(wait / 60)} minutes"
+        return _keypad(request, db, parent, f"Too many wrong tries. Try again in {when}.", status_code=429)
+    tries = "1 try" if result.attempts_left == 1 else f"{result.attempts_left} tries"
+    return _keypad(request, db, parent, f"Wrong passcode. {tries} left.", status_code=401)
+
+
+@router.post("/portal/lock")
+def lock(request: Request, db: Session = Depends(get_db)):
+    end_session(db, request.cookies.get(SESSION_COOKIE))
+    response = redirect("/")
+    response.delete_cookie(SESSION_COOKIE)
+    return response
+
+
+# ---------- Portal: members ----------
+
+
+def _portal_context(request: Request, parent: Member, **extra) -> dict:
+    return {"parent": parent, "idle_seconds": request.state.idle_seconds, **extra}
+
+
+@router.get("/portal")
+def portal_home(
+    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    return render(
+        request,
+        "portal/home.html",
+        _portal_context(request, parent, members=active_members(db), notice=NOTICES.get(notice or "")),
+    )
+
+
+@router.get("/portal/members/new")
+def member_new_form(request: Request, role: str = KID, parent: Member = Depends(require_parent)):
+    role = PARENT if role == PARENT else KID
+    return render(
+        request,
+        "portal/member_form.html",
+        _portal_context(
+            request, parent, member=None, values={"role": role, "color": COLORS[0][0]}, errors={}, colors=COLORS
+        ),
+    )
+
+
+@router.post("/portal/members/new")
+def member_create(
+    request: Request,
+    name: str = Form(""),
+    role: str = Form(KID),
+    color: str = Form(""),
+    passcode: str = Form(""),
+    passcode_confirm: str = Form(""),
+    parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
+):
+    values, errors = _clean_member_fields(name, color)
+    values["role"] = PARENT if role == PARENT else KID
+    code = None
+    if values["role"] == PARENT:
+        try:
+            code = validate_passcode(passcode, passcode_confirm)
+        except PasscodeError as e:
+            errors["passcode"] = str(e)
+    if errors:
+        return render(
+            request,
+            "portal/member_form.html",
+            _portal_context(request, parent, member=None, values=values, errors=errors, colors=COLORS),
+            status_code=400,
+        )
+
+    member = Member(
+        household_id=parent.household_id,
+        name=values["name"],
+        color=values["color"],
+        role=values["role"],
+        sort_order=_next_sort_order(db),
+    )
+    if code:
+        set_passcode(member, code)
+    db.add(member)
+    db.commit()
+    return redirect("/portal?notice=added")
+
+
+def _member_or_404(db: Session, member_id: int) -> Member:
+    member = get_active_member(db, member_id)
+    if member is None:
+        raise HTTPException(404, "Member not found")
+    return member
+
+
+@router.get("/portal/members/{member_id}")
+def member_edit_form(
+    request: Request, member_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    member = _member_or_404(db, member_id)
+    return render(
+        request,
+        "portal/member_form.html",
+        _portal_context(
+            request,
+            parent,
+            member=member,
+            values={"name": member.name, "color": member.color, "role": member.role},
+            errors={},
+            colors=COLORS,
+        ),
+    )
+
+
+@router.post("/portal/members/{member_id}")
+def member_update(
+    request: Request,
+    member_id: int,
+    name: str = Form(""),
+    color: str = Form(""),
+    passcode: str = Form(""),
+    passcode_confirm: str = Form(""),
+    parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
+):
+    member = _member_or_404(db, member_id)
+    values, errors = _clean_member_fields(name, color)
+    values["role"] = member.role
+    code = None
+    if member.is_parent and (passcode or passcode_confirm):
+        try:
+            code = validate_passcode(passcode, passcode_confirm)
+        except PasscodeError as e:
+            errors["passcode"] = str(e)
+    if errors:
+        return render(
+            request,
+            "portal/member_form.html",
+            _portal_context(request, parent, member=member, values=values, errors=errors, colors=COLORS),
+            status_code=400,
+        )
+
+    member.name = values["name"]
+    member.color = values["color"]
+    if code:
+        set_passcode(member, code)  # also clears any lockout
+    db.commit()
+    return redirect("/portal?notice=saved")
+
+
+@router.post("/portal/members/{member_id}/remove")
+def member_remove(
+    request: Request, member_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    member = _member_or_404(db, member_id)
+    if member.id == parent.id:
+        return redirect("/portal?notice=cant_remove_self")
+    if member.is_parent and len(active_parents(db)) <= 1:
+        return redirect("/portal?notice=last_parent")
+    member.active = False
+    end_member_sessions(db, member.id)
+    db.commit()
+    return redirect("/portal?notice=removed")

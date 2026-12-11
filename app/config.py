@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{PROJECT_ROOT / 'data' / 'family.db'}"
     household_name: str = "Our Family"
     timezone: str = "America/New_York"
+    # Parent portal locks itself after this many idle minutes.
+    portal_idle_minutes_wall: int = 2
+    portal_idle_minutes_other: int = 15
 
 
 @lru_cache

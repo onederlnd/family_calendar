@@ -1,0 +1,36 @@
+{% macro avatar(member, size="") -%}
+<span class="avatar {{ size }}" style="--member-color: {{ member.color }}" aria-hidden="true">{{ member.initial }}</span>
+{%- endmacro %}
+
+{% macro color_picker(colors, selected, error=None) -%}
+<fieldset class="field">
+  <legend>Color</legend>
+  <div class="swatches">
+    {% for hex, label in colors %}
+    <label class="swatch" style="--swatch: {{ hex }}">
+      <input type="radio" name="color" value="{{ hex }}" {% if hex == selected %}checked{% endif %}>
+      <span class="swatch-dot" title="{{ label }}"></span>
+      <span class="visually-hidden">{{ label }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  {% if error %}<p class="field-error">{{ error }}</p>{% endif %}
+</fieldset>
+{%- endmacro %}
+
+{% macro passcode_fields(error=None, optional=False) -%}
+<div class="field-row">
+  <label class="field">
+    <span>{{ "New passcode" if optional else "Passcode" }}</span>
+    <input type="password" name="passcode" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="8"
+           autocomplete="new-password" {% if not optional %}required{% endif %}>
+  </label>
+  <label class="field">
+    <span>Type it again</span>
+    <input type="password" name="passcode_confirm" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="8"
+           autocomplete="new-password" {% if not optional %}required{% endif %}>
+  </label>
+</div>
+<p class="hint">{% if optional %}Leave blank to keep the current passcode. {% endif %}4 to 8 digits. 6 is a good length.</p>
+{% if error %}<p class="field-error">{{ error }}</p>{% endif %}
+{%- endmacro %}
