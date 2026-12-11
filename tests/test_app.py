@@ -68,3 +68,9 @@ def test_upgrades_a_database_from_an_older_version(tmp_path):
     with TestClient(create_app(settings)) as client:
         assert "Old" in client.get("/").text
         assert client.get("/api/version").json() == {"version": 0}
+
+
+def test_default_timezone_is_a_real_zone():
+    from app.config import system_timezone
+
+    ZoneInfo(system_timezone())  # raises if not a valid timezone name

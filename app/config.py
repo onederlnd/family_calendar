@@ -1,11 +1,33 @@
 """App settings, read from environment variables (prefix FC_) or a .env file."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def system_timezone() -> str:
+    """This computer's timezone (as set in Linux / Raspberry Pi OS), or UTC if unknown."""
+    candidates = []
+    try:
+        candidates.append(Path("/etc/timezone").read_text().strip())
+    except OSError:
+        pass
+    target = os.path.realpath("/etc/localtime")
+    if "zoneinfo/" in target:
+        candidates.append(target.split("zoneinfo/", 1)[1])
+    for name in candidates:
+        try:
+            ZoneInfo(name)
+            return name
+        except (ZoneInfoNotFoundError, ValueError):
+            continue
+    return "UTC"
 
 
 class Settings(BaseSettings):
@@ -13,7 +35,8 @@ class Settings(BaseSettings):
 
     database_url: str = f"sqlite:///{PROJECT_ROOT / 'data' / 'family.db'}"
     household_name: str = "Our Family"
-    timezone: str = "America/New_York"
+    # Defaults to this computer's timezone; set FC_TIMEZONE to override.
+    timezone: str = Field(default_factory=system_timezone)
     # Parent portal locks itself after this many idle minutes.
     portal_idle_minutes_wall: int = 2
     portal_idle_minutes_other: int = 15

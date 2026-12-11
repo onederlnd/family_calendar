@@ -48,6 +48,7 @@ Two-way sync with family members' Google calendars. Setup (about 10 minutes, onc
 - Choose which calendars show, whose they are (for colors), and where new events go.
 - If an event changes in both places, the most recent edit wins.
 - Google tokens are encrypted in the database with a key in `data/secret.key`.
+- What the app does with Google data: [PRIVACY.md](PRIVACY.md).
 
 ## First run and the parent portal
 

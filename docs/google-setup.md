@@ -30,12 +30,23 @@ This is what people see when they connect their account.
 
 ### Publish it (important)
 
-Under **Audience**, click **Publish app** so the status says **In production**.
+If the app stays in **Testing**, Google disconnects everyone after **7 days**. To publish:
 
-If you leave it in **Testing**, Google disconnects everyone after **7 days** and they have
-to reconnect. Publishing doesn't make the app public or listed anywhere. It only means
-Google shows a warning screen when someone connects (see step 6), because the app hasn't
-been through Google's review. That's normal for a personal app.
+1. Open **Branding** and fill in:
+   - **Application home page:** `https://github.com/onederlnd/family_calendar`
+   - **Application privacy policy link:**
+     `https://github.com/onederlnd/family_calendar/blob/main/PRIVACY.md`
+   - **Authorized domains:** add `github.com` if Google asks for it.
+   - Leave the **logo empty**. A logo makes Google require a review before the app works.
+   - **Save**.
+2. Open **Audience** → **Publish app** → **Confirm**. The status should say **In production**.
+
+Publishing doesn't list the app anywhere. Google just shows a warning screen when someone
+connects (see step 6), because the app hasn't been through Google's review. That's normal
+for a personal app. Ignore any "Prepare for verification" prompts.
+
+**Not ready to publish?** Stay in Testing and add each family member's Google address under
+**Audience → Test users**. Everything works, but connections need renewing every 7 days.
 
 ## 4. Create the OAuth client
 
