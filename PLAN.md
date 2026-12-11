@@ -139,6 +139,9 @@ Two layouts from one app:
 - "Pay now" buttons that open Venmo/PayPal/Cash App with the amount filled in.
 - Rewards kids can spend their balance on.
 - Night mode: dim or turn off screen on a schedule, wake on touch.
+- Google Tasks sync for lists (decided 2026-12-11: lists stay in the app for now). Possible
+  through the Tasks API: link an app list to a Google Tasks list, two-way. Google Keep has
+  no API for personal accounts, so Keep lists can't be synced.
 
 ---
 
