@@ -18,6 +18,16 @@ from app.services import ensure_household
 APP_DIR = PROJECT_ROOT / "app"
 
 
+def static_url(path: str) -> str:
+    """Link to a static file with a version number that changes when the file does,
+    so browsers (and the wall) fetch the new copy after an update instead of a stale one."""
+    try:
+        version = int((APP_DIR / "static" / path).stat().st_mtime)
+    except OSError:
+        version = 0
+    return f"/static/{path}?v={version}"
+
+
 def make_localtime_filter(tz_name: str):
     """Jinja filter: a stored UTC time shown in the household timezone, e.g. "Dec 11, 3:05 PM"."""
     from zoneinfo import ZoneInfo
@@ -59,6 +69,7 @@ def create_app(settings: Settings | None = None, google_transport: httpx2.BaseTr
     app.state.session_factory = session_factory
     templates = Jinja2Templates(directory=APP_DIR / "templates")
     templates.env.filters["localtime"] = make_localtime_filter(settings.timezone)
+    templates.env.globals["static_url"] = static_url
     app.state.templates = templates
     app.state.google_http = google_http
     app.state.sync = sync_runner

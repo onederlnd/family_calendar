@@ -1,8 +1,20 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+
+
+@pytest.fixture(autouse=True)
+def isolate_from_local_settings(monkeypatch):
+    """Tests must not see the developer's own .env file or FC_* environment variables
+    (real Google credentials, timezone, ...)."""
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    for name in list(os.environ):
+        if name.startswith("FC_"):
+            monkeypatch.delenv(name)
 
 
 @pytest.fixture

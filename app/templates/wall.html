@@ -60,7 +60,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', path='js/clock.js') }}"></script>
-<script src="{{ url_for('static', path='js/page.js') }}"></script>
-<script src="{{ url_for('static', path='js/refresh.js') }}"></script>
+<script src="{{ static_url('js/clock.js') }}"></script>
+<script src="{{ static_url('js/page.js') }}"></script>
+<script src="{{ static_url('js/refresh.js') }}"></script>
 {% endblock %}

@@ -237,8 +237,10 @@ body.portal { min-height: 100%; }
 .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .field-error { color: #b42318; margin: 0; font-size: 0.9rem; }
 .hint { color: var(--muted); font-size: 0.9rem; margin: 0.75rem 0 0; }
-/* Inside forms, tuck a hint up under the field it describes. */
-.form .hint { margin-top: -0.5rem; }
+/* A hint that sits between form fields tucks up under the field it describes.
+   Hints inside a field (e.g. under the "Who" chips) keep their normal spacing. */
+.form > .hint, .form > fieldset.plain > .hint { margin-top: -0.5rem; }
+.field .hint { margin-top: 0.25rem; }
 
 .swatches { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .swatch { cursor: pointer; }
