@@ -1,0 +1,48 @@
+{% extends "portal/_layout.html" %}
+{% block title %}Lists{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal">&lsaquo; Parent portal</a>
+<h1>Lists</h1>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+<p class="hint-line">Anyone can add and check off items on the wall or a phone. Here you choose which lists there are.</p>
+
+<section class="card">
+  <ul class="manage-lists">
+    {% for l in lists %}
+    <li>
+      <form method="post" action="/portal/lists/{{ l.id }}" class="money-form">
+        <input class="note-input" type="text" name="name" maxlength="{{ max_name }}" aria-label="List name"
+               value="{{ values[l.id] if l.id in values else l.name }}" required>
+        <span class="tag">{{ counts.get(l.id, 0) }} item{{ 's' if counts.get(l.id, 0) != 1 }}</span>
+        <button class="btn" type="submit">Rename</button>
+        {% if errors[l.id] %}<p class="field-error">{{ errors[l.id] }}</p>{% endif %}
+      </form>
+      <div class="actions">
+        <form method="post" action="/portal/lists/{{ l.id }}/move">
+          <button class="btn" type="submit" name="direction" value="up" aria-label="Move {{ l.name }} up" {% if loop.first %}disabled{% endif %}>&uarr;</button>
+        </form>
+        <form method="post" action="/portal/lists/{{ l.id }}/move">
+          <button class="btn" type="submit" name="direction" value="down" aria-label="Move {{ l.name }} down" {% if loop.last %}disabled{% endif %}>&darr;</button>
+        </form>
+        <form method="post" action="/portal/lists/{{ l.id }}/remove" data-confirm="Delete the {{ l.name }} list and everything on it?">
+          <button class="btn danger" type="submit">Delete</button>
+        </form>
+      </div>
+    </li>
+    {% else %}
+    <li><p class="hint-line">No lists. Add one below.</p></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Add a list</h2>
+  <form method="post" action="/portal/lists/new" class="money-form">
+    <input class="note-input" type="text" name="name" maxlength="{{ max_name }}" placeholder="Hardware store" aria-label="New list name"
+           value="{{ values.new or '' }}" required>
+    <button class="btn primary" type="submit">Add list</button>
+    {% if errors.new %}<p class="field-error">{{ errors.new }}</p>{% endif %}
+  </form>
+</section>
+{% endblock %}

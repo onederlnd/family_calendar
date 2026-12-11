@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
+{% block title %}{{ current.name if current else "Lists" }} · {{ household.name }}{% endblock %}
+{% block body_class %}wall{% endblock %}
+{% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
+
+{% block content %}
+{{ wall_header(household, members) }}
+
+<div class="week-bar list-tabs" role="tablist" aria-label="Lists">
+  <div class="actions">
+    {% for l in lists %}
+    <a class="btn{% if current and l.id == current.id %} is-current{% endif %}" href="/lists/{{ l.id }}"
+       role="tab" aria-selected="{{ 'true' if current and l.id == current.id else 'false' }}">{{ l.name }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<main class="list-board">
+  {% if current %}
+  <section class="list-col">
+    <form method="post" action="/lists/{{ current.id }}/items" class="list-add">
+      <input type="text" name="text" maxlength="{{ max_item }}" placeholder="Add to {{ current.name }}…"
+             aria-label="Add to {{ current.name }}" autocomplete="off" enterkeyhint="done" required {% if added %}autofocus{% endif %}>
+      <button class="btn primary" type="submit">Add</button>
+    </form>
+
+    <ul class="list-items" aria-label="{{ current.name }}">
+      {% for item in todo %}
+      <li class="list-item">
+        <form method="post" action="/lists/items/{{ item.id }}/toggle">
+          <button class="item-check" type="submit" aria-label="Check off {{ item.text }}">
+            <span class="box" aria-hidden="true"></span><span class="item-text">{{ item.text }}</span>
+          </button>
+        </form>
+        <form method="post" action="/lists/items/{{ item.id }}/delete">
+          <button class="item-remove" type="submit" aria-label="Remove {{ item.text }}" title="Remove">&times;</button>
+        </form>
+      </li>
+      {% else %}
+      <li class="list-empty">Nothing on the list.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  {% if done %}
+  <section class="list-col list-done">
+    <div class="card-head">
+      <h2>Got it ({{ done | length }})</h2>
+      <form method="post" action="/lists/{{ current.id }}/clear-done"
+            data-confirm="Clear {{ done | length }} checked item{{ 's' if done | length != 1 }}?">
+        <button class="btn" type="submit">Clear</button>
+      </form>
+    </div>
+    <ul class="list-items">
+      {% for item in done %}
+      <li class="list-item is-done">
+        <form method="post" action="/lists/items/{{ item.id }}/toggle">
+          <button class="item-check" type="submit" aria-label="Put {{ item.text }} back on the list">
+            <span class="box" aria-hidden="true">&#10003;</span><span class="item-text">{{ item.text }}</span>
+          </button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% else %}
+  <section class="list-col"><p class="empty">No lists yet. A parent can add one under Parents → Lists.</p></section>
+  {% endif %}
+</main>
+
+{{ wall_nav('lists', members) }}
+{% endblock %}
+
+{% block scripts %}{{ wall_scripts() }}{% endblock %}

@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.lists import add_default_lists
 from app.models import PARENT, Household, Member
 
 
@@ -12,6 +13,8 @@ def ensure_household(db: Session, settings: Settings) -> Household:
     if household is None:
         household = Household(name=settings.household_name, timezone=settings.timezone)
         db.add(household)
+        db.flush()
+        add_default_lists(db, household)
         db.commit()
     return household
 

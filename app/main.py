@@ -13,7 +13,7 @@ from app.db import make_engine, make_session_factory
 from app.deps import PortalLocked, redirect
 from app.google.runner import SyncRunner
 from app.migrate import upgrade_database
-from app.routes import chores, events, google, money, portal, wall
+from app.routes import chores, events, google, lists, money, portal, wall
 from app.services import ensure_household
 
 APP_DIR = PROJECT_ROOT / "app"
@@ -87,6 +87,7 @@ def create_app(settings: Settings | None = None, google_transport: httpx2.BaseTr
     app.include_router(google.router)
     app.include_router(chores.router)
     app.include_router(money.router)
+    app.include_router(lists.router)
     return app
 
 

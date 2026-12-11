@@ -47,3 +47,16 @@ def test_failed_schema_change_is_rolled_back(tmp_path):
             raise RuntimeError("migration failed halfway")
     with engine.connect() as conn:
         assert conn.execute(text("SELECT name FROM sqlite_master WHERE name='half_done'")).fetchall() == []
+
+
+def test_existing_household_gets_starter_lists(tmp_path):
+    db = tmp_path / "old.db"
+    url = f"sqlite:///{db}"
+    command.upgrade(alembic_config(url), "f7654abef3d5")  # step 5: before lists
+    with sqlite3.connect(db) as conn:
+        conn.execute("INSERT INTO household (id, name, timezone, created_at, data_version) VALUES (1,'F','UTC','2026-01-01',0)")
+
+    upgrade_database(url)
+
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT name FROM family_list ORDER BY sort_order").fetchall() == [("Groceries",), ("To-do",)]

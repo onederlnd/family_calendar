@@ -24,7 +24,7 @@
 <nav class="wall-nav" aria-label="Sections">
   <a class="nav-btn{% if active == 'calendar' %} active{% endif %}" href="/">Calendar</a>
   <a class="nav-btn{% if active == 'chores' %} active{% endif %}" href="/chores">Chores</a>
-  <span class="nav-btn disabled" title="Coming soon">Lists</span>
+  <a class="nav-btn{% if active == 'lists' %} active{% endif %}" href="/lists">Lists</a>
   <a class="nav-btn parent" href="{{ '/portal' if members else '/setup' }}">&#128274; Parents</a>
 </nav>
 {%- endmacro %}

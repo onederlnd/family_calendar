@@ -176,7 +176,7 @@ Two layouts from one app:
 3. Calendar views (local events first). (done)
 4. Two-way Google Calendar sync. (done)
 5. Chores, approval, dollar ledger, savings goal. (done)
-6. Grocery list + phone layout.
+6. Grocery list + phone layout. (done)
 7. Pi deployment, night mode, backups, polish.
 
 ## Open questions

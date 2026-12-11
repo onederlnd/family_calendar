@@ -480,3 +480,105 @@ details.more summary { cursor: pointer; color: var(--accent); font-weight: 600; 
 .ledger-amt { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ledger-amt.pos { color: var(--accent); }
 .ledger-amt.neg { color: var(--muted); }
+
+/* ---------- Lists ---------- */
+
+.list-tabs .actions { overflow-x: auto; flex-wrap: nowrap; }
+.list-tabs .btn { white-space: nowrap; }
+.list-board {
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0.75rem; min-height: 0;
+}
+.list-col {
+  background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line);
+  padding: 0.9rem; display: flex; flex-direction: column; gap: 0.75rem; min-height: 0;
+}
+.list-col .card-head { margin: 0; }
+.list-col h2 { margin: 0; font-size: 1.1rem; }
+.list-add { display: flex; gap: 0.6rem; }
+.list-add input {
+  flex: 1; min-width: 0; font: inherit; min-height: var(--touch); padding: 0 1rem;
+  border: 1px solid var(--line); border-radius: 12px; background: #fff;
+}
+.list-add input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.list-add .btn { min-height: var(--touch); min-width: 6rem; }
+.list-items { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; }
+.list-item { display: flex; align-items: center; border-top: 1px solid var(--line); }
+.list-item:first-child { border-top: 0; }
+.list-item form:first-child { flex: 1; min-width: 0; }
+.item-check {
+  width: 100%; min-height: 56px; display: flex; align-items: center; gap: 0.8rem;
+  background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; padding: 0.3rem 0.2rem;
+}
+.item-check .box {
+  width: 1.6rem; height: 1.6rem; flex-shrink: 0; border: 2px solid var(--line); border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700;
+}
+.item-text { overflow-wrap: anywhere; }
+.list-item.is-done .box { background: var(--accent); border-color: var(--accent); }
+.list-item.is-done .item-text { color: var(--muted); text-decoration: line-through; }
+.item-remove {
+  width: 48px; height: 48px; border: 0; background: none; color: var(--muted);
+  font-size: 1.6rem; cursor: pointer; border-radius: 50%;
+}
+.item-remove:active { background: var(--bg); }
+.list-empty { color: var(--muted); padding: 0.75rem 0.2rem; }
+.manage-lists { list-style: none; margin: 0; padding: 0; }
+.manage-lists li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+.manage-lists li:first-child { border-top: 0; }
+.manage-lists .money-form { flex: 1; min-width: 16rem; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+
+/* ---------- Phones (and phones turned sideways) ----------
+   The wall screens fill a fixed screen with no scrolling; on a phone they become ordinary
+   scrolling pages with the section buttons pinned to the bottom. */
+
+@media (max-width: 700px), (max-height: 500px) {
+  :root { font-size: 16px; }
+
+  body.wall {
+    display: flex; flex-direction: column; gap: 0.75rem;
+    height: auto; min-height: 100%; overflow: visible;
+    padding: 0.75rem 0.75rem calc(5rem + env(safe-area-inset-bottom));
+  }
+  .wall-header { align-items: center; }
+  .household { font-size: 1.25rem; }
+  .member-chips { display: none; }
+  .clock-time { font-size: 1.6rem; }
+  .clock-date { font-size: 0.85rem; }
+
+  .week-bar { flex-wrap: wrap; gap: 0.5rem; }
+  .week-title { width: 100%; margin: 0.25rem 0 0; order: 5; }
+  .btn { min-height: 48px; }
+
+  .week { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+  .day { flex-direction: column; }
+  .day-head {
+    flex-direction: row; justify-content: space-between; min-width: 0;
+    border-right: 0; border-bottom: 1px solid var(--line); padding: 0.6rem 0.9rem;
+  }
+  .day-num { font-size: 1.2rem; }
+  .day-body { overflow: visible; }
+
+  .chore-board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  .chore-list { overflow: visible; }
+
+  .list-board { grid-template-columns: minmax(0, 1fr); }
+  .list-items { overflow: visible; }
+
+  .wall-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    gap: 0.35rem; padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+  }
+  .nav-btn { flex: 1; min-width: 0; min-height: 52px; padding: 0 0.4rem; font-size: 0.9rem; }
+
+  .portal-main { padding: 1rem 0.75rem 2.5rem; }
+  .portal-bar { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .portal-main h1 { font-size: 1.5rem; }
+  .card { padding: 1rem; }
+  .field-row { flex-direction: column; }
+  .when input { flex: 1; min-width: 0; }
+}

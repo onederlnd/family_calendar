@@ -64,6 +64,16 @@ Two-way sync with family members' Google calendars. Setup (about 10 minutes, onc
   however you like, then **Record payout** so the balance goes down. Bonuses, corrections
   and a savings goal per kid are there too.
 
+## Lists and phones
+
+- The wall's **Lists** screen starts with **Groceries** and **To-do**. Anyone can add items,
+  tap to check them off (tap again to put one back), or clear the checked ones.
+  Adding something already on the list doesn't duplicate it.
+- Parents add, rename, reorder or delete lists under **Parents → Lists**.
+- Every screen works on a phone: open the app's address in the phone's browser. On your own
+  computer, start it with `scripts/dev.sh --lan` and use `http://<computer's IP>:8000`.
+  Changes made on a phone show up on the wall within about 20 seconds.
+
 ## First run and the parent portal
 
 On a fresh database, tap **Parents** on the wall (or open `/setup`) to create the first
@@ -85,9 +95,11 @@ app/
   main.py         creates the FastAPI app
   routes/         wall.py (week view), events.py (event pages, day view),
                   portal.py (setup, unlock, members), google.py (Google settings),
-                  chores.py (wall Chores screen), money.py (portal chores, approvals, money)
+                  chores.py (wall Chores screen), money.py (portal chores, approvals, money),
+                  lists.py (Lists screen and portal list settings)
   agenda.py       calendar logic: events per day, time labels, event form
   chores.py       chore schedules, approvals, balances, dollar amounts
+  lists.py        shared lists: adding without duplicates, checking off
   google/         Google sign-in, Calendar API client, sync engine, background runner
   crypto.py       encryption for stored Google tokens
   security.py     passcode hashing, lockouts, portal sessions
