@@ -847,7 +847,17 @@ html.kiosk body { -webkit-touch-callout: none; }
 .pickup-done { background: #fff; }
 
 /* ---------- Guests screen ---------- */
-.guests { display: grid; grid-template-columns: minmax(16rem, 2fr) 3fr; gap: 1rem; padding: 0 1rem 1rem; align-items: start; overflow: auto; }
+/* No toolbar row on this screen, so the content spans both middle rows of the wall grid.
+   Each column scrolls on its own; the Wi-Fi block always fits, its QR code shrinking if needed. */
+.guests {
+  grid-row: span 2; min-height: 0;
+  display: grid; grid-template-columns: minmax(16rem, 2fr) 3fr; gap: 1rem; padding: 0 0.25rem;
+}
+.guests > .guest-col { min-height: 0; overflow: auto; }
+.guests > .guest-col:first-child { overflow: hidden; }
+.wifi-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.wifi-card .qr-wrap { flex: 1 1 auto; min-height: 5rem; max-height: 14rem; display: flex; justify-content: center; }
+.wifi-card .qr-wrap svg { height: 100%; width: auto; max-width: 100%; aspect-ratio: 1; }
 .guest-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--soft-shadow); padding: 1.1rem 1.25rem; }
 .guest-card h2 { margin: 0 0 0.75rem; font-size: 1.3rem; }
 .guest-card h3 { margin: 1rem 0 0.4rem; font-size: 1rem; color: var(--muted); }
@@ -868,7 +878,11 @@ html.kiosk body { -webkit-touch-callout: none; }
 .bedtime { color: var(--muted); font-weight: 700; font-size: 0.9rem; }
 .care-notes, .sitter-notes { white-space: pre-line; margin: 0; }
 .empty-note { color: var(--muted); font-weight: 600; }
-@media (max-width: 700px) { .guests { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  .guests { grid-template-columns: 1fr; grid-row: auto; }
+  .guests > .guest-col, .guests > .guest-col:first-child { overflow: visible; }
+  .wifi-card .qr-wrap { max-height: none; height: 13rem; flex: none; }
+}
 .pickup-list { list-style: none; margin: 0 0 0.5rem; padding: 0; }
 .pickup-list li { display: flex; align-items: center; gap: 0.8rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 .pickup-list li form { margin: 0 0 0 auto; }
@@ -904,6 +918,14 @@ html.kiosk body { -webkit-touch-callout: none; }
 .muted { color: var(--muted); font-weight: 600; white-space: nowrap; }
 @media (max-width: 760px) { .sitter-grid { grid-template-columns: 1fr; } }
 .hint-line a { color: var(--accent); font-weight: 700; }
-/* The Wi-Fi block stays put on the left while the right column scrolls. */
-.guests > .guest-col:first-child { position: sticky; top: 0; }
-@media (max-width: 700px) { .guests > .guest-col:first-child { position: static; } }
+/* Short landscape screens (like a 7" 800x480 touchscreen) scroll the whole page: keep the
+   Wi-Fi block pinned beside the rest, with a smaller QR code so all of it fits. */
+@media (max-height: 500px) and (min-width: 701px) {
+  .guests { grid-row: auto; align-items: start; }
+  .guests > .guest-col, .guests > .guest-col:first-child { overflow: visible; }
+  .guests > .guest-col:first-child { position: sticky; top: 0.75rem; }
+  .wifi-card { padding: 0.8rem 1rem; }
+  .wifi-card h2 { margin-bottom: 0.4rem; }
+  .wifi-card .qr-wrap { flex: none; height: 7rem; max-height: none; }
+  .wifi-how { margin: 0.4rem 0; font-size: 0.9rem; }
+}
