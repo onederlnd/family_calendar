@@ -1,0 +1,54 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% from "portal/_routine_fields.html" import routine_fields %}
+{% block title %}Routines{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal">&lsaquo; Parent portal</a>
+<h1>Morning and bedtime routines</h1>
+<p class="lede">Little checklists on the Chores screen. They start fresh every day and don't pay.</p>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+{% for period, name, steps in groups %}
+<section class="card">
+  <h2>{{ "&#127749;" | safe if period == "morning" else "&#127769;" | safe }} {{ name }}</h2>
+  {% if steps %}
+  <ul class="step-list">
+    {% for s in steps %}
+    <li>
+      <span class="avatar-stack">{% for m in s.members[:3] %}{{ avatar(m, "sm") }}{% endfor %}</span>
+      <span class="member-name">{{ s.title }}<span class="hint-line block">{{ s.members | map(attribute="name") | join(", ") }}</span></span>
+      <a class="btn" href="/portal/routines/{{ s.id }}">Edit</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint-line">No {{ name | lower }} steps yet.</p>
+  {% endif %}
+</section>
+{% endfor %}
+
+<form method="post" action="/portal/routines/new" class="card form">
+  <h2>Add a step</h2>
+  {{ routine_fields(values, errors, members) }}
+  <div class="actions"><button class="btn primary" type="submit">Add step</button></div>
+</form>
+
+<form method="post" action="/portal/routines/times" class="card form">
+  <h2>When they show</h2>
+  <div class="field-row">
+    <label class="field">
+      <span>Morning steps show until</span>
+      <input class="time-input" type="time" name="morning_until" value="{{ times.morning_until }}" required>
+      {% if time_errors.morning_until %}<p class="field-error">{{ time_errors.morning_until }}</p>{% endif %}
+    </label>
+    <label class="field">
+      <span>Bedtime steps show from</span>
+      <input class="time-input" type="time" name="bedtime_from" value="{{ times.bedtime_from }}" required>
+      {% if time_errors.bedtime_from %}<p class="field-error">{{ time_errors.bedtime_from }}</p>{% endif %}
+    </label>
+  </div>
+  <p class="hint">In between, the Chores screen shows only chores.</p>
+  <div class="actions"><button class="btn" type="submit">Save times</button></div>
+</form>
+{% endblock %}

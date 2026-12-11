@@ -27,6 +27,9 @@
       <span class="day-num">{{ d.day }}</span>
     </a>
     <div class="day-body">
+      {% for m in birthdays_on(members, d.date) %}
+      <a class="ev ev-birthday" href="/people/{{ m.id }}"><span class="ev-title">&#127874; {{ m.name }}'s birthday</span></a>
+      {% endfor %}
       {% for item in d["items"] %}
       {{ event_item(item, item.label, here) }}
       {% else %}

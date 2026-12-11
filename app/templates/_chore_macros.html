@@ -1,43 +1,64 @@
-{# One chore for one day.
+{# One chore for one day, as a slim row: name and reward on the left, a round button on the right.
    assigned_to: the person whose column/profile it's shown in (None on the Chores screen's open jobs).
    claimer: on a profile, open jobs get one "I did it" button for this person instead of everyone's.
    back: the page to return to after tapping. #}
 {% macro chore_card(inst, kids, today, assigned_to=None, claimer=None, back="/chores") -%}
 {% set c = inst.chore %}
 {% set color = assigned_to.color if assigned_to else (claimer.color if claimer else 'var(--accent)') %}
+{% set by = inst.done_by.name if inst.done_by and inst.member_id is none else "" %}
 <div class="chore chore-{{ inst.status }}" style="--member-color: {{ color }}">
-  <div class="chore-main">
+  <div class="chore-text">
     <span class="chore-title">{{ c.title }}</span>
-    <span class="chore-meta">
-      {% if inst.reward_cents %}<span class="chore-reward">{{ inst.reward_cents | money }}</span>{% endif %}
+    <span class="chore-sub">
+      {% if inst.reward_cents %}<span class="coin">{{ inst.reward_cents | coin }}</span>{% endif %}
       {% if inst.day < today %}<span class="chore-late">from {{ inst.day.strftime('%a') }}</span>{% endif %}
+      {% if inst.status == "approved" %}<span class="chore-note">Approved{% if by %} · {{ by }}{% endif %}</span>
+      {% elif inst.status == "done" %}<span class="chore-note">{% if by %}{{ by }} · {% endif %}waiting for a parent</span>{% endif %}
     </span>
   </div>
   {% if inst.status == "approved" %}
-    <span class="chore-state">&#10003; Approved{% if inst.done_by and inst.member_id is none %} · {{ inst.done_by.name }}{% endif %}</span>
+    <span class="check-btn is-approved" aria-hidden="true">&#10003;</span>
   {% elif inst.status == "done" %}
     <form method="post" action="/chores/{{ inst.id }}/undo">
       <input type="hidden" name="next" value="{{ back }}">
-      <button class="chore-btn is-done" type="submit" title="Tap to undo">
-        &#10003; Done{% if inst.done_by and inst.member_id is none %} · {{ inst.done_by.name }}{% endif %}
-        <small>waiting for a parent</small>
-      </button>
+      <button class="check-btn is-waiting" type="submit" aria-label="Undo {{ c.title }}" title="Tap to undo">&#8987;</button>
     </form>
   {% elif assigned_to or claimer %}
     <form method="post" action="/chores/{{ inst.id }}/done">
       <input type="hidden" name="next" value="{{ back }}">
       <input type="hidden" name="member_id" value="{{ (assigned_to or claimer).id }}">
-      <button class="chore-btn" type="submit">{{ "Mark done" if assigned_to else "I did it" }}</button>
+      <button class="check-btn" type="submit" aria-label="{{ 'Mark done: ' if assigned_to else 'I did it: ' }}{{ c.title }}"
+              title="{{ 'Mark done' if assigned_to else 'I did it' }}">&#10003;</button>
     </form>
   {% else %}
     <form method="post" action="/chores/{{ inst.id }}/done" class="claim">
       <input type="hidden" name="next" value="{{ back }}">
       <span class="claim-label">Who did it?</span>
       {% for k in kids %}
-      <button class="claim-btn" type="submit" name="member_id" value="{{ k.id }}" title="{{ k.name }}"
-              style="--member-color: {{ k.color }}" aria-label="{{ k.name }} did it">{{ k.initial }}</button>
+      <button class="claim-btn{% if k.avatar %} pic{% endif %}" type="submit" name="member_id" value="{{ k.id }}" title="{{ k.name }}"
+              style="--member-color: {{ k.color }}" aria-label="{{ k.name }} did it">{{ k.badge }}</button>
       {% endfor %}
     </form>
   {% endif %}
+</div>
+{%- endmacro %}
+
+{# Today's morning or bedtime steps for one person, as tap-to-tick pills. #}
+{% macro routine_block(r, member, back) -%}
+<div class="routine" style="--member-color: {{ member.color }}">
+  <div class="routine-label">
+    <span aria-hidden="true">{{ "&#127749;" | safe if r.period == "morning" else "&#127769;" | safe }}</span>
+    {{ r.name }} · {% if r.done == r.total %}all done! &#127881;{% else %}{{ r.done }} of {{ r.total }}{% endif %}
+  </div>
+  <div class="routine-steps">
+    {% for step, done in r.steps %}
+    <form method="post" action="/routines/{{ step.id }}/toggle">
+      <input type="hidden" name="member_id" value="{{ member.id }}">
+      <input type="hidden" name="next" value="{{ back }}">
+      <button class="step{% if done %} is-done{% endif %}" type="submit" aria-pressed="{{ 'true' if done else 'false' }}">
+        {% if done %}<span aria-hidden="true">&#10003;</span>{% endif %}{{ step.title }}</button>
+    </form>
+    {% endfor %}
+  </div>
 </div>
 {%- endmacro %}

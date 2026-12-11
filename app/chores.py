@@ -57,6 +57,15 @@ def fmt_money(cents: int | None) -> str:
     return f"{sign}${dollars:,}.{rem:02d}"
 
 
+def fmt_coin(cents: int | None) -> str:
+    """Short and friendly, for chore rewards: 50¢, $1, $1.50."""
+    cents = cents or 0
+    if 0 < cents < 100:
+        return f"{cents}¢"
+    dollars, rem = divmod(cents, 100)
+    return f"${dollars:,}" if rem == 0 else f"${dollars:,}.{rem:02d}"
+
+
 def balance(db: Session, member_id: int) -> int:
     return db.scalar(select(func.coalesce(func.sum(LedgerEntry.amount_cents), 0)).where(LedgerEntry.member_id == member_id))
 
@@ -138,8 +147,8 @@ def chores_for_day(db: Session, day: date) -> list[ChoreInstance]:
     return list(db.scalars(query).unique())
 
 
-def board(db: Session, day: date, members: list[Member]) -> tuple[list[dict], list[ChoreInstance]]:
-    """Columns for the wall: one per kid (and any parent with chores today), plus open jobs."""
+def board(db: Session, day: date, members: list[Member], also: set[int] = frozenset()) -> tuple[list[dict], list[ChoreInstance]]:
+    """Columns for the wall: one per kid (and any parent with chores today, or in `also`), plus open jobs."""
     instances = chores_for_day(db, day)
     by_member: dict[int, list[ChoreInstance]] = {}
     open_jobs = []
@@ -152,7 +161,7 @@ def board(db: Session, day: date, members: list[Member]) -> tuple[list[dict], li
     columns = [
         {"member": m, "chores": by_member.get(m.id, []), "balance": totals.get(m.id, 0)}
         for m in members
-        if not m.is_parent or m.id in by_member
+        if not m.is_parent or m.id in by_member or m.id in also
     ]
     return columns, open_jobs
 

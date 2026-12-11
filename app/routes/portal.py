@@ -1,11 +1,13 @@
 """First-run setup, unlocking the parent portal, and managing family members."""
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.chores import pending_approvals
 from app.deps import get_db, is_wall, redirect, render, require_parent
-from app.models import COLOR_VALUES, COLORS, KID, PARENT, Member
+from app.models import AVATARS, COLOR_VALUES, COLORS, KID, PARENT, Member
 from app.security import (
     SESSION_COOKIE,
     PasscodeError,
@@ -42,14 +44,31 @@ def _login(request: Request, db: Session, member: Member, url: str):
     return response
 
 
-def _clean_member_fields(name: str, color: str) -> tuple[dict, dict]:
-    values = {"name": name.strip(), "color": color}
+def _clean_member_fields(name: str, color: str, avatar: str = "", birthday: str = "") -> tuple[dict, dict]:
+    values = {"name": name.strip(), "color": color, "avatar": avatar, "birthday": birthday.strip()}
     errors = {}
     if not 1 <= len(values["name"]) <= 40:
         errors["name"] = "Enter a name (up to 40 characters)."
     if color not in COLOR_VALUES:
         errors["color"] = "Pick a color."
+    if avatar and avatar not in AVATARS:
+        errors["avatar"] = "Pick a picture from the list."
+    if values["birthday"]:
+        try:
+            when = date.fromisoformat(values["birthday"])
+        except ValueError:
+            when = None
+        if when is None or not date(1900, 1, 1) <= when <= date.today():
+            errors["birthday"] = "Pick a date in the past."
     return values, errors
+
+
+def _member_extras(values: dict) -> dict:
+    """The optional fields, ready to save."""
+    return {
+        "avatar": values["avatar"] or None,
+        "birthday": date.fromisoformat(values["birthday"]) if values["birthday"] else None,
+    }
 
 
 def _next_sort_order(db: Session) -> int:
@@ -199,7 +218,8 @@ def member_new_form(request: Request, role: str = KID, parent: Member = Depends(
         request,
         "portal/member_form.html",
         _portal_context(
-            request, parent, member=None, values={"role": role, "color": COLORS[0][0]}, errors={}, colors=COLORS
+            request, parent, member=None, values={"role": role, "color": COLORS[0][0]}, errors={}, colors=COLORS,
+            avatars=AVATARS,
         ),
     )
 
@@ -210,12 +230,14 @@ def member_create(
     name: str = Form(""),
     role: str = Form(KID),
     color: str = Form(""),
+    avatar: str = Form(""),
+    birthday: str = Form(""),
     passcode: str = Form(""),
     passcode_confirm: str = Form(""),
     parent: Member = Depends(require_parent),
     db: Session = Depends(get_db),
 ):
-    values, errors = _clean_member_fields(name, color)
+    values, errors = _clean_member_fields(name, color, avatar, birthday)
     values["role"] = PARENT if role == PARENT else KID
     code = None
     if values["role"] == PARENT:
@@ -227,7 +249,7 @@ def member_create(
         return render(
             request,
             "portal/member_form.html",
-            _portal_context(request, parent, member=None, values=values, errors=errors, colors=COLORS),
+            _portal_context(request, parent, member=None, values=values, errors=errors, colors=COLORS, avatars=AVATARS),
             status_code=400,
         )
 
@@ -237,6 +259,7 @@ def member_create(
         color=values["color"],
         role=values["role"],
         sort_order=_next_sort_order(db),
+        **_member_extras(values),
     )
     if code:
         set_passcode(member, code)
@@ -265,9 +288,13 @@ def member_edit_form(
             request,
             parent,
             member=member,
-            values={"name": member.name, "color": member.color, "role": member.role},
+            values={
+                "name": member.name, "color": member.color, "role": member.role, "avatar": member.avatar or "",
+                "birthday": member.birthday.isoformat() if member.birthday else "",
+            },
             errors={},
             colors=COLORS,
+            avatars=AVATARS,
         ),
     )
 
@@ -278,13 +305,15 @@ def member_update(
     member_id: int,
     name: str = Form(""),
     color: str = Form(""),
+    avatar: str = Form(""),
+    birthday: str = Form(""),
     passcode: str = Form(""),
     passcode_confirm: str = Form(""),
     parent: Member = Depends(require_parent),
     db: Session = Depends(get_db),
 ):
     member = _member_or_404(db, member_id)
-    values, errors = _clean_member_fields(name, color)
+    values, errors = _clean_member_fields(name, color, avatar, birthday)
     values["role"] = member.role
     code = None
     if member.is_parent and (passcode or passcode_confirm):
@@ -296,12 +325,14 @@ def member_update(
         return render(
             request,
             "portal/member_form.html",
-            _portal_context(request, parent, member=member, values=values, errors=errors, colors=COLORS),
+            _portal_context(request, parent, member=member, values=values, errors=errors, colors=COLORS, avatars=AVATARS),
             status_code=400,
         )
 
     member.name = values["name"]
     member.color = values["color"]
+    for key, value in _member_extras(values).items():
+        setattr(member, key, value)
     if code:
         set_passcode(member, code)  # also clears any lockout
     bump_version(db)

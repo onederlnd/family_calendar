@@ -1,4 +1,4 @@
-"""Screen (night mode), backups and updates in the parent portal."""
+"""Screen (night mode), weather, backups and updates in the parent portal."""
 
 import re
 
@@ -11,6 +11,7 @@ from app.deps import get_db, redirect, render, require_parent
 from app.models import Member
 from app.services import bump_version, get_household
 from app.updater import UpdateError
+from app.weather import WeatherError
 
 router = APIRouter()
 
@@ -144,3 +145,78 @@ def updates_status(request: Request, parent: Member = Depends(require_parent)):
     updater = request.app.state.updater
     current = updater.current()
     return {"state": updater.state, "message": updater.message, "commit": current.commit if current else None}
+
+
+# ---------- Weather ----------
+
+
+@router.get("/api/weather")
+def weather_now(request: Request, db: Session = Depends(get_db)):
+    """The wall's header asks for this every so often. {"ok": false} when off or unavailable."""
+    h = get_household(db)
+    if h.weather_lat is None or h.weather_lon is None:
+        return {"ok": False, "reason": "off"}
+    reading = request.app.state.weather.current(h.weather_lat, h.weather_lon, h.weather_units, h.timezone)
+    return reading.as_json() if reading else {"ok": False, "reason": "unavailable"}
+
+
+def _weather_page(request, db, parent, *, query="", places=None, error=None, notice=None, status_code=200):
+    return render(
+        request,
+        "portal/weather.html",
+        _ctx(request, parent, household=get_household(db), query=query, places=places, error=error,
+             notice=NOTICES.get(notice or "")),
+        status_code=status_code,
+    )
+
+
+@router.get("/portal/weather")
+def weather_page(request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    return _weather_page(request, db, parent, notice=notice)
+
+
+@router.post("/portal/weather/search")
+def weather_search(request: Request, q: str = Form(""), parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    q = q.strip()[:80]
+    if len(q) < 2:
+        return _weather_page(request, db, parent, query=q, error="Type a town or city name.", status_code=400)
+    try:
+        places = request.app.state.weather.search(q)
+    except WeatherError as e:
+        return _weather_page(request, db, parent, query=q, error=str(e), status_code=502)
+    if not places:
+        return _weather_page(request, db, parent, query=q, places=[], error=f"No places called \"{q}\". Try a nearby city.")
+    return _weather_page(request, db, parent, query=q, places=places)
+
+
+@router.post("/portal/weather")
+def weather_save(
+    request: Request,
+    place: str = Form(""),
+    units: str = Form("F"),
+    parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
+):
+    h = get_household(db)
+    if place:  # "label|lat|lon" from the search results
+        try:
+            label, lat, lon = place.rsplit("|", 2)
+            lat, lon = float(lat), float(lon)
+        except ValueError:
+            lat = lon = None
+        if lat is None or not (-90 <= lat <= 90 and -180 <= lon <= 180) or not label.strip():
+            return _weather_page(request, db, parent, error="Pick a place from the list.", status_code=400)
+        h.weather_place, h.weather_lat, h.weather_lon = label.strip()[:120], lat, lon
+    h.weather_units = "C" if units == "C" else "F"
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/weather?notice=saved")
+
+
+@router.post("/portal/weather/off")
+def weather_off(parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    h = get_household(db)
+    h.weather_place = h.weather_lat = h.weather_lon = None
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/weather?notice=saved")

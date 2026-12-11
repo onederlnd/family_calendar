@@ -11,6 +11,7 @@ from app.agenda import agenda_for
 from app.chores import balance, chores_for_day, pending_approvals
 from app.deps import get_db, is_wall, render
 from app.models import SavingsGoal
+from app.routines import current_period, routines_for
 from app.routes.chores import WALL_RETURN_SECONDS
 from app.services import active_members, get_active_member, get_household
 
@@ -26,7 +27,9 @@ def profile(request: Request, member_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Not found")
     household = get_household(db)
     tz = ZoneInfo(household.timezone)
-    today = datetime.now(tz).date()
+    now = datetime.now(tz)
+    today = now.date()
+    routine = routines_for(db, current_period(household, now), today, [member]).get(member.id)
 
     instances = chores_for_day(db, today)
     mine = [i for i in instances if i.member_id == member.id]
@@ -43,6 +46,7 @@ def profile(request: Request, member_id: int, db: Session = Depends(get_db)):
             "member": member,
             "agenda": agenda_for(db, member, today, AGENDA_DAYS, tz),
             "chores": mine,
+            "routine": routine,
             "open_jobs": open_jobs,
             "balance": money,
             "goal": goal,

@@ -1,8 +1,8 @@
-"""Database models. Chores and the money ledger arrive in later steps."""
+"""Database models."""
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Column, Date, ForeignKey, Integer, String, Table, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, Date, Float, ForeignKey, Integer, String, Table, Text, UniqueConstraint
 from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,6 +27,16 @@ COLORS: list[tuple[str, str]] = [
 ]
 COLOR_VALUES = {hex_ for hex_, _ in COLORS}
 
+# Pictures a family member can pick to show instead of their initial.
+AVATARS: list[str] = [
+    "🐶", "🐱", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🦁", "🐸", "🐵", "🐧",
+    "🦄", "🐢", "🐙", "🐟", "🦋", "🐝", "🦖", "🐳", "🌻", "🌈", "⭐", "☀️",
+    "🌙", "🍕", "🍓", "⚽", "🏀", "🎸", "🚀", "🎨",
+]
+
+MORNING = "morning"
+BEDTIME = "bedtime"
+
 
 class Household(Base):
     __tablename__ = "household"
@@ -41,6 +51,14 @@ class Household(Base):
     night_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     night_start: Mapped[str] = mapped_column(String(5), default="21:30", server_default="21:30")
     night_end: Mapped[str] = mapped_column(String(5), default="06:30", server_default="06:30")
+    # Weather in the wall's header (off until a place is picked). Units: "F" or "C".
+    weather_place: Mapped[str | None] = mapped_column(String(120), default=None)
+    weather_lat: Mapped[float | None] = mapped_column(Float, default=None)
+    weather_lon: Mapped[float | None] = mapped_column(Float, default=None)
+    weather_units: Mapped[str] = mapped_column(String(1), default="F", server_default="F")
+    # Routines: morning ones show until morning_until; bedtime ones from bedtime_from.
+    morning_until: Mapped[str] = mapped_column(String(5), default="12:00", server_default="12:00")
+    bedtime_from: Mapped[str] = mapped_column(String(5), default="17:00", server_default="17:00")
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 
@@ -58,6 +76,8 @@ class Member(Base):
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    avatar: Mapped[str | None] = mapped_column(String(16), default=None)  # one of AVATARS, or None for the initial
+    birthday: Mapped[date | None] = mapped_column(Date, default=None)
     # Removed members are deactivated rather than deleted, so their chore and
     # money history (later steps) stays intact.
     active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -72,6 +92,11 @@ class Member(Base):
     @property
     def initial(self) -> str:
         return self.name[:1].upper()
+
+    @property
+    def badge(self) -> str:
+        """What shows in their circle: their picture, or their initial."""
+        return self.avatar or self.initial
 
 
 class ParentSession(Base):
@@ -306,3 +331,39 @@ class ListItem(Base):
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     done_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+routine_step_member = Table(
+    "routine_step_member",
+    Base.metadata,
+    Column("step_id", ForeignKey("routine_step.id", ondelete="CASCADE"), primary_key=True),
+    Column("member_id", ForeignKey("member.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class RoutineStep(Base):
+    """One step of a morning or bedtime routine ("Brush teeth"), for one or more people.
+    Ticked off each day; never paid."""
+
+    __tablename__ = "routine_step"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(60))
+    period: Mapped[str] = mapped_column(String(10))  # MORNING or BEDTIME
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    members: Mapped[list[Member]] = relationship(
+        secondary=routine_step_member, order_by=lambda: (Member.sort_order, Member.id), lazy="selectin"
+    )
+
+
+class RoutineCheck(Base):
+    """Someone ticked a routine step on a day."""
+
+    __tablename__ = "routine_check"
+
+    step_id: Mapped[int] = mapped_column(ForeignKey("routine_step.id", ondelete="CASCADE"), primary_key=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)

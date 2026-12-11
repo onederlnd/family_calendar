@@ -21,7 +21,7 @@ echo "==> Setting up Family Calendar in $APP_DIR for user $ME"
 echo "==> Installing system packages (Chromium, curl, git)"
 sudo apt-get update -qq
 if apt-cache show chromium >/dev/null 2>&1; then CHROMIUM=chromium; else CHROMIUM=chromium-browser; fi
-sudo apt-get install -y -qq "$CHROMIUM" curl git
+sudo apt-get install -y -qq "$CHROMIUM" curl git fonts-noto-color-emoji  # emoji: member pictures and weather
 
 if ! command -v uv >/dev/null 2>&1 && [[ ! -x "$HOME/.local/bin/uv" ]]; then
   echo "==> Installing uv (Python package manager, from astral.sh)"

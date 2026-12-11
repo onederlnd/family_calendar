@@ -1,24 +1,29 @@
-"""FastAPI application: the wall display, the parent portal, and (later) phone views."""
-
-import httpx2
+"""FastAPI application: the wall display, phone pages and the parent portal."""
 
 from contextlib import asynccontextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import httpx2
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
 from app.backup import BackupRunner, backup_dir
-from app.chores import fmt_money
+from app.birthdays import birthday_news, is_birthday
+from app.chores import fmt_coin, fmt_money
 from app.config import PROJECT_ROOT, Settings, get_settings
 from app.db import make_engine, make_session_factory
 from app.deps import PortalLocked, redirect
 from app.google.runner import SyncRunner
 from app.migrate import upgrade_database
-from app.routes import chores, events, google, lists, money, portal, profile, system, wall
+from app.routes import chores, events, google, lists, money, portal, profile, routines, system, wall
 from app.services import ensure_household
 from app.updater import Updater
+from app.weather import WeatherService
 
 APP_DIR = PROJECT_ROOT / "app"
 
@@ -60,12 +65,15 @@ def create_app(
     settings: Settings | None = None,
     google_transport: httpx2.BaseTransport | None = None,
     updater: Updater | None = None,
+    weather_transport: httpx2.BaseTransport | None = None,
 ) -> FastAPI:
-    """google_transport and updater let tests stand in a fake Google and a fake GitHub copy."""
+    """google_transport, updater and weather_transport let tests stand in a fake Google,
+    a fake GitHub copy and a fake weather service."""
     settings = settings or get_settings()
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
     google_http = httpx2.Client(transport=google_transport) if google_transport else httpx2.Client()
+    weather_http = httpx2.Client(transport=weather_transport) if weather_transport else httpx2.Client()
     sync_runner = SyncRunner(settings, session_factory, google_http)
     backup_runner = BackupRunner(settings)
 
@@ -80,6 +88,7 @@ def create_app(
         await backup_runner.stop()
         await sync_runner.stop()
         google_http.close()
+        weather_http.close()
         engine.dispose()
 
     app = FastAPI(title="Family Calendar", lifespan=lifespan)
@@ -89,10 +98,16 @@ def create_app(
     templates.env.filters["localtime"] = make_localtime_filter(settings.timezone)
     templates.env.globals["static_url"] = static_url
     templates.env.filters["money"] = fmt_money
+    templates.env.filters["coin"] = fmt_coin
+    templates.env.globals["birthdays_on"] = lambda members, day: [m for m in members if is_birthday(m, day)]
+    templates.env.globals["family_news"] = lambda household, members: birthday_news(
+        members, datetime.now(ZoneInfo(household.timezone)).date()
+    )
     app.state.templates = templates
     app.state.google_http = google_http
     app.state.sync = sync_runner
     app.state.updater = updater or Updater(PROJECT_ROOT)
+    app.state.weather = WeatherService(weather_http)
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
     @app.exception_handler(StarletteHTTPException)
@@ -130,6 +145,7 @@ def create_app(
     app.include_router(lists.router)
     app.include_router(profile.router)
     app.include_router(system.router)
+    app.include_router(routines.router)
     return app
 
 

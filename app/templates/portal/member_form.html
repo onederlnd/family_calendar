@@ -1,5 +1,5 @@
 {% extends "portal/_layout.html" %}
-{% from "_macros.html" import color_picker, passcode_fields %}
+{% from "_macros.html" import avatar_picker, color_picker, passcode_fields %}
 {% set is_new = member is none %}
 {% set is_parent_role = values.role == "parent" %}
 {% block title %}{{ "Add" if is_new else "Edit" }} member{% endblock %}
@@ -18,6 +18,14 @@
   </label>
 
   {{ color_picker(colors, values.color, errors.color) }}
+
+  {{ avatar_picker(avatars, values.avatar, errors.avatar) }}
+
+  <label class="field">
+    <span>Birthday <span class="optional">(optional)</span></span>
+    <input type="date" name="birthday" value="{{ values.birthday or '' }}" class="date-input">
+    {% if errors.birthday %}<p class="field-error">{{ errors.birthday }}</p>{% else %}<p class="hint">The wall celebrates on the day, and says when one is coming up.</p>{% endif %}
+  </label>
 
   {% if is_parent_role %}
   {{ passcode_fields(errors.passcode, optional=not is_new) }}

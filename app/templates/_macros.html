@@ -1,5 +1,5 @@
 {% macro avatar(member, size="") -%}
-<span class="avatar {{ size }}" style="--member-color: {{ member.color }}" aria-hidden="true">{{ member.initial }}</span>
+<span class="avatar {{ size }}{% if member.avatar %} pic{% endif %}" style="--member-color: {{ member.color }}" aria-hidden="true">{{ member.badge }}</span>
 {%- endmacro %}
 
 {% macro color_picker(colors, selected, error=None) -%}
@@ -33,4 +33,24 @@
 </div>
 <p class="hint">{% if optional %}Leave blank to keep the current passcode. {% endif %}4 to 8 digits. 6 is a good length.</p>
 {% if error %}<p class="field-error">{{ error }}</p>{% endif %}
+{%- endmacro %}
+
+
+{% macro avatar_picker(avatars, selected, error=None) -%}
+<fieldset class="field">
+  <legend>Picture <span class="optional">(optional)</span></legend>
+  <div class="pics">
+    <label class="pic-choice">
+      <input type="radio" name="avatar" value="" {% if not selected %}checked{% endif %}>
+      <span class="pic-dot initial-dot">Aa</span><span class="visually-hidden">Just my initial</span>
+    </label>
+    {% for a in avatars %}
+    <label class="pic-choice">
+      <input type="radio" name="avatar" value="{{ a }}" {% if a == selected %}checked{% endif %}>
+      <span class="pic-dot">{{ a }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  {% if error %}<p class="field-error">{{ error }}</p>{% else %}<p class="hint">Shows in their circle instead of their first letter.</p>{% endif %}
+</fieldset>
 {%- endmacro %}

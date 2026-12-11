@@ -1,0 +1,31 @@
+{% from "_macros.html" import avatar %}
+{% macro routine_fields(values, errors, members) -%}
+<label class="field">
+  <span>Step</span>
+  <input type="text" name="title" value="{{ values.title }}" maxlength="60" placeholder="Brush teeth" required>
+  {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
+</label>
+
+<fieldset class="field">
+  <legend>When</legend>
+  <div class="who-picker">
+    <label class="who-chip"><input type="radio" name="period" value="morning" {% if values.period == "morning" %}checked{% endif %}>
+      <span class="who-inner pad">&#127749; Morning</span></label>
+    <label class="who-chip"><input type="radio" name="period" value="bedtime" {% if values.period == "bedtime" %}checked{% endif %}>
+      <span class="who-inner pad">&#127769; Bedtime</span></label>
+  </div>
+  {% if errors.period %}<p class="field-error">{{ errors.period }}</p>{% endif %}
+</fieldset>
+
+<fieldset class="field">
+  <legend>Who</legend>
+  <div class="who-picker">
+    {% for m in members %}
+    <label class="who-chip"><input type="checkbox" name="member_ids" value="{{ m.id }}" {% if m.id|string in values.member_ids %}checked{% endif %}>
+      <span class="who-inner" style="--member-color: {{ m.color }}">{{ avatar(m, "sm") }}{{ m.name }}</span></label>
+    {% endfor %}
+  </div>
+  {% if errors.member_ids %}<p class="field-error">{{ errors.member_ids }}</p>
+  {% else %}<p class="hint">Everyone ticked gets this step on their own list.</p>{% endif %}
+</fieldset>
+{%- endmacro %}

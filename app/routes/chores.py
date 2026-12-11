@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.chores import board, mark_done, undo_done
 from app.deps import get_db, is_wall, redirect, render, safe_next
 from app.models import APPROVED, ChoreInstance, SavingsGoal
+from app.routines import current_period, routines_for
 from app.services import active_members, bump_version, get_active_member, get_household
 
 router = APIRouter()
@@ -20,9 +21,11 @@ WALL_RETURN_SECONDS = 180  # the wall goes back to the calendar after this long 
 @router.get("/chores")
 def chores_page(request: Request, db: Session = Depends(get_db)):
     household = get_household(db)
-    today = datetime.now(ZoneInfo(household.timezone)).date()
+    now = datetime.now(ZoneInfo(household.timezone))
+    today = now.date()
     members = active_members(db)
-    columns, open_jobs = board(db, today, members)
+    routines = routines_for(db, current_period(household, now), today, members)
+    columns, open_jobs = board(db, today, members, also=set(routines))
     goals = {g.member_id: g for g in db.scalars(select(SavingsGoal))}
     return render(
         request,
@@ -34,6 +37,7 @@ def chores_page(request: Request, db: Session = Depends(get_db)):
             "columns": columns,
             "open_jobs": open_jobs,
             "goals": goals,
+            "routines": routines,
             "today": today,
             "idle_seconds": WALL_RETURN_SECONDS if is_wall(request) else 0,
         },

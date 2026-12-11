@@ -1,0 +1,287 @@
+"""Birthdays, pictures, morning and bedtime routines, weather, and the friendlier chore rows."""
+
+import sqlite3
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+
+from app.birthdays import age_on, birthday_in, birthday_news, next_birthday
+from app.chores import fmt_coin
+from app.main import create_app
+from app.models import Member
+from app.weather import describe, tip
+
+GREEN, BLUE, PINK = "#2f6f5e", "#2563eb", "#db2777"
+CODE = "246810"
+TZ = ZoneInfo("America/New_York")
+
+
+def today() -> date:
+    return datetime.now(TZ).date()
+
+
+def rows(settings, sql):
+    with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
+        return conn.execute(sql).fetchall()
+
+
+def setup(client):
+    client.post("/setup", data={"household_name": "T", "name": "Alex", "color": GREEN,
+                                "passcode": CODE, "passcode_confirm": CODE})
+    client.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    client.post("/portal/members/new", data={"name": "Kim", "role": "kid", "color": PINK})
+
+
+# ---------- Birthdays ----------
+
+def person(birthday):
+    return Member(id=1, name="Sam", color=BLUE, role="kid", birthday=birthday)
+
+
+def test_birthday_maths():
+    sam = person(date(2017, 12, 11))
+    assert birthday_in(sam, 2026) == date(2026, 12, 11)
+    assert age_on(sam, date(2026, 12, 11)) == 9
+    leap = person(date(2016, 2, 29))
+    assert birthday_in(leap, 2027) == date(2027, 2, 28)  # celebrated on the 28th in other years
+    assert birthday_in(leap, 2028) == date(2028, 2, 29)
+    soon = next_birthday([sam], date(2026, 12, 1))
+    assert soon.days == 10
+    assert next_birthday([sam], date(2026, 12, 11), within=400).when == date(2027, 12, 11)  # today's isn't "next"
+    assert next_birthday([sam], date(2026, 10, 1)) is None  # more than 30 days away
+    news = birthday_news([sam, person(None)], date(2026, 12, 11))
+    assert [b["age"] for b in news["today"]] == [9]
+
+
+def test_birthday_on_the_wall(client, settings):
+    setup(client)
+    t = today()
+    client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "birthday": t.replace(year=t.year - 8).isoformat()})
+    html = client.get("/").text
+    assert "Happy birthday, Sam (8 today)!" in html
+    assert "Sam&#39;s birthday" in html or "Sam's birthday" in html  # on today's square of the calendar
+    assert "Happy birthday" in client.get("/chores").text
+
+
+def test_birthday_coming_up(client, settings):
+    setup(client)
+    soon = date.fromordinal(today().toordinal() + 3)
+    client.post("/portal/members/3", data={"name": "Kim", "color": PINK, "birthday": soon.replace(year=2018).isoformat()})
+    if soon.month == 2 and soon.day == 29:
+        pytest.skip("leap-day edge case covered above")
+    html = client.get("/").text
+    assert "Kim&#39;s birthday is in 3 days" in html or "Kim's birthday is in 3 days" in html
+    assert "Happy birthday" not in html
+
+
+def test_birthday_must_be_a_real_past_date(client, settings):
+    setup(client)
+    for bad in ["2999-01-01", "not a date", "1800-05-05"]:
+        resp = client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "birthday": bad})
+        assert resp.status_code == 400 and "Pick a date in the past" in resp.text
+    assert rows(settings, "SELECT birthday FROM member WHERE id = 2") == [(None,)]
+    client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "birthday": "2016-05-05"})
+    client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "birthday": ""})  # cleared again
+    assert rows(settings, "SELECT birthday FROM member WHERE id = 2") == [(None,)]
+
+
+# ---------- Pictures ----------
+
+def test_picking_a_picture(client, settings):
+    setup(client)
+    assert "🦊" in client.get("/portal/members/2").text
+    client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "avatar": "🦊"})
+    assert rows(settings, "SELECT avatar FROM member WHERE id = 2") == [("🦊",)]
+    html = client.get("/").text
+    assert 'avatar sm pic" style="--member-color: #2563eb" aria-hidden="true">🦊' in html
+
+    resp = client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "avatar": "<b>x</b>"})
+    assert resp.status_code == 400 and "Pick a picture" in resp.text
+    client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "avatar": ""})  # back to the initial
+    assert rows(settings, "SELECT avatar FROM member WHERE id = 2") == [(None,)]
+    assert client.post("/portal/members/new", data={"name": "Bo", "role": "kid", "color": BLUE, "avatar": "🐢"}).status_code == 200
+    assert rows(settings, "SELECT avatar FROM member WHERE name = 'Bo'") == [("🐢",)]
+
+
+# ---------- Routines ----------
+
+def add_step(client, title, period="morning", who=("2", "3")):
+    return client.post("/portal/routines/new", data={"title": title, "period": period, "member_ids": list(who)},
+                       follow_redirects=False)
+
+
+def all_day_morning(client):
+    """Make "morning" last all day so the test doesn't depend on the clock."""
+    client.post("/portal/routines/times", data={"morning_until": "23:58", "bedtime_from": "23:59"})
+
+
+def test_routine_steps_show_and_tick(client, settings):
+    setup(client)
+    all_day_morning(client)
+    assert add_step(client, "Brush teeth").status_code == 303
+    add_step(client, "Pack bag", who=("2",))
+    add_step(client, "Pajamas", period="bedtime")
+    html = client.get("/chores").text
+    assert "Morning · 0 of 2" in html and "Morning · 0 of 1" in html  # Sam has two steps, Kim one
+    assert "Pajamas" not in html  # not bedtime yet
+
+    client.post("/routines/1/toggle", data={"member_id": "3", "next": "/chores"})
+    assert rows(settings, "SELECT step_id, member_id, day FROM routine_check") == [(1, 3, today().isoformat())]
+    assert "all done!" in client.get("/chores").text  # Kim finished
+    assert "Morning · 1 of 1" not in client.get("/people/3").text and "all done!" in client.get("/people/3").text
+
+    client.post("/routines/1/toggle", data={"member_id": "3", "next": "/chores"})  # untick
+    assert rows(settings, "SELECT COUNT(*) FROM routine_check") == [(0,)]
+
+
+def test_only_people_on_the_step_can_tick_it(client, settings):
+    setup(client)
+    add_step(client, "Pack bag", who=("2",))
+    client.post("/routines/1/toggle", data={"member_id": "3"})
+    client.post("/routines/1/toggle", data={"member_id": "99"})
+    client.post("/routines/99/toggle", data={"member_id": "2"})
+    assert rows(settings, "SELECT COUNT(*) FROM routine_check") == [(0,)]
+
+
+def test_routines_start_fresh_each_day(client, settings):
+    setup(client)
+    all_day_morning(client)
+    add_step(client, "Brush teeth", who=("2",))
+    with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
+        conn.execute("INSERT INTO routine_check (step_id, member_id, day) VALUES (1, 2, '2020-01-01')")
+    assert "Morning · 0 of 1" in client.get("/chores").text
+
+
+def test_parents_with_routines_get_a_column(client, settings):
+    setup(client)
+    all_day_morning(client)
+    assert "Alex" not in client.get("/chores").text.split("chore-board")[1]
+    add_step(client, "Take vitamins", who=("1",))
+    assert "Take vitamins" in client.get("/chores").text.split("chore-board")[1]
+
+
+def test_routine_settings(client, settings):
+    setup(client)
+    resp = add_step(client, "", who=())
+    assert resp.status_code == 400 and "Enter the step" in resp.text and "Pick who" in resp.text
+    resp = client.post("/portal/routines/times", data={"morning_until": "18:00", "bedtime_from": "17:00"})
+    assert resp.status_code == 400 and "after the morning ends" in resp.text
+
+    add_step(client, "Brush teeth")
+    client.post("/portal/routines/1", data={"title": "Brush teeth well", "period": "bedtime", "member_ids": ["3"]})
+    assert rows(settings, "SELECT title, period FROM routine_step") == [("Brush teeth well", "bedtime")]
+    assert rows(settings, "SELECT member_id FROM routine_step_member") == [(3,)]
+    client.post("/portal/routines/1/remove")
+    assert rows(settings, "SELECT COUNT(*) FROM routine_step") == [(0,)]
+
+
+def test_routine_pages_need_the_portal(client, settings):
+    setup(client)
+    client.post("/portal/lock")
+    for url in ["/portal/routines", "/portal/weather"]:
+        assert client.get(url, follow_redirects=False).headers["location"].startswith("/portal/unlock")
+    assert add_step(client, "Sneaky").headers["location"].startswith("/portal/unlock")
+
+
+# ---------- Weather ----------
+
+class FakeWeather:
+    def __init__(self):
+        self.calls = []
+        self.down = False
+
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
+        self.calls.append(request.url)
+        if self.down:
+            return httpx2.Response(503)
+        if request.url.host == "geocoding-api.open-meteo.com":
+            return httpx2.Response(200, json={"results": [
+                {"name": "Springfield", "admin1": "Illinois", "country": "United States", "latitude": 39.8, "longitude": -89.65},
+                {"name": "Springfield", "admin1": "Missouri", "country": "United States", "latitude": 37.2, "longitude": -93.3},
+            ]})
+        return httpx2.Response(200, json={
+            "current": {"temperature_2m": 33.6, "weather_code": 73, "is_day": 1},
+            "daily": {"temperature_2m_max": [38.2], "temperature_2m_min": [27.0]},
+        })
+
+
+@pytest.fixture
+def weather_client(settings):
+    fake = FakeWeather()
+    with TestClient(create_app(settings, weather_transport=httpx2.MockTransport(fake.handle))) as c:
+        setup(c)
+        yield c, fake
+
+
+def test_weather_is_off_until_a_place_is_picked(weather_client):
+    client, fake = weather_client
+    assert client.get("/api/weather").json() == {"ok": False, "reason": "off"}
+    assert fake.calls == []  # nothing is sent anywhere until a parent turns it on
+
+
+def test_picking_a_place_and_showing_weather(weather_client, settings):
+    client, fake = weather_client
+    html = client.post("/portal/weather/search", data={"q": "Springfield"}).text
+    assert "Springfield, Illinois, United States" in html and "Springfield, Missouri" in html
+    client.post("/portal/weather", data={"place": "Springfield, Illinois, United States|39.8|-89.65", "units": "F"})
+    assert rows(settings, "SELECT weather_place, weather_lat, weather_lon, weather_units FROM household") == [
+        ("Springfield, Illinois, United States", 39.8, -89.65, "F")]
+
+    w = client.get("/api/weather").json()
+    assert w["ok"] and w["headline"] == "34° and snowy" and w["emoji"] == "❄️"
+    assert w["detail"] == "Bundle up! Up to 38° today"
+    forecast = [u for u in fake.calls if u.host == "api.open-meteo.com"]
+    assert forecast[0].params["latitude"] == "39.8" and forecast[0].params["temperature_unit"] == "fahrenheit"
+
+    client.get("/api/weather")
+    assert len([u for u in fake.calls if u.host == "api.open-meteo.com"]) == 1  # kept for 30 minutes
+
+    client.post("/portal/weather/off")
+    assert client.get("/api/weather").json()["ok"] is False
+
+
+def test_weather_service_down(weather_client):
+    client, fake = weather_client
+    client.post("/portal/weather", data={"place": "Somewhere|10|20", "units": "C"})
+    fake.down = True
+    assert client.get("/api/weather").json() == {"ok": False, "reason": "unavailable"}
+    resp = client.post("/portal/weather/search", data={"q": "Springfield"})
+    assert resp.status_code == 502 and "reach the weather service" in resp.text
+
+
+def test_bad_places_are_refused(weather_client, settings):
+    client, _ = weather_client
+    for bad in ["Nowhere|200|0", "no numbers", "|10|10"]:
+        assert client.post("/portal/weather", data={"place": bad}).status_code == 400
+    assert rows(settings, "SELECT weather_place FROM household") == [(None,)]
+    assert client.post("/portal/weather/search", data={"q": "x"}).status_code == 400
+
+
+def test_weather_words():
+    assert describe(0, True)[1:] == ("sunny", "☀️")
+    assert describe(0, False)[1:] == ("clear", "🌙")
+    assert describe(63, True)[1] == "rainy"
+    assert tip("rain", 60, "F") == "Grab an umbrella!"
+    assert tip("clear", 30, "F") == "Wear a warm coat!"
+    assert tip("clear", -2, "C") == "Wear a warm coat!"
+    assert tip("cloudy", 70, "F") == ""
+
+
+# ---------- Chore rows ----------
+
+def test_coins():
+    assert [fmt_coin(c) for c in (50, 100, 150, 1000, 0)] == ["50¢", "$1", "$1.50", "$10", "$0"]
+
+
+def test_chore_rows_show_coins_and_round_buttons(client, settings):
+    setup(client)
+    client.post("/portal/chores/new", data={"title": "Feed the dog", "reward": "0.50", "assignee_ids": "2", "schedule": "daily"})
+    html = client.get("/chores").text
+    assert '<span class="coin">50¢</span>' in html
+    assert 'aria-label="Mark done: Feed the dog"' in html
+    client.post("/chores/1/done")
+    html = client.get("/chores").text
+    assert "check-btn is-waiting" in html and "waiting for a parent" in html

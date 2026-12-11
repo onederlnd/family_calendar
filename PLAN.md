@@ -190,5 +190,9 @@ Two layouts from one app:
   "Family events". New events with nobody ticked are saved there; events for one person go
   to their own calendar if they have one.
 - **Payouts are recorded by hand** for now; no "pay now" buttons yet.
+- **A warmer look** (2026-12-11): cream background, rounded Nunito font, each kid's chore
+  column tinted in their color, coin badges for rewards, slim chore rows with round buttons.
+- **Added 2026-12-11:** weather in the header, birthdays, emoji pictures for family
+  members, and morning/bedtime routines (per person, unpaid, reset daily).
 - **Updates from the parent portal**: Parents → Updates checks GitHub and installs the
   newest version (fast-forward only), then the Pi restarts the app.

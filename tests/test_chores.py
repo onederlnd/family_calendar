@@ -187,7 +187,7 @@ def test_send_back(client, settings, family):
 def test_open_job_pays_whoever_did_it(client, settings, family):
     add_chore(client, title="Rake leaves", reward="5")
     html = client.get("/chores").text
-    assert "Open jobs" in html and "Kim did it" in html
+    assert "Up for grabs" in html and "Kim did it" in html
     (inst,) = instance_ids(settings, "Rake leaves")
     client.post(f"/chores/{inst}/done", data={"member_id": str(family["Kim"])})
     client.post("/portal/approvals/approve-all")
@@ -222,7 +222,7 @@ def test_editing_rebuilds_todays_unfinished_chore(client, settings, family):
     client.post(f"/portal/chores/{chore_id}", data={"title": "Walk the dog", "reward": "2",
                                                     "assignee_ids": str(family["Kim"]), "schedule": "daily"})
     html = client.get("/chores").text
-    assert "Walk the dog" in html and "$2.00" in html
+    assert "Walk the dog" in html and ">$2<" in html  # rewards show as coins: $2, $1.50, 50¢
     assert rows(settings, "SELECT reward_cents FROM chore_instance") == [(200,)]
 
 
@@ -327,7 +327,7 @@ def test_chore_for_several_people_gives_each_their_own(client, settings, family)
     assert resp.status_code == 303
     assert sorted(r[0] for r in rows(settings, "SELECT member_id FROM chore_member")) == sorted([family["Sam"], family["Kim"]])
     html = client.get("/chores").text
-    assert html.count("Tidy room") == 2  # one in Sam's column, one in Kim's
+    assert html.count(">Tidy room<") == 2  # one in Sam's column, one in Kim's
     ids = dict(rows(settings, "SELECT member_id, id FROM chore_instance"))
     assert set(ids) == {family["Sam"], family["Kim"]}
 
@@ -370,9 +370,9 @@ def test_one_time_chore_for_two(client, settings, family):
     yesterday = date.fromordinal(today().toordinal() - 1)
     add_chore(client, title="Clean garage", schedule="once", due_date=yesterday.isoformat(),
               assignee_ids=[str(family["Sam"]), str(family["Kim"])])
-    assert client.get("/chores").text.count("Clean garage") == 2
+    assert client.get("/chores").text.count(">Clean garage<") == 2
     ids = dict(rows(settings, "SELECT member_id, id FROM chore_instance"))
     client.post(f"/chores/{ids[family['Sam']]}/done")
     client.post("/portal/approvals/approve-all")
-    assert client.get("/chores").text.count("Clean garage") == 1  # Kim's is still waiting
+    assert client.get("/chores").text.count(">Clean garage<") == 1  # Kim's is still waiting
     assert len(rows(settings, "SELECT id FROM chore_instance")) == 2  # never re-created

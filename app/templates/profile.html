@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import avatar %}
-{% from "_chore_macros.html" import chore_card %}
+{% from "_chore_macros.html" import chore_card, routine_block %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
 {% block title %}{{ member.name }} · {{ household.name }}{% endblock %}
 {% block body_class %}wall profile{% endblock %}
@@ -14,7 +14,7 @@
     {{ avatar(member, "lg") }}
     <div>
       <h1 class="profile-name">{{ member.name }}</h1>
-      {% if show_money %}<span class="profile-balance">{{ balance | money }}</span>{% endif %}
+      {% if show_money %}<span class="profile-balance">{{ balance | money }} saved</span>{% endif %}
     </div>
   </div>
   <div class="actions">
@@ -23,7 +23,7 @@
   </div>
 </div>
 
-{% set has_side = to_approve or chores or open_jobs or goal or not member.is_parent %}
+{% set has_side = to_approve or chores or open_jobs or goal or routine or not member.is_parent %}
 <main class="profile-board{% if not has_side %} single{% endif %}">
   <section class="profile-col">
     <h2>Coming up</h2>
@@ -59,6 +59,8 @@
     <a class="profile-alert" href="/portal/chores">{{ to_approve }} chore{{ 's' if to_approve != 1 }} waiting for approval &rsaquo;</a>
     {% endif %}
 
+    {% if routine %}{{ routine_block(routine, member, here) }}{% endif %}
+
     {% if chores or open_jobs or not member.is_parent %}
     <h2>Today's chores</h2>
     <div class="chore-list">
@@ -67,7 +69,7 @@
       {% endfor %}
     </div>
     {% if open_jobs %}
-    <h2>Open jobs</h2>
+    <h2>Up for grabs</h2>
     <div class="chore-list">
       {% for inst in open_jobs %}{{ chore_card(inst, [], today, None, claimer=member, back=here) }}{% endfor %}
     </div>

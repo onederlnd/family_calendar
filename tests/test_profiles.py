@@ -116,7 +116,7 @@ def test_chore_buttons_never_send_you_off_site(client, settings, family):
 def test_parent_profile(client, settings, family):
     add_chore(client, "Feed the dog", family["Sam"])
     html = client.get(f"/people/{family['Alex']}").text
-    assert "Alex" in html and "Today's chores" not in html and "Open jobs" not in html
+    assert "Alex" in html and "Today's chores" not in html and "Up for grabs" not in html
     assert "$0.00" not in html  # no money section for a parent with nothing earned
     client.get("/chores")
     (inst,) = rows(settings, "SELECT id FROM chore_instance")[0]

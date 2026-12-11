@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import avatar %}
-{% from "_chore_macros.html" import chore_card %}
+{% from "_chore_macros.html" import chore_card, routine_block %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
 {% block title %}Chores · {{ household.name }}{% endblock %}
 {% block body_class %}wall{% endblock %}
@@ -22,7 +22,7 @@
       {{ avatar(col.member) }}
       <div class="chore-col-who">
         <span class="chore-col-name">{{ col.member.name }}</span>
-        <span class="chore-col-balance">{{ col.balance | money }}</span>
+        <span class="chore-col-balance">{{ col.balance | money }} saved</span>
       </div>
     </a>
     {% set goal = goals.get(col.member.id) %}
@@ -34,20 +34,23 @@
     </div>
     {% endif %}
     <div class="chore-list">
+      {% set r = routines.get(col.member.id) %}
+      {% if r %}{{ routine_block(r, col.member, "/chores") }}{% endif %}
+      {% if col.chores or not r %}<div class="section-label"><span aria-hidden="true">&#129529;</span> Chores</div>{% endif %}
       {% for inst in col.chores %}{{ chore_card(inst, kids, today, col.member) }}{% else %}
-      <p class="empty">No chores today</p>
+      {% if not r %}<p class="empty">No chores today</p>{% endif %}
       {% endfor %}
     </div>
   </section>
   {% endfor %}
 
   {% if open_jobs %}
-  <section class="chore-col open-col">
+  <section class="chore-col open-col" style="--member-color: #65a30d">
     <div class="chore-col-head">
-      <span class="avatar" style="--member-color: var(--accent)" aria-hidden="true">+</span>
+      <span class="avatar pic" aria-hidden="true">&#11088;</span>
       <div class="chore-col-who">
-        <span class="chore-col-name">Open jobs</span>
-        <span class="chore-col-balance">Anyone can do these</span>
+        <span class="chore-col-name">Up for grabs</span>
+        <span class="chore-col-balance">First one to do it gets paid</span>
       </div>
     </div>
     <div class="chore-list">

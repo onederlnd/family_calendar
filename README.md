@@ -61,8 +61,9 @@ Two-way sync with family members' Google calendars. Setup (about 10 minutes, onc
 - Parents add chores under **Parents → Chores**: what it pays (or nothing), who it's for
   (one or more people, each doing their own and paid for it; nobody ticked makes an open job), and when (every day, some weekdays, or once).
 - The wall's **Chores** screen shows each kid's chores for today, their balance and their
-  savings goal. Kids tap **Mark done**; for an open job they tap who did it. Tapping again
-  undoes it until a parent has looked at it.
+  savings goal. Kids tap the round check button next to a chore; for an open job ("Up for
+  grabs") they tap who did it. While it waits for a parent the button shows an hourglass, and
+  tapping it again undoes it.
 - A parent approves (or sends back) finished chores under **Parents → Chores**. Money is
   added to the kid's balance only when approved, at the amount the chore paid that day.
 - One-time chores stay on the wall until done.
@@ -81,6 +82,20 @@ wall returns to everyone by itself after 3 minutes.
 
 Events count as someone's when they name that person, or name nobody but are on a Google
 calendar set to that person. Events naming nobody on a shared calendar are "Family" events.
+
+## Routines, birthdays, pictures and weather
+
+- **Routines** (**Parents → Routines**): morning and bedtime checklists ("Brush teeth",
+  "Pack bag") for one or more people. They show as tap-to-tick pills above each person's
+  chores: morning steps until noon, bedtime steps from 5 PM (both changeable). They start
+  fresh every day and don't pay.
+- **Birthdays** and **pictures** are on each family member's page in the portal. On someone's
+  birthday the wall shows a banner, a cake by their name and the birthday on the calendar;
+  the week before, it says whose birthday is coming up. A picture (an emoji) shows in their
+  circle instead of their first letter.
+- **Weather** (**Parents → Weather**): find your town and the wall shows the weather at the
+  top ("34° and snowy · Bundle up! Up to 38° today"). It comes from Open-Meteo: free, no
+  account, and only the town's map position is sent. Off until a place is picked.
 
 ## Lists and phones
 
@@ -133,10 +148,14 @@ app/
                   portal.py (setup, unlock, members), google.py (Google settings),
                   chores.py (wall Chores screen), money.py (portal chores, approvals, money),
                   lists.py (Lists screen and portal list settings), profile.py (one person's page),
-                  system.py (night mode, backups)
+                  system.py (night mode, weather, backups, updates),
+                  routines.py (morning and bedtime routines)
   agenda.py       calendar logic: events per day, time labels, event form
   chores.py       chore schedules, approvals, balances, dollar amounts
   lists.py        shared lists: adding without duplicates, checking off
+  routines.py     morning and bedtime routines: which steps show now, ticking them
+  birthdays.py    today's birthdays and the next one coming up
+  weather.py      weather from Open-Meteo, kept for 30 minutes
   backup.py       database backups (nightly, before upgrades, on demand)
   updater.py      updating from GitHub (Parents → Updates)
   google/         Google sign-in, Calendar API client, sync engine, background runner
@@ -150,7 +169,7 @@ app/
   timeutil.py     UTC time helpers
   migrate.py      runs migrations on startup
   templates/      HTML pages (Jinja)
-  static/         CSS and JavaScript
+  static/         CSS, JavaScript and the Nunito font (SIL Open Font License, see fonts/)
 migrations/       Alembic database migrations
 scripts/dev.sh    local development server
 deploy/pi/        Raspberry Pi: install and update scripts, service, full-screen browser
