@@ -178,7 +178,7 @@ app/
                   lists.py (Lists screen and portal list settings), profile.py (one person's page),
                   system.py (night mode, weather, backups, updates),
                   routines.py (morning and bedtime routines)
-                  house.py (trash night, Welcome screen, guest Wi-Fi, babysitter info)
+                  house.py (trash night, Guests screen, guest Wi-Fi, babysitter info)
                   sitter.py (babysitter login and page)
   agenda.py       calendar logic: events per day, time labels, event form
   chores.py       chore schedules, approvals, balances, dollar amounts
