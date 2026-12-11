@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     public_url: str = "http://localhost:8000"
     google_sync_minutes: int = 5  # 0 turns off background sync (tests)
 
+    # Backups (see app/backup.py). Empty backup_dir means data/backups next to the database.
+    backup_dir: str = ""
+    backup_keep: int = 14  # nightly copies to keep; 0 turns nightly backups off
+    backup_hour: int = 3  # 3 AM
+
     @property
     def google_configured(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)

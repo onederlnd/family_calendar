@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body_class %}portal{% endblock %}
+
+{% block content %}
+<main class="portal-main narrow center">
+  <h1>{{ title }}</h1>
+  <p class="hint-line">{{ message }}</p>
+  <div class="actions center"><a class="btn primary" href="/">Back to the calendar</a></div>
+</main>
+{% endblock %}

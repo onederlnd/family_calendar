@@ -19,7 +19,7 @@ WALL_RETURN_SECONDS = 180  # the wall drifts back to this week after browsing ot
 
 
 @router.get("/")
-def wall(request: Request, kiosk: bool = False, start: str | None = None, db: Session = Depends(get_db)):
+def wall(request: Request, kiosk: int | None = None, start: str | None = None, db: Session = Depends(get_db)):
     household = get_household(db)
     tz = ZoneInfo(household.timezone)
     today = datetime.now(tz).date()
@@ -47,9 +47,12 @@ def wall(request: Request, kiosk: bool = False, start: str | None = None, db: Se
         },
     )
     if kiosk:
-        # The Pi's browser opens /?kiosk=1 once; from then on this browser is "the wall"
-        # and gets the short parent-portal timeout.
+        # The Pi's browser opens /?kiosk=1 once; from then on this browser is "the wall":
+        # short parent-portal timeout, night mode, no mouse pointer.
         response.set_cookie(DEVICE_COOKIE, "wall", max_age=TEN_YEARS, httponly=True, samesite="strict")
+    elif kiosk == 0:
+        # /?kiosk=0 turns a browser back into an ordinary one.
+        response.delete_cookie(DEVICE_COOKIE)
     return response
 
 

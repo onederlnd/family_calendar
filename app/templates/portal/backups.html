@@ -1,0 +1,32 @@
+{% extends "portal/_layout.html" %}
+{% block title %}Backups{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal">&lsaquo; Parent portal</a>
+<h1>Backups</h1>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <h2>Copies of your family's data</h2>
+    <form method="post" action="/portal/backups/now"><button class="btn primary" type="submit">Back up now</button></form>
+  </div>
+  <p class="hint-line">
+    {% if keep > 0 %}A copy is made every night around {{ hour }} AM and the last {{ keep }} are kept.{% else %}Nightly backups are turned off.{% endif %}
+    A copy is also made before every app update. They're stored on this device in <code>{{ folder }}</code>.
+    To protect against the device itself failing, download one now and then and keep it somewhere else.
+  </p>
+  {% if backups %}
+  <table class="ledger">
+    {% for b in backups %}
+    <tr>
+      <td>{{ b.created.strftime('%b') }} {{ b.created.day }}, {{ b.created.strftime('%Y') }} <span class="hint-line block">{{ {"nightly": "Nightly", "manual": "Made by hand", "before-upgrade": "Before an update"}[b.kind] }} · {{ (b.size / 1024) | round | int }} KB</span></td>
+      <td class="ledger-amt"><a class="btn" href="/portal/backups/{{ b.name }}" download>Download</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="hint-line">No backups yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

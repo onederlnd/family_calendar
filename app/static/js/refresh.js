@@ -10,6 +10,19 @@
     window.addEventListener(ev, () => (lastTouch = Date.now()), { passive: true })
   );
 
+  // After two missed checks (about 40 seconds), say so instead of silently showing old data.
+  let failures = 0;
+  const banner = document.createElement("div");
+  banner.className = "offline-banner";
+  banner.setAttribute("role", "status");
+  banner.textContent = "Can't reach the calendar right now. Trying again…";
+  banner.hidden = true;
+  document.body.appendChild(banner);
+  function offline() {
+    failures += 1;
+    if (failures >= 2) banner.hidden = false;
+  }
+
   function typing() {
     return [...document.querySelectorAll("input[type=text], textarea")].some((el) => el.value.trim());
   }
@@ -17,11 +30,14 @@
   async function check() {
     try {
       const resp = await fetch("/api/version", { cache: "no-store" });
-      if (!resp.ok) return;
+      if (!resp.ok) return offline();
       const { version } = await resp.json();
+      if (failures >= 2 && !typing()) return location.reload(); // back after an outage or update: load fresh
+      failures = 0;
+      banner.hidden = true;
       if (String(version) !== current && Date.now() - lastTouch > QUIET_MS && !typing()) location.reload();
     } catch (e) {
-      // Server restarting or network blip: try again next time.
+      offline(); // server restarting or network blip: try again next time
     }
   }
   setInterval(check, POLL_MS);

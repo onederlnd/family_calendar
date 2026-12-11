@@ -86,6 +86,21 @@ calendar set to that person. Events naming nobody on a shared calendar are "Fami
   computer, start it with `scripts/dev.sh --lan` and use `http://<computer's IP>:8000`.
   Changes made on a phone show up on the wall within about 20 seconds.
 
+## The Raspberry Pi wall
+
+[docs/pi-setup.md](docs/pi-setup.md) walks through it: install Raspberry Pi OS, clone this
+repository, run `deploy/pi/install.sh`, reboot. The Pi then opens the wall full-screen at
+startup, and the server restarts by itself after crashes or power cuts. `deploy/pi/update.sh`
+updates to the newest version.
+
+- **Night mode** (**Parents → Screen and backups**): the wall goes dark with a dim clock
+  between the times you choose; a tap wakes it. It only affects the wall, not phones.
+- **Backups**: a copy of the database every night (last 14 kept) and before every upgrade,
+  in `data/backups/`. Parents can make and download one from the portal.
+  `uv run python -m app.backup` makes one by hand.
+- The wall is the browser that opened `/?kiosk=1` once (the Pi does this). It hides the
+  mouse pointer, uses night mode and has a short portal timeout. `/?kiosk=0` undoes it.
+
 ## First run and the parent portal
 
 On a fresh database, tap **Parents** on the wall (or open `/setup`) to create the first
@@ -108,10 +123,12 @@ app/
   routes/         wall.py (week view), events.py (event pages, day view),
                   portal.py (setup, unlock, members), google.py (Google settings),
                   chores.py (wall Chores screen), money.py (portal chores, approvals, money),
-                  lists.py (Lists screen and portal list settings), profile.py (one person's page)
+                  lists.py (Lists screen and portal list settings), profile.py (one person's page),
+                  system.py (night mode, backups)
   agenda.py       calendar logic: events per day, time labels, event form
   chores.py       chore schedules, approvals, balances, dollar amounts
   lists.py        shared lists: adding without duplicates, checking off
+  backup.py       database backups (nightly, before upgrades, on demand)
   google/         Google sign-in, Calendar API client, sync engine, background runner
   crypto.py       encryption for stored Google tokens
   security.py     passcode hashing, lockouts, portal sessions
@@ -126,6 +143,7 @@ app/
   static/         CSS and JavaScript
 migrations/       Alembic database migrations
 scripts/dev.sh    local development server
+deploy/pi/        Raspberry Pi: install and update scripts, service, full-screen browser
 tests/            pytest tests (fake_google.py stands in for Google)
 docs/             setup guides
 ```

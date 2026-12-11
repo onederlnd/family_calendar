@@ -180,7 +180,7 @@ Two layouts from one app:
 4. Two-way Google Calendar sync. (done)
 5. Chores, approval, dollar ledger, savings goal. (done)
 6. Grocery list + phone layout. (done)
-7. Pi deployment, night mode, backups, polish.
+7. Pi deployment, night mode, backups, polish. (done; untested on real Pi hardware)
 
 ## Open questions
 

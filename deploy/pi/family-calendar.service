@@ -1,0 +1,19 @@
+# systemd service for the Family Calendar server. install.sh fills in the @...@ values
+# and installs this as /etc/systemd/system/family-calendar.service.
+[Unit]
+Description=Family Calendar
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@APP_DIR@
+# 0.0.0.0 lets phones on your Wi-Fi open the app. Use 127.0.0.1 for the wall only.
+ExecStart="@APP_DIR@/.venv/bin/uvicorn" app.main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=3
+# Settings come from @APP_DIR@/.env (read by the app itself).
+
+[Install]
+WantedBy=multi-user.target

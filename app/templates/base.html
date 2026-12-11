@@ -1,13 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+{% set on_wall = request.cookies.get("fc_device") == "wall" %}
+<html lang="en"{% if on_wall %} class="kiosk"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Family Calendar{% endblock %}</title>
   <link rel="stylesheet" href="{{ static_url('css/app.css') }}">
+  <link rel="icon" href="{{ static_url('icons/icon.svg') }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ static_url('icons/icon-180.png') }}">
+  <link rel="manifest" href="{{ static_url('manifest.webmanifest') }}">
+  <meta name="theme-color" content="#2f6f5e">
 </head>
 <body class="{% block body_class %}{% endblock %}" {% block body_attrs %}{% endblock %}>
   {% block content %}{% endblock %}
   {% block scripts %}{% endblock %}
+  {% if on_wall %}<script src="{{ static_url('js/night.js') }}"></script>{% endif %}
 </body>
 </html>

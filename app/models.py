@@ -3,6 +3,7 @@
 from datetime import date, datetime
 
 from sqlalchemy import Boolean, Column, Date, ForeignKey, Integer, String, Table, Text, UniqueConstraint
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -35,6 +36,10 @@ class Household(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     # Goes up by one whenever family data changes; the wall polls it to know when to refresh.
     data_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Night mode: the wall goes dark between these times (household time, "HH:MM").
+    night_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    night_start: Mapped[str] = mapped_column(String(5), default="21:30", server_default="21:30")
+    night_end: Mapped[str] = mapped_column(String(5), default="06:30", server_default="06:30")
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 

@@ -1,0 +1,146 @@
+# Setting up the wall on a Raspberry Pi
+
+This turns a Raspberry Pi and a touch screen into the family wall. When the Pi starts, it
+opens the calendar full-screen. The app keeps running after power cuts, and you update it
+with one command.
+
+You'll need about 30 minutes, plus a USB keyboard and mouse for the first setup.
+
+## 1. What you need
+
+- Raspberry Pi 5 (4 or 8 GB), or a Pi 4 with 4 GB.
+- A touch monitor (HDMI for the picture, USB for touch).
+- A microSD card (32 GB or more), or better, a USB SSD or NVMe drive.
+- The official power supply.
+
+## 2. Install Raspberry Pi OS
+
+1. On your computer, install **Raspberry Pi Imager** from raspberrypi.com/software.
+2. Choose your Pi model, then **Raspberry Pi OS (64-bit)**: the normal one with the
+   desktop, not "Lite".
+3. When it asks about settings, click **Edit settings** and set:
+   - a **hostname**, such as `familywall` (phones can then reach it at
+     `familywall.local`);
+   - your **username and password**;
+   - your **Wi-Fi** name and password;
+   - your **time zone**: the app uses it for the clock and calendar;
+   - under **Services**, turn on **SSH**, so you can manage the Pi from your computer.
+4. Write the card, put it in the Pi, connect the screen, and power it on.
+
+If the screen will hang in portrait, rotate it now: **Menu → Preferences → Screen
+Configuration**, right-click the screen → **Orientation**.
+
+## 3. Get the app
+
+Open **Terminal** on the Pi (or connect from your computer with `ssh <username>@familywall.local`)
+and run:
+
+```bash
+git clone https://github.com/onederlnd/family_calendar.git ~/family_calendar
+```
+
+## 4. Bring over your family's data (if you've been using the app on a computer)
+
+Skip this on a fresh start.
+
+Everything the app knows is in three files: `data/family.db` (your family, events, chores
+and money), `data/secret.key` (unlocks the stored Google sign-ins) and `.env` (settings,
+including the Google client ID and secret).
+
+1. **Stop the app on your computer**, and don't run it there again with Google sign-in set
+   up. Two copies syncing the same Google calendars would fight each other.
+2. From the project folder on your computer, copy the files across:
+
+   ```bash
+   ssh <username>@familywall.local "mkdir -p ~/family_calendar/data"
+   scp data/family.db data/secret.key <username>@familywall.local:~/family_calendar/data/
+   scp .env <username>@familywall.local:~/family_calendar/
+   ```
+
+Google calendars that are already connected keep working; nobody needs to sign in again.
+
+## 5. Install
+
+On the Pi:
+
+```bash
+cd ~/family_calendar
+deploy/pi/install.sh
+```
+
+It asks for your password once, then:
+
+- installs Chromium and the app's Python packages;
+- sets up the server to start at boot and restart if it ever stops;
+- opens the wall full-screen whenever the Pi starts, and logs in automatically;
+- turns off screen blanking (use the app's **night mode** instead).
+
+At the end it prints the addresses to use. Then restart:
+
+```bash
+sudo reboot
+```
+
+The Pi comes back up showing the calendar.
+
+## 6. First run
+
+- **New family:** tap **Parents** on the wall to create the first parent and passcode.
+- **Night mode:** **Parents → Screen and backups → Night mode**. The wall goes dark with a
+  dim clock overnight. Tap to wake it.
+- **Google Calendar:** Google only lets you sign in from `localhost`, which means **on the
+  Pi itself**. Open **Parents → Google Calendar** on the wall and connect from there (plug in
+  the USB keyboard to type the Google password). Accounts copied over in step 4 are
+  already connected.
+
+## 7. Phones
+
+Phones on the same Wi-Fi can open the app at `http://familywall.local:8000`. If that
+doesn't work on a phone, use the Pi's number address that the installer printed, such as
+`http://192.168.1.50:8000`. In the phone's browser, use **Add to Home Screen** to make it
+open like an app.
+
+Anyone on your home Wi-Fi can see and use the calendar, chores and lists, the same as
+standing at the wall. The parent portal always needs a passcode. **Don't** make the app
+reachable from the internet (no port forwarding on your router).
+
+## Updating
+
+```bash
+cd ~/family_calendar
+deploy/pi/update.sh
+```
+
+It fetches the newest version and restarts. The database is backed up automatically
+before any upgrade. The wall reloads by itself.
+
+## Backups
+
+- A copy of the database is made every night around 3 AM (the last 14 are kept), and
+  before every update. They're in `~/family_calendar/data/backups/`.
+- **Parents → Screen and backups → Backups** lists them, makes one on demand, and lets you
+  download one. Now and then, download one and keep it off the Pi (an SD card can fail).
+- Backups don't include `data/secret.key` or `.env`. Keep copies of those somewhere safe
+  too. Without `secret.key`, a restored backup works fine but Google accounts need to be
+  connected again.
+
+**To restore a backup:**
+
+```bash
+cd ~/family_calendar
+sudo systemctl stop family-calendar
+cp data/family.db data/family.db.before-restore
+rm -f data/family.db-wal data/family.db-shm
+cp data/backups/family-2026-12-01-030000-nightly.db data/family.db
+sudo systemctl start family-calendar
+```
+
+## When something's wrong
+
+| Problem | Try |
+| --- | --- |
+| The wall shows "can't connect" | `sudo systemctl restart family-calendar`, then wait a minute |
+| Need to see what happened | `journalctl -u family-calendar -n 100` |
+| Get out of the full-screen wall | Plug in a keyboard and press **Alt+F4**; the wall reopens after a moment. To stop it until the next restart: `pkill -f kiosk.sh` then Alt+F4 |
+| Changed `.env` | `sudo systemctl restart family-calendar` |
+| A phone can't reach it | Check it's on the same Wi-Fi; try the number address instead of `.local` |

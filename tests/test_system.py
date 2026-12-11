@@ -1,0 +1,210 @@
+import os
+import sqlite3
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from alembic import command
+from fastapi.testclient import TestClient
+
+from app.backup import (
+    BEFORE_UPGRADE,
+    MANUAL,
+    NIGHTLY,
+    BackupRunner,
+    backup_dir,
+    find_backup,
+    list_backups,
+    make_backup,
+)
+from app.config import Settings
+from app.main import create_app
+from app.migrate import upgrade_database
+from tests.test_migrations import alembic_config
+
+GREEN = "#2f6f5e"
+CODE = "246810"
+HTML = {"accept": "text/html"}
+
+
+def rows(settings, sql, *args):
+    with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
+        return conn.execute(sql, args).fetchall()
+
+
+@pytest.fixture
+def parent(client):
+    client.post("/setup", data={"household_name": "Testers", "name": "Alex", "color": GREEN,
+                                "passcode": CODE, "passcode_confirm": CODE})
+
+
+# ---------- Backups ----------
+
+def test_backup_is_a_full_private_copy(client, settings, parent):
+    folder = backup_dir(settings)
+    path = make_backup(settings.database_url, folder, MANUAL, keep=5)
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT name FROM member").fetchall() == [("Alex",)]
+    assert oct(path.stat().st_mode & 0o777) == "0o600"
+    assert oct(folder.stat().st_mode & 0o777) == "0o700"
+    assert folder == settings_db_dir(settings) / "backups"
+
+
+def settings_db_dir(settings):
+    from pathlib import Path
+    return Path(settings.database_url.removeprefix("sqlite:///")).parent
+
+
+def test_old_backups_are_pruned_per_kind(client, settings):
+    folder = backup_dir(settings)
+    for _ in range(4):
+        make_backup(settings.database_url, folder, NIGHTLY, keep=2)
+    make_backup(settings.database_url, folder, MANUAL, keep=2)
+    kinds = [b.kind for b in list_backups(folder)]
+    assert kinds.count(NIGHTLY) == 2 and kinds.count(MANUAL) == 1
+    (folder / "notes.txt").write_text("not a backup")
+    assert len(list_backups(folder)) == 3
+
+
+def test_find_backup_stays_inside_the_folder(client, settings):
+    folder = backup_dir(settings)
+    real = make_backup(settings.database_url, folder, MANUAL, keep=5)
+    assert find_backup(folder, real.name).path == real
+    for bad in ["../test.db", "family-2026-01-01-000000-manual.db/../../x", "secret.key", ""]:
+        assert find_backup(folder, bad) is None
+
+
+def test_upgrade_backs_up_an_existing_database_first(tmp_path):
+    db = tmp_path / "old.db"
+    url = f"sqlite:///{db}"
+    command.upgrade(alembic_config(url), "c6cf0a66f87e")  # before night mode
+    with sqlite3.connect(db) as conn:
+        conn.execute("INSERT INTO household (id, name, timezone, created_at, data_version) VALUES (1,'F','UTC','2026-01-01',0)")
+
+    upgrade_database(url, tmp_path / "backups")
+
+    (backup,) = list_backups(tmp_path / "backups")
+    assert backup.kind == BEFORE_UPGRADE
+    with sqlite3.connect(backup.path) as conn:
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [("c6cf0a66f87e",)]
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT night_enabled, night_start FROM household").fetchall() == [(0, "21:30")]
+
+    upgrade_database(url, tmp_path / "backups")  # already up to date: no new backup
+    assert len(list_backups(tmp_path / "backups")) == 1
+
+
+def test_fresh_database_needs_no_backup(tmp_path):
+    upgrade_database(f"sqlite:///{tmp_path / 'new.db'}", tmp_path / "backups")
+    assert list_backups(tmp_path / "backups") == []
+
+
+def test_nightly_schedule(tmp_path):
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'x.db'}", backup_hour=3, timezone="UTC")
+    runner = BackupRunner(settings)
+    tz = ZoneInfo("UTC")
+    assert runner.seconds_until_next(datetime(2027, 1, 1, 2, 0, tzinfo=tz)) == 3600
+    assert runner.seconds_until_next(datetime(2027, 1, 1, 3, 0, tzinfo=tz)) == 24 * 3600
+    assert runner.due(datetime.now())  # never backed up
+    sqlite3.connect(tmp_path / "x.db").close()
+    runner.backup_now()
+    assert not runner.due(datetime.now())
+    assert runner.due(datetime.now() + timedelta(hours=25))  # Pi was off at 3 AM: catch up
+
+
+def test_backups_page(client, settings, parent):
+    html = client.get("/portal/backups").text
+    assert "No backups yet" in html and "last 14" in html
+    resp = client.post("/portal/backups/now", follow_redirects=False)
+    assert resp.headers["location"] == "/portal/backups?notice=backed_up"
+    (b,) = list_backups(backup_dir(settings))
+    html = client.get("/portal/backups").text
+    assert "Made by hand" in html and b.name in html
+    download = client.get(f"/portal/backups/{b.name}")
+    assert download.status_code == 200 and download.content.startswith(b"SQLite format 3")
+    assert client.get("/portal/backups/..%2Fsecret.key").status_code == 404
+    assert client.get("/portal/backups/family-2020-01-01-000000-manual.db").status_code == 404
+
+
+def test_backups_need_the_portal(client, settings, parent):
+    make_backup(settings.database_url, backup_dir(settings), MANUAL, keep=5)
+    (b,) = list_backups(backup_dir(settings))
+    client.post("/portal/lock")
+    for url in ["/portal/backups", f"/portal/backups/{b.name}"]:
+        resp = client.get(url, follow_redirects=False)
+        assert resp.status_code == 303 and resp.headers["location"].startswith("/portal/unlock")
+    assert client.post("/portal/backups/now", follow_redirects=False).headers["location"].startswith("/portal/unlock")
+    assert len(list_backups(backup_dir(settings))) == 1
+
+
+# ---------- Night mode ----------
+
+def test_screen_settings_default_off(client):
+    assert client.get("/api/screen").json() == {
+        "timezone": "America/New_York", "night": {"enabled": False, "start": "21:30", "end": "06:30"}}
+
+
+def test_parent_sets_night_mode(client, parent):
+    before = client.get("/api/version").json()["version"]
+    resp = client.post("/portal/screen", data={"enabled": "1", "start": "22:00", "end": "06:00"}, follow_redirects=False)
+    assert resp.headers["location"] == "/portal/screen?notice=saved"
+    assert client.get("/api/screen").json()["night"] == {"enabled": True, "start": "22:00", "end": "06:00"}
+    assert client.get("/api/version").json()["version"] > before  # the wall picks it up
+    client.post("/portal/screen", data={"start": "22:00", "end": "06:00"})
+    assert client.get("/api/screen").json()["night"]["enabled"] is False
+
+
+def test_night_mode_validation(client, parent):
+    assert client.post("/portal/screen", data={"enabled": "1", "start": "25:00", "end": "06:00"}).status_code == 400
+    resp = client.post("/portal/screen", data={"enabled": "1", "start": "06:00", "end": "06:00"})
+    assert resp.status_code == 400 and "different time" in resp.text
+    assert client.get("/api/screen").json()["night"]["enabled"] is False
+
+
+def test_night_mode_needs_the_portal(client, parent):
+    client.post("/portal/lock")
+    client.post("/portal/screen", data={"enabled": "1", "start": "22:00", "end": "06:00"})
+    assert client.get("/api/screen").json()["night"]["enabled"] is False
+
+
+def test_only_the_wall_runs_night_mode_and_hides_the_pointer(client):
+    assert "night.js" not in client.get("/").text
+    client.get("/?kiosk=1")
+    html = client.get("/").text
+    assert "night.js" in html and '<html lang="en" class="kiosk">' in html
+    assert "night.js" in client.get("/chores").text
+    client.get("/?kiosk=0")
+    html = client.get("/").text
+    assert "night.js" not in html and 'class="kiosk"' not in html
+
+
+# ---------- Polish ----------
+
+def test_friendly_not_found_page_for_people(client):
+    resp = client.get("/people/999", headers=HTML)
+    assert resp.status_code == 404
+    assert "Not found" in resp.text and "Back to the calendar" in resp.text
+    assert client.get("/people/999").json() == {"detail": "Not found"}  # scripts still get JSON
+    assert client.get("/no/such/page", headers=HTML).status_code == 404
+
+
+def test_friendly_page_for_unexpected_errors(settings, monkeypatch):
+    with TestClient(create_app(settings), raise_server_exceptions=False) as c:
+        import app.routes.lists as lists_routes
+
+        def boom(*a, **k):
+            raise RuntimeError("broken")
+
+        monkeypatch.setattr(lists_routes, "all_lists", boom)
+        resp = c.get("/lists", headers=HTML)
+        assert resp.status_code == 500 and "Something went wrong" in resp.text and "broken" not in resp.text
+
+
+def test_icons_and_manifest(client):
+    html = client.get("/").text
+    assert 'rel="manifest"' in html and 'rel="apple-touch-icon"' in html
+    manifest = client.get("/static/manifest.webmanifest").json()
+    for icon in manifest["icons"]:
+        resp = client.get(icon["src"])
+        assert resp.status_code == 200, icon["src"]
+    assert client.get("/static/icons/icon-512.png").content.startswith(b"\x89PNG")

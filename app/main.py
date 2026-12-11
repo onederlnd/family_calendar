@@ -1,22 +1,31 @@
 """FastAPI application: the wall display, the parent portal, and (later) phone views."""
 
-from contextlib import asynccontextmanager
-
 import httpx2
+
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from app.backup import BackupRunner, backup_dir
 from app.chores import fmt_money
 from app.config import PROJECT_ROOT, Settings, get_settings
 from app.db import make_engine, make_session_factory
 from app.deps import PortalLocked, redirect
 from app.google.runner import SyncRunner
 from app.migrate import upgrade_database
-from app.routes import chores, events, google, lists, money, portal, profile, wall
+from app.routes import chores, events, google, lists, money, portal, profile, system, wall
 from app.services import ensure_household
 
 APP_DIR = PROJECT_ROOT / "app"
+
+ERROR_PAGES = {
+    403: ("Not allowed", "That can't be changed from here."),
+    404: ("Not found", "That page doesn't exist, or it was removed."),
+    405: ("Not found", "That page doesn't exist."),
+}
 
 
 def static_url(path: str) -> str:
@@ -53,14 +62,17 @@ def create_app(settings: Settings | None = None, google_transport: httpx2.BaseTr
     session_factory = make_session_factory(engine)
     google_http = httpx2.Client(transport=google_transport) if google_transport else httpx2.Client()
     sync_runner = SyncRunner(settings, session_factory, google_http)
+    backup_runner = BackupRunner(settings)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        upgrade_database(settings.database_url)
+        upgrade_database(settings.database_url, backup_dir(settings))
         with session_factory() as db:
             ensure_household(db, settings)
         sync_runner.start()
+        backup_runner.start()
         yield
+        await backup_runner.stop()
         await sync_runner.stop()
         google_http.close()
         engine.dispose()
@@ -77,6 +89,28 @@ def create_app(settings: Settings | None = None, google_transport: httpx2.BaseTr
     app.state.sync = sync_runner
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(request: Request, exc: StarletteHTTPException):
+        """Friendly pages for people; plain JSON for the wall's background requests."""
+        if request.url.path.startswith("/api/") or "text/html" not in request.headers.get("accept", ""):
+            return await http_exception_handler(request, exc)
+        title, message = ERROR_PAGES.get(exc.status_code, ("Something went wrong", "Please try again."))
+        return templates.TemplateResponse(
+            request, "error.html", {"title": title, "message": message}, status_code=exc.status_code
+        )
+
+    @app.exception_handler(Exception)
+    async def _server_error(request: Request, exc: Exception):
+        # Starlette still logs the error after this page is sent.
+        if "text/html" not in request.headers.get("accept", ""):
+            return JSONResponse({"detail": "Server error"}, status_code=500)
+        return templates.TemplateResponse(
+            request,
+            "error.html",
+            {"title": "Something went wrong", "message": "That didn't work. Please try again in a moment."},
+            status_code=500,
+        )
+
     @app.exception_handler(PortalLocked)
     async def _portal_locked(_request: Request, _exc: PortalLocked):
         return redirect("/portal/unlock")
@@ -89,6 +123,7 @@ def create_app(settings: Settings | None = None, google_transport: httpx2.BaseTr
     app.include_router(money.router)
     app.include_router(lists.router)
     app.include_router(profile.router)
+    app.include_router(system.router)
     return app
 
 
