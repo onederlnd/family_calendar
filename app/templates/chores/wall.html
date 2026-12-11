@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
+{% block title %}Chores · {{ household.name }}{% endblock %}
+{% block body_class %}wall{% endblock %}
+{% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
+
+{% macro chore_card(inst, kids, assigned_to=None) -%}
+{% set c = inst.chore %}
+<div class="chore chore-{{ inst.status }}" style="--member-color: {{ assigned_to.color if assigned_to else 'var(--accent)' }}">
+  <div class="chore-main">
+    <span class="chore-title">{{ c.title }}</span>
+    <span class="chore-meta">
+      {% if inst.reward_cents %}<span class="chore-reward">{{ inst.reward_cents | money }}</span>{% endif %}
+      {% if inst.day < today %}<span class="chore-late">from {{ inst.day.strftime('%a') }}</span>{% endif %}
+    </span>
+  </div>
+  {% if inst.status == "approved" %}
+    <span class="chore-state">&#10003; Approved{% if inst.done_by and not assigned_to %} · {{ inst.done_by.name }}{% endif %}</span>
+  {% elif inst.status == "done" %}
+    <form method="post" action="/chores/{{ inst.id }}/undo">
+      <button class="chore-btn is-done" type="submit" title="Tap to undo">
+        &#10003; Done{% if inst.done_by and not assigned_to %} · {{ inst.done_by.name }}{% endif %}
+        <small>waiting for a parent</small>
+      </button>
+    </form>
+  {% elif assigned_to %}
+    <form method="post" action="/chores/{{ inst.id }}/done">
+      <input type="hidden" name="member_id" value="{{ assigned_to.id }}">
+      <button class="chore-btn" type="submit">Mark done</button>
+    </form>
+  {% else %}
+    <form method="post" action="/chores/{{ inst.id }}/done" class="claim">
+      <span class="claim-label">Who did it?</span>
+      {% for k in kids %}
+      <button class="claim-btn" type="submit" name="member_id" value="{{ k.id }}" title="{{ k.name }}"
+              style="--member-color: {{ k.color }}" aria-label="{{ k.name }} did it">{{ k.initial }}</button>
+      {% endfor %}
+    </form>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% block content %}
+{{ wall_header(household, members) }}
+
+<div class="week-bar">
+  <span class="week-title">Today's chores</span>
+</div>
+
+<main class="chore-board">
+  {% for col in columns %}
+  <section class="chore-col" style="--member-color: {{ col.member.color }}">
+    <div class="chore-col-head">
+      {{ avatar(col.member) }}
+      <div class="chore-col-who">
+        <span class="chore-col-name">{{ col.member.name }}</span>
+        <span class="chore-col-balance">{{ col.balance | money }}</span>
+      </div>
+    </div>
+    {% set goal = goals.get(col.member.id) %}
+    {% if goal %}
+    {% set pct = [100, (col.balance * 100 // goal.target_cents) if goal.target_cents else 0] | min %}
+    <div class="goal" title="Saving for {{ goal.name }}">
+      <div class="goal-text"><span>{{ goal.name }}</span><span>{{ col.balance | money }} / {{ goal.target_cents | money }}</span></div>
+      <div class="goal-bar"><div class="goal-fill" style="width: {{ [pct, 0] | max }}%"></div></div>
+    </div>
+    {% endif %}
+    <div class="chore-list">
+      {% for inst in col.chores %}{{ chore_card(inst, kids, col.member) }}{% else %}
+      <p class="empty">No chores today</p>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  {% if open_jobs %}
+  <section class="chore-col open-col">
+    <div class="chore-col-head">
+      <span class="avatar" style="--member-color: var(--accent)" aria-hidden="true">+</span>
+      <div class="chore-col-who">
+        <span class="chore-col-name">Open jobs</span>
+        <span class="chore-col-balance">Anyone can do these</span>
+      </div>
+    </div>
+    <div class="chore-list">
+      {% for inst in open_jobs %}{{ chore_card(inst, kids) }}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if not columns and not open_jobs %}
+  <section class="chore-col"><p class="empty">No chores yet. A parent can add them under Parents → Chores.</p></section>
+  {% endif %}
+</main>
+
+{{ wall_nav('chores', members) }}
+{% endblock %}
+
+{% block scripts %}{{ wall_scripts() }}{% endblock %}

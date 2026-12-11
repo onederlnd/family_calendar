@@ -182,3 +182,83 @@ class GoogleCalendar(Base):
 
     account: Mapped[GoogleAccount] = relationship(back_populates="calendars")
     member: Mapped[Member | None] = relationship()
+
+
+# ---------- Chores and money ----------
+
+ONCE, DAILY, WEEKLY = "once", "daily", "weekly"
+TODO, DONE, APPROVED = "todo", "done", "approved"
+EARNED, BONUS, PAYOUT, ADJUSTMENT = "chore", "bonus", "payout", "adjustment"
+
+
+class Chore(Base):
+    """A job to do. Each day it's due, a ChoreInstance tracks whether it got done."""
+
+    __tablename__ = "chore"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(100))
+    reward_cents: Mapped[int] = mapped_column(Integer, default=0)
+    # None = an open job anyone can claim.
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="SET NULL"), default=None)
+    schedule: Mapped[str] = mapped_column(String(10), default=DAILY)  # once | daily | weekly
+    # Weekly chores: days as digits, Monday=0 ... Sunday=6, e.g. "024" = Mon, Wed, Fri.
+    weekdays: Mapped[str] = mapped_column(String(7), default="")
+    # One-time chores: the day it's due (it stays on the list until done).
+    due_date: Mapped[date | None] = mapped_column(Date, default=None)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    assignee: Mapped[Member | None] = relationship()
+
+
+class ChoreInstance(Base):
+    """One chore on one day."""
+
+    __tablename__ = "chore_instance"
+    __table_args__ = (UniqueConstraint("chore_id", "day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chore_id: Mapped[int] = mapped_column(ForeignKey("chore.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date, index=True)
+    # Reward fixed when the day's chore is created, so later edits don't change it.
+    reward_cents: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(10), default=TODO)  # todo | done | approved
+    done_by_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="SET NULL"), default=None)
+    done_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="SET NULL"), default=None)
+    reviewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+
+    chore: Mapped[Chore] = relationship(lazy="joined")
+    done_by: Mapped[Member | None] = relationship(foreign_keys=[done_by_id])
+
+
+class LedgerEntry(Base):
+    """Money owed to a family member. Earnings and bonuses are positive, payouts negative.
+    A member's balance is the sum of their entries."""
+
+    __tablename__ = "ledger_entry"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"), index=True)
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(12))  # chore | bonus | payout | adjustment
+    note: Mapped[str] = mapped_column(String(200), default="")
+    chore_instance_id: Mapped[int | None] = mapped_column(
+        ForeignKey("chore_instance.id", ondelete="SET NULL"), default=None
+    )
+    recorded_by_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="SET NULL"), default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    recorded_by: Mapped[Member | None] = relationship(foreign_keys=[recorded_by_id])
+
+
+class SavingsGoal(Base):
+    __tablename__ = "savings_goal"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"), unique=True)
+    name: Mapped[str] = mapped_column(String(60))
+    target_cents: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

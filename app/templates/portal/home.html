@@ -35,8 +35,19 @@
   <p class="hint-line">Connect family members' Google calendars so events sync both ways.</p>
 </section>
 
-<section class="card muted-card">
-  <h2>Coming next</h2>
-  <p>Chore approvals and payouts will live here.</p>
+<section class="card">
+  <div class="card-head">
+    <h2>Chores{% if pending_count %} <span class="badge">{{ pending_count }} to approve</span>{% endif %}</h2>
+    <a class="btn{% if pending_count %} primary{% endif %}" href="/portal/chores">{{ "Review" if pending_count else "Manage" }}</a>
+  </div>
+  <p class="hint-line">Add chores, approve finished ones, and set what they pay.</p>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Money</h2>
+    <a class="btn" href="/portal/money">Open</a>
+  </div>
+  <p class="hint-line">Balances, payouts, bonuses and savings goals.</p>
 </section>
 {% endblock %}

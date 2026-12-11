@@ -171,11 +171,11 @@ Two layouts from one app:
 
 ## Build order
 
-1. Project skeleton: FastAPI app, SQLite, migrations, a placeholder wall page.
-2. Members, parent passcodes, parent portal.
-3. Calendar views (local events first).
-4. Two-way Google Calendar sync.
-5. Chores, approval, dollar ledger, savings goal.
+1. Project skeleton: FastAPI app, SQLite, migrations, a placeholder wall page. (done)
+2. Members, parent passcodes, parent portal. (done)
+3. Calendar views (local events first). (done)
+4. Two-way Google Calendar sync. (done)
+5. Chores, approval, dollar ledger, savings goal. (done)
 6. Grocery list + phone layout.
 7. Pi deployment, night mode, backups, polish.
 

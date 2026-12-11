@@ -1,27 +1,13 @@
 {% extends "base.html" %}
 {% from "_macros.html" import avatar %}
 {% from "_event_macros.html" import event_item %}
+{% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
 {% block title %}{{ household.name }}{% endblock %}
 {% block body_class %}wall{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
 
 {% block content %}
-<header class="wall-header">
-  <div>
-    <div class="household">{{ household.name }}</div>
-    {% if members %}
-    <ul class="member-chips" aria-label="Family members">
-      {% for m in members %}
-      <li class="member-chip">{{ avatar(m, "sm") }}<span>{{ m.name }}</span></li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-  </div>
-  <div class="clock" data-timezone="{{ household.timezone }}">
-    <div class="clock-time" id="clock-time">--:--</div>
-    <div class="clock-date" id="clock-date"></div>
-  </div>
-</header>
+{{ wall_header(household, members) }}
 
 <div class="week-bar">
   <div class="actions">
@@ -51,16 +37,7 @@
   {% endfor %}
 </main>
 
-<nav class="wall-nav" aria-label="Sections">
-  <a class="nav-btn active" href="/">Calendar</a>
-  <span class="nav-btn disabled" title="Coming soon">Chores</span>
-  <span class="nav-btn disabled" title="Coming soon">Lists</span>
-  <a class="nav-btn parent" href="{{ '/portal' if members else '/setup' }}">&#128274; Parents</a>
-</nav>
+{{ wall_nav('calendar', members) }}
 {% endblock %}
 
-{% block scripts %}
-<script src="{{ static_url('js/clock.js') }}"></script>
-<script src="{{ static_url('js/page.js') }}"></script>
-<script src="{{ static_url('js/refresh.js') }}"></script>
-{% endblock %}
+{% block scripts %}{{ wall_scripts() }}{% endblock %}

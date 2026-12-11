@@ -1,0 +1,36 @@
+{# Shared pieces of the wall screens (Calendar, Chores). #}
+{% from "_macros.html" import avatar %}
+
+{% macro wall_header(household, members) -%}
+<header class="wall-header">
+  <div>
+    <div class="household">{{ household.name }}</div>
+    {% if members %}
+    <ul class="member-chips" aria-label="Family members">
+      {% for m in members %}
+      <li class="member-chip">{{ avatar(m, "sm") }}<span>{{ m.name }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  <div class="clock" data-timezone="{{ household.timezone }}">
+    <div class="clock-time" id="clock-time">--:--</div>
+    <div class="clock-date" id="clock-date"></div>
+  </div>
+</header>
+{%- endmacro %}
+
+{% macro wall_nav(active, members) -%}
+<nav class="wall-nav" aria-label="Sections">
+  <a class="nav-btn{% if active == 'calendar' %} active{% endif %}" href="/">Calendar</a>
+  <a class="nav-btn{% if active == 'chores' %} active{% endif %}" href="/chores">Chores</a>
+  <span class="nav-btn disabled" title="Coming soon">Lists</span>
+  <a class="nav-btn parent" href="{{ '/portal' if members else '/setup' }}">&#128274; Parents</a>
+</nav>
+{%- endmacro %}
+
+{% macro wall_scripts() -%}
+<script src="{{ static_url('js/clock.js') }}"></script>
+<script src="{{ static_url('js/page.js') }}"></script>
+<script src="{{ static_url('js/refresh.js') }}"></script>
+{%- endmacro %}

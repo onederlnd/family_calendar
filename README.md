@@ -50,6 +50,20 @@ Two-way sync with family members' Google calendars. Setup (about 10 minutes, onc
 - Google tokens are encrypted in the database with a key in `data/secret.key`.
 - What the app does with Google data: [PRIVACY.md](PRIVACY.md).
 
+## Chores and money
+
+- Parents add chores under **Parents → Chores**: what it pays (or nothing), who it's for
+  (one person, or **Anyone** for an open job), and when (every day, some weekdays, or once).
+- The wall's **Chores** screen shows each kid's chores for today, their balance and their
+  savings goal. Kids tap **Mark done**; for an open job they tap who did it. Tapping again
+  undoes it until a parent has looked at it.
+- A parent approves (or sends back) finished chores under **Parents → Chores**. Money is
+  added to the kid's balance only when approved, at the amount the chore paid that day.
+- One-time chores stay on the wall until done.
+- **Parents → Money** shows balances and history. The app doesn't move money: pay kids
+  however you like, then **Record payout** so the balance goes down. Bonuses, corrections
+  and a savings goal per kid are there too.
+
 ## First run and the parent portal
 
 On a fresh database, tap **Parents** on the wall (or open `/setup`) to create the first
@@ -70,8 +84,10 @@ parent and their passcode. From the parent portal you can add kids and other par
 app/
   main.py         creates the FastAPI app
   routes/         wall.py (week view), events.py (event pages, day view),
-                  portal.py (setup, unlock, members), google.py (Google settings)
+                  portal.py (setup, unlock, members), google.py (Google settings),
+                  chores.py (wall Chores screen), money.py (portal chores, approvals, money)
   agenda.py       calendar logic: events per day, time labels, event form
+  chores.py       chore schedules, approvals, balances, dollar amounts
   google/         Google sign-in, Calendar API client, sync engine, background runner
   crypto.py       encryption for stored Google tokens
   security.py     passcode hashing, lockouts, portal sessions

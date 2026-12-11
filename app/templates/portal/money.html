@@ -1,0 +1,28 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Money{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal">&lsaquo; Parent portal</a>
+<h1>Money</h1>
+<p class="hint-line">What each kid has earned and hasn't been paid yet. The app keeps track only; you pay them yourself (cash, an allowance card, a bank transfer) and record it here.</p>
+
+<section class="card">
+  <ul class="member-list">
+    {% for p in people %}
+    <li>
+      <a class="member-row" href="/portal/money/{{ p.member.id }}">
+        {{ avatar(p.member) }}
+        <span class="member-name">{{ p.member.name }}
+          {% if p.goal %}<span class="hint-line block">Saving for {{ p.goal.name }} ({{ p.goal.target_cents | money }})</span>{% endif %}
+        </span>
+        <span class="balance">{{ p.balance | money }}</span>
+        <span class="chev" aria-hidden="true">&rsaquo;</span>
+      </a>
+    </li>
+    {% else %}
+    <li><p class="hint-line">Add a kid under Family members first.</p></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

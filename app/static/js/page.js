@@ -1,4 +1,4 @@
-// Shared page behavior: on-screen keypad, idle timeout, confirmations, all-day toggle.
+// Shared page behavior: on-screen keypad, idle timeout, confirmations, all-day and chore-schedule toggles.
 (function () {
   // --- Keypad: buttons type into the passcode field (phones can also type directly).
   const pin = document.getElementById("pin-input");
@@ -42,6 +42,17 @@
       if (!confirm(btn.dataset.confirmButton)) e.preventDefault();
     });
   });
+
+  // --- Chore form: show the day picker or date only for the matching schedule.
+  const schedule = document.querySelector("[data-schedule]");
+  if (schedule) {
+    const syncSchedule = () => {
+      const chosen = schedule.querySelector("input:checked")?.value;
+      document.querySelectorAll(".schedule-part").forEach((el) => { el.hidden = el.dataset.for !== chosen; });
+    };
+    schedule.addEventListener("change", syncSchedule);
+    syncSchedule();
+  }
 
   // --- Event form: hide the time fields for all-day events.
   const allDay = document.getElementById("all-day");

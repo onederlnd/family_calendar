@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.chores import pending_approvals
 from app.deps import get_db, is_wall, redirect, render, require_parent
 from app.models import COLOR_VALUES, COLORS, KID, PARENT, Member
 from app.security import (
@@ -181,7 +182,13 @@ def portal_home(
     return render(
         request,
         "portal/home.html",
-        _portal_context(request, parent, members=active_members(db), notice=NOTICES.get(notice or "")),
+        _portal_context(
+            request,
+            parent,
+            members=active_members(db),
+            pending_count=len(pending_approvals(db)),
+            notice=NOTICES.get(notice or ""),
+        ),
     )
 
 

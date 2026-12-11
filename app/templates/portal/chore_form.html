@@ -1,0 +1,71 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% set is_new = chore is none %}
+{% block title %}{{ "Add" if is_new else "Edit" }} chore{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal/chores">&lsaquo; Chores</a>
+<h1>{{ "Add chore" if is_new else values.title or chore.title }}</h1>
+
+<form method="post" action="{{ '/portal/chores/new' if is_new else '/portal/chores/' ~ chore.id }}" class="card form">
+  <label class="field">
+    <span>What needs doing</span>
+    <input type="text" name="title" value="{{ values.title }}" maxlength="100" placeholder="Feed the dog" required {% if is_new %}autofocus{% endif %}>
+    {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
+  </label>
+
+  <label class="field">
+    <span>Pays <span class="optional">(optional)</span></span>
+    <div class="money-input"><span aria-hidden="true">$</span>
+      <input type="text" name="reward" value="{{ values.reward }}" inputmode="decimal" placeholder="0.00" aria-label="Amount in dollars">
+    </div>
+    {% if errors.reward %}<p class="field-error">{{ errors.reward }}</p>{% else %}<p class="hint">Leave empty for a chore that doesn't pay. Money is added once a parent approves.</p>{% endif %}
+  </label>
+
+  <fieldset class="field">
+    <legend>Who</legend>
+    <div class="who-picker">
+      <label class="who-chip"><input type="radio" name="assignee_id" value="" {% if not values.assignee_id %}checked{% endif %}>
+        <span class="who-inner" style="--member-color: var(--accent)"><span class="avatar sm" style="--member-color: var(--accent)">+</span>Anyone</span></label>
+      {% for m in members %}
+      <label class="who-chip"><input type="radio" name="assignee_id" value="{{ m.id }}" {% if values.assignee_id == m.id|string %}checked{% endif %}>
+        <span class="who-inner" style="--member-color: {{ m.color }}">{{ avatar(m, "sm") }}{{ m.name }}</span></label>
+      {% endfor %}
+    </div>
+    {% if errors.assignee_id %}<p class="field-error">{{ errors.assignee_id }}</p>{% else %}<p class="hint">"Anyone" makes it an open job: whoever does it first gets the money.</p>{% endif %}
+  </fieldset>
+
+  <fieldset class="field">
+    <legend>When</legend>
+    <div class="who-picker" data-schedule>
+      {% for value, label in [("daily", "Every day"), ("weekly", "Some days"), ("once", "Just once")] %}
+      <label class="who-chip"><input type="radio" name="schedule" value="{{ value }}" {% if values.schedule == value %}checked{% endif %}>
+        <span class="who-inner pad">{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="who-picker schedule-part" data-for="weekly" {% if values.schedule != "weekly" %}hidden{% endif %}>
+      {% for d in weekdays %}
+      <label class="who-chip"><input type="checkbox" name="weekdays" value="{{ loop.index0 }}" {% if loop.index0|string in values.weekdays %}checked{% endif %}>
+        <span class="who-inner pad">{{ d }}</span></label>
+      {% endfor %}
+    </div>
+    {% if errors.weekdays %}<p class="field-error">{{ errors.weekdays }}</p>{% endif %}
+    <div class="when schedule-part" data-for="once" {% if values.schedule != "once" %}hidden{% endif %}>
+      <input type="date" name="due_date" value="{{ values.due_date }}" aria-label="Day">
+      <p class="hint">It stays on the wall until it's done.</p>
+    </div>
+    {% if errors.due_date %}<p class="field-error">{{ errors.due_date }}</p>{% endif %}
+  </fieldset>
+
+  <div class="actions">
+    <button class="btn primary" type="submit">{{ "Add" if is_new else "Save" }}</button>
+    <a class="btn ghost" href="/portal/chores">Cancel</a>
+  </div>
+</form>
+
+{% if not is_new %}
+<form method="post" action="/portal/chores/{{ chore.id }}/remove" class="danger-zone" data-confirm="Remove “{{ chore.title }}”? Money already earned stays.">
+  <button class="btn danger" type="submit">Remove chore</button>
+</form>
+{% endif %}
+{% endblock %}

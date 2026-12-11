@@ -7,12 +7,13 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app.chores import fmt_money
 from app.config import PROJECT_ROOT, Settings, get_settings
 from app.db import make_engine, make_session_factory
 from app.deps import PortalLocked, redirect
 from app.google.runner import SyncRunner
 from app.migrate import upgrade_database
-from app.routes import events, google, portal, wall
+from app.routes import chores, events, google, money, portal, wall
 from app.services import ensure_household
 
 APP_DIR = PROJECT_ROOT / "app"
@@ -70,6 +71,7 @@ def create_app(settings: Settings | None = None, google_transport: httpx2.BaseTr
     templates = Jinja2Templates(directory=APP_DIR / "templates")
     templates.env.filters["localtime"] = make_localtime_filter(settings.timezone)
     templates.env.globals["static_url"] = static_url
+    templates.env.filters["money"] = fmt_money
     app.state.templates = templates
     app.state.google_http = google_http
     app.state.sync = sync_runner
@@ -83,6 +85,8 @@ def create_app(settings: Settings | None = None, google_transport: httpx2.BaseTr
     app.include_router(portal.router)
     app.include_router(events.router)
     app.include_router(google.router)
+    app.include_router(chores.router)
+    app.include_router(money.router)
     return app
 
 
