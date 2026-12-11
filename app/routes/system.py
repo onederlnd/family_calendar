@@ -1,4 +1,4 @@
-"""Screen (night mode) and backup settings in the parent portal."""
+"""Screen (night mode), backups and updates in the parent portal."""
 
 import re
 
@@ -10,6 +10,7 @@ from app.backup import MANUAL, backup_dir, find_backup, list_backups, make_backu
 from app.deps import get_db, redirect, render, require_parent
 from app.models import Member
 from app.services import bump_version, get_household
+from app.updater import UpdateError
 
 router = APIRouter()
 
@@ -103,3 +104,43 @@ def backup_download(request: Request, name: str, parent: Member = Depends(requir
     if found is None:
         raise HTTPException(404, "Backup not found")
     return FileResponse(found.path, media_type="application/vnd.sqlite3", filename=found.name)
+
+
+# ---------- Updates from GitHub ----------
+
+
+@router.get("/portal/updates")
+def updates_page(request: Request, parent: Member = Depends(require_parent)):
+    updater = request.app.state.updater
+    return render(
+        request,
+        "portal/updates.html",
+        _ctx(request, parent, current=updater.current(), check=updater.last_check, error=None, updater=updater),
+    )
+
+
+@router.post("/portal/updates/check")
+def updates_check(request: Request, parent: Member = Depends(require_parent)):
+    updater = request.app.state.updater
+    try:
+        check, error = updater.check(), None
+    except UpdateError as e:
+        check, error = None, str(e)
+    return render(
+        request,
+        "portal/updates.html",
+        _ctx(request, parent, current=updater.current(), check=check, error=error, updater=updater),
+    )
+
+
+@router.post("/portal/updates/install")
+def updates_install(request: Request, parent: Member = Depends(require_parent)):
+    request.app.state.updater.start_install()
+    return redirect("/portal/updates")
+
+
+@router.get("/portal/updates/status")
+def updates_status(request: Request, parent: Member = Depends(require_parent)):
+    updater = request.app.state.updater
+    current = updater.current()
+    return {"state": updater.state, "message": updater.message, "commit": current.commit if current else None}

@@ -18,6 +18,7 @@ from app.google.runner import SyncRunner
 from app.migrate import upgrade_database
 from app.routes import chores, events, google, lists, money, portal, profile, system, wall
 from app.services import ensure_household
+from app.updater import Updater
 
 APP_DIR = PROJECT_ROOT / "app"
 
@@ -55,8 +56,12 @@ def make_localtime_filter(tz_name: str):
     return localtime
 
 
-def create_app(settings: Settings | None = None, google_transport: httpx2.BaseTransport | None = None) -> FastAPI:
-    """google_transport lets tests stand in a fake Google."""
+def create_app(
+    settings: Settings | None = None,
+    google_transport: httpx2.BaseTransport | None = None,
+    updater: Updater | None = None,
+) -> FastAPI:
+    """google_transport and updater let tests stand in a fake Google and a fake GitHub copy."""
     settings = settings or get_settings()
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
@@ -87,6 +92,7 @@ def create_app(settings: Settings | None = None, google_transport: httpx2.BaseTr
     app.state.templates = templates
     app.state.google_http = google_http
     app.state.sync = sync_runner
+    app.state.updater = updater or Updater(PROJECT_ROOT)
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
     @app.exception_handler(StarletteHTTPException)

@@ -106,6 +106,11 @@ reachable from the internet (no port forwarding on your router).
 
 ## Updating
 
+The easy way: **Parents → Screen, backups and updates → Updates → Check for updates**, then
+**Update now**. The app restarts and the wall reloads by itself.
+
+Or from a terminal:
+
 ```bash
 cd ~/family_calendar
 deploy/pi/update.sh

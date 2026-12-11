@@ -54,6 +54,25 @@
     syncSchedule();
   }
 
+  // --- New event: "Save to" follows who's ticked. One person: their own Google calendar if
+  // they have one. Nobody or several: the family calendar. Stops once someone picks by hand.
+  const saveTo = document.querySelector("select[data-auto-calendar]");
+  if (saveTo) {
+    let pickedByHand = false;
+    saveTo.addEventListener("change", () => (pickedByHand = true));
+    const options = [...saveTo.options];
+    document.querySelectorAll('input[name="member_ids"]').forEach((box) =>
+      box.addEventListener("change", () => {
+        if (pickedByHand) return;
+        const ticked = [...document.querySelectorAll('input[name="member_ids"]:checked')].map((b) => b.value);
+        const own = ticked.length === 1 && options.find((o) => o.dataset.owner === ticked[0]);
+        const family = options.find((o) => "family" in o.dataset);
+        const choice = own || family;
+        if (choice) saveTo.value = choice.value;
+      })
+    );
+  }
+
   // --- Event form: hide the time fields for all-day events.
   const allDay = document.getElementById("all-day");
   if (allDay) {

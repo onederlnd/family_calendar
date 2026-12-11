@@ -41,7 +41,7 @@
     </div>
 
     <table class="cal-table">
-      <thead><tr><th>Show</th><th>Calendar</th><th>Whose</th><th>New events</th></tr></thead>
+      <thead><tr><th>Show</th><th>Calendar</th><th>Whose</th><th>Family events</th></tr></thead>
       <tbody>
       {% for cal in account.calendars %}
       <tr>
@@ -60,7 +60,7 @@
         <td>
           {% if cal.writable %}
           <input type="radio" class="big-check" name="default_calendar" value="{{ cal.id }}" {% if cal.is_default %}checked{% endif %}
-                 aria-label="Save new events to {{ cal.name }}">
+                 aria-label="Save whole-family events to {{ cal.name }}">
           {% endif %}
         </td>
       </tr>
@@ -69,9 +69,12 @@
     </table>
   </section>
   {% endfor %}
-  <p class="hint">“Whose” colors that calendar's events with the person's color.
-     “New events” is where events added on the wall are saved, unless you pick another
-     calendar when adding one.</p>
+  <p class="hint">“Whose” colors that calendar's events with the person's color and puts them on
+     that person's profile. Choose <strong>Everyone</strong> for a shared calendar: its events
+     show on everyone's profile.<br>
+     “Family events” is where events for the whole family (nobody ticked) are saved when added
+     on the wall. Events for one person go to that person's own calendar if they have one.
+     Pick a shared calendar, such as one called Family, set to Everyone.</p>
   <div class="actions">
     <button class="btn primary" type="submit">Save calendar settings</button>
     <button class="btn" type="submit" formaction="/portal/google/sync">Sync now</button>

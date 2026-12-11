@@ -237,3 +237,12 @@ def test_member_pages_need_unlock(client, settings):
                         ("get", "/portal/members/1"), ("post", "/portal/members/1/remove")]:
         resp = getattr(client, method)(url, follow_redirects=False)
         assert resp.headers["location"] == "/portal/unlock", url
+
+
+def test_yellow_is_a_member_color(client, settings):
+    setup_parent(client)
+    resp = client.post("/portal/members/new", data={"name": "Sunny", "role": "kid", "color": "#eab308"},
+                       follow_redirects=False)
+    assert resp.status_code == 303
+    assert ("Sunny", "kid") in [(r[1], r[2]) for r in member_rows(settings)]
+    assert "Yellow" in client.get("/portal/members/new?role=kid").text

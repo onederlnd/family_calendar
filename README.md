@@ -39,6 +39,12 @@ device mode with a custom size such as 1280×800 (landscape) or 800×1280 (portr
 
 ## Google Calendar sync
 
+Whole-family events belong on a shared calendar (for example one called "Family"): in
+**Parents → Google Calendar**, turn it on, set **Whose** to **Everyone**, and pick it under
+**Family events**. When adding an event, **Save to** follows who's ticked: nobody (or
+several people) means the family calendar; one person means their own calendar, if they
+have one.
+
 Two-way sync with family members' Google calendars. Setup (about 10 minutes, once) is in
 [docs/google-setup.md](docs/google-setup.md). In short: create a Google OAuth client, put
 `FC_GOOGLE_CLIENT_ID` and `FC_GOOGLE_CLIENT_SECRET` in `.env`, then connect accounts under
@@ -98,6 +104,9 @@ updates to the newest version.
 - **Backups**: a copy of the database every night (last 14 kept) and before every upgrade,
   in `data/backups/`. Parents can make and download one from the portal.
   `uv run python -m app.backup` makes one by hand.
+- **Updates** (**Parents → Updates**): checks GitHub for a newer version and installs it.
+  It only fast-forwards `main` and refuses if this copy has its own changes. On the Pi the
+  app restarts by itself; elsewhere, restart it. The database is backed up first.
 - The wall is the browser that opened `/?kiosk=1` once (the Pi does this). It hides the
   mouse pointer, uses night mode and has a short portal timeout. `/?kiosk=0` undoes it.
 
@@ -129,6 +138,7 @@ app/
   chores.py       chore schedules, approvals, balances, dollar amounts
   lists.py        shared lists: adding without duplicates, checking off
   backup.py       database backups (nightly, before upgrades, on demand)
+  updater.py      updating from GitHub (Parents → Updates)
   google/         Google sign-in, Calendar API client, sync engine, background runner
   crypto.py       encryption for stored Google tokens
   security.py     passcode hashing, lockouts, portal sessions

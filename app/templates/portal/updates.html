@@ -1,0 +1,83 @@
+{% extends "portal/_layout.html" %}
+{% block title %}Updates{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal">&lsaquo; Parent portal</a>
+<h1>Updates</h1>
+
+<section class="card">
+  <h2>This version</h2>
+  {% if current %}
+  <p class="hint-line">{{ current.subject }} <span class="tag">{{ current.commit }} · {{ current.date }}</span></p>
+  {% else %}
+  <p class="hint-line">Unknown: this copy wasn't downloaded with git.</p>
+  {% endif %}
+</section>
+
+{% if updater.state == "running" %}
+<section class="card" id="update-progress" data-running>
+  <h2>Updating…</h2>
+  <p class="hint-line" id="update-message">{{ updater.message }}</p>
+  <p class="hint-line">Leave this page open. The wall reloads by itself when it's done.</p>
+</section>
+{% elif updater.state in ("done", "failed") and updater.message %}
+<p class="notice {{ 'ok' if updater.state == 'done' else 'error' }}" role="status">{{ updater.message }}</p>
+{% endif %}
+
+{% if updater.state != "running" %}
+<section class="card">
+  <div class="card-head">
+    <h2>Check GitHub for a newer version</h2>
+    <form method="post" action="/portal/updates/check"><button class="btn{% if not check %} primary{% endif %}" type="submit">Check for updates</button></form>
+  </div>
+  {% if error %}
+  <p class="field-error">{{ error }}</p>
+  {% elif check %}
+    {% if not check.new_changes %}
+    <p class="hint-line">You're up to date.</p>
+    {% else %}
+    <p class="hint-line">{{ check.new_changes | length }} change{{ 's' if check.new_changes | length != 1 }} since this version:</p>
+    <ul class="change-list">
+      {% for c in check.new_changes[:20] %}<li>{{ c.subject }} <span class="tag">{{ c.date }}</span></li>{% endfor %}
+    </ul>
+    {% if check.problem %}
+    <p class="field-error">{{ check.problem }}</p>
+    {% else %}
+    <form method="post" action="/portal/updates/install" data-confirm="Update now? The app restarts, which takes about a minute.">
+      <button class="btn primary" type="submit">Update now</button>
+    </form>
+    <p class="hint">Your family's data is backed up automatically before the update changes anything.</p>
+    {% endif %}
+    {% endif %}
+  {% else %}
+  {% if updater.source() %}<p class="hint-line">Updates come from <code>{{ updater.source() }}</code>.</p>{% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+// While updating, follow along; the app may restart, so keep asking until it answers.
+(function () {
+  if (!document.querySelector("[data-running]")) return;
+  const msg = document.getElementById("update-message");
+  async function poll() {
+    try {
+      const r = await fetch("/portal/updates/status", { cache: "no-store" });
+      if (r.redirected) return location.reload(); // portal locked meanwhile: show the keypad
+      if (r.ok) {
+        const s = await r.json();
+        if (s.state !== "running") return location.reload();
+        msg.textContent = s.message;
+      }
+    } catch (e) {
+      msg.textContent = "Restarting…";
+    }
+    setTimeout(poll, 2000);
+  }
+  setTimeout(poll, 1500);
+})();
+</script>
+{% endblock %}

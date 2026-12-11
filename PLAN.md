@@ -182,9 +182,13 @@ Two layouts from one app:
 6. Grocery list + phone layout. (done)
 7. Pi deployment, night mode, backups, polish. (done; untested on real Pi hardware)
 
-## Open questions
+## Decisions made along the way
 
-- Screen orientation: portrait or landscape?
-- Wall events for "the whole family": create a shared "Family" Google calendar, or put them
-  on a parent's calendar?
-- Payouts: record them manually only, or add Venmo/PayPal "pay now" links later?
+- **Screen orientation: landscape** (decided 2026-12-11).
+- **Whole-family events go on a shared "Family" Google calendar** that shows to everyone.
+  In Parents → Google Calendar, turn it on, set "Whose" to Everyone and choose it under
+  "Family events". New events with nobody ticked are saved there; events for one person go
+  to their own calendar if they have one.
+- **Payouts are recorded by hand** for now; no "pay now" buttons yet.
+- **Updates from the parent portal**: Parents → Updates checks GitHub and installs the
+  newest version (fast-forward only), then the Pi restarts the app.

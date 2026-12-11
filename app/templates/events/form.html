@@ -79,9 +79,10 @@
   {% elif calendars %}
   <label class="field">
     <span>Save to</span>
-    <select name="calendar_id">
+    <select name="calendar_id"{% if event is none %} data-auto-calendar{% endif %}>
       {% for c in calendars %}
-      <option value="{{ c.id }}" {% if values.calendar_id == c.id|string %}selected{% endif %}>{{ c.name }} (Google)</option>
+      <option value="{{ c.id }}" data-owner="{{ c.member_id or '' }}"{% if c.is_default %} data-family{% endif %}
+              {% if values.calendar_id == c.id|string %}selected{% endif %}>{{ c.name }} (Google)</option>
       {% endfor %}
       <option value="" {% if not values.calendar_id %}selected{% endif %}>Only on this wall</option>
     </select>
