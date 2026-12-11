@@ -44,7 +44,8 @@ def test_setup_creates_parent_and_unlocks_portal(client, settings):
 
     home = client.get("/portal")
     assert home.status_code == 200
-    assert "Family members" in home.text and "Alex" in home.text
+    assert "Hi Alex" in home.text and "/portal/family" in home.text
+    assert "Alex" in client.get("/portal/family").text
 
     [(_, name, role, passcode_hash, active)] = member_rows(settings)
     assert (name, role, active) == ("Alex", "parent", 1)
@@ -160,7 +161,7 @@ def test_add_kid_and_second_parent(client, settings):
     setup_parent(client)
     resp = client.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE},
                        follow_redirects=False)
-    assert resp.headers["location"] == "/portal?notice=added"
+    assert resp.headers["location"] == "/portal/family?notice=added"
 
     no_code = client.post("/portal/members/new", data={"name": "Jo", "role": "parent", "color": BLUE})
     assert no_code.status_code == 400 and "4 to 8 digits" in no_code.text
@@ -211,10 +212,10 @@ def test_remove_rules(client, settings):
     alex_id, sam_id = member_rows(settings)[0][0], member_rows(settings)[1][0]
 
     me = client.post(f"/portal/members/{alex_id}/remove", follow_redirects=False)
-    assert me.headers["location"] == "/portal?notice=cant_remove_self"
+    assert me.headers["location"] == "/portal/family?notice=cant_remove_self"
 
     kid = client.post(f"/portal/members/{sam_id}/remove", follow_redirects=False)
-    assert kid.headers["location"] == "/portal?notice=removed"
+    assert kid.headers["location"] == "/portal/family?notice=removed"
     assert member_rows(settings)[1][4] == 0  # deactivated, not deleted
     assert "Sam" not in client.get("/").text
     assert client.get(f"/portal/members/{sam_id}").status_code == 404
@@ -246,3 +247,62 @@ def test_yellow_is_a_member_color(client, settings):
     assert resp.status_code == 303
     assert ("Sunny", "kid") in [(r[1], r[2]) for r in member_rows(settings)]
     assert "Yellow" in client.get("/portal/members/new?role=kid").text
+
+
+# ---------- Portal home: "Needs you" and tiles ----------
+
+def test_home_shows_what_needs_you_and_approves_in_place(client, settings):
+    setup_parent(client)
+    assert "All caught up" in client.get("/portal").text
+    client.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    client.post("/portal/chores/new", data={"title": "Feed the dog", "reward": "1.50", "assignee_ids": "2", "schedule": "daily"})
+    client.get("/chores")
+    client.post("/chores/1/done")
+
+    html = " ".join(client.get("/portal").text.split())
+    assert "Needs you" in html and "<strong>Sam</strong> did <strong>Feed the dog</strong>" in html
+    assert "1 chore · 1 to approve" in html  # the Chores tile
+    resp = client.post("/portal/approvals/1/approve", data={"next": "/portal"}, follow_redirects=False)
+    assert resp.headers["location"] == "/portal?notice=approved"  # back home, not to the Chores page
+    html = client.get("/portal?notice=approved").text
+    assert "All caught up" in html and "$1.50 saved up in total" in html
+
+
+def test_approvals_only_return_to_portal_pages(client, settings):
+    setup_parent(client)
+    client.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    client.post("/portal/chores/new", data={"title": "Feed the dog", "reward": "1", "assignee_ids": "2", "schedule": "daily"})
+    client.get("/chores")
+    client.post("/chores/1/done")
+    resp = client.post("/portal/approvals/1/send-back", data={"next": "https://example.com/"}, follow_redirects=False)
+    assert resp.headers["location"] == "/portal/chores?notice=sent_back"
+    client.post("/chores/1/done")
+    resp = client.post("/portal/approvals/approve-all", data={"next": "/portal"}, follow_redirects=False)
+    assert resp.headers["location"] == "/portal?notice=approved_all"
+
+
+def test_home_asks_to_fix_google(client, settings):
+    from app.models import GoogleAccount
+    setup_parent(client)
+    with client.app.state.session_factory() as db:
+        db.add(GoogleAccount(household_id=1, member_id=1, email="alex@example.invalid", refresh_token_enc="x", status="reconnect"))
+        db.commit()
+    html = client.get("/portal").text
+    assert "needs alex@example.invalid to sign in again" in html and 'href="/portal/google">Fix' in html
+    assert "tile warn" in html
+
+
+def test_new_portal_pages(client, settings):
+    setup_parent(client)
+    html = client.get("/portal").text
+    for href in ["/portal/family", "/portal/chores", "/portal/routines", "/portal/money", "/portal/google",
+                 "/portal/lists", "/portal/screen", "/portal/app"]:
+        assert f'href="{href}"' in html, href
+        assert client.get(href).status_code == 200, href
+    assert "Add kid" in client.get("/portal/family").text
+    app_page = client.get("/portal/app").text
+    assert 'href="/portal/updates"' in app_page and 'href="/portal/backups"' in app_page
+    assert 'href="/portal/weather"' in client.get("/portal/screen").text
+    client.post("/portal/lock")
+    for href in ["/portal/family", "/portal/app"]:
+        assert client.get(href, follow_redirects=False).headers["location"].startswith("/portal/unlock")

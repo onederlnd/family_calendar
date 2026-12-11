@@ -231,7 +231,7 @@ body.portal { min-height: 100%; }
 .portal-who { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; }
 .portal-who form { margin: 0 0 0 0.5rem; }
 
-.portal-main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+.portal-main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
 .portal-main.narrow { max-width: 30rem; }
 .portal-main.center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
 .portal-main h1 { margin: 0.5rem 0; font-size: 1.8rem; }
@@ -785,3 +785,53 @@ html.kiosk body { -webkit-touch-callout: none; }
 .avatar-img { width: 92%; height: 92%; display: block; }
 .pic-dot img { width: 44px; height: 44px; display: block; }
 .claim-btn .avatar-img { width: 90%; height: 90%; margin: auto; }
+
+/* ---------- Parent portal home ---------- */
+
+.portal-hello { font-size: 2rem; margin: 0.25rem 0 1rem !important; }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+
+/* "Needs you": everything waiting on a parent, handled right here. */
+.needs { background: #fff1d6; border-radius: var(--radius); padding: 1rem 1.1rem; margin-bottom: 1.25rem; }
+.needs .card-head { margin-bottom: 0.4rem; }
+.needs h2 { margin: 0; font-size: 1.2rem; }
+.needs-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem;
+  border-radius: 999px; background: #b45309; color: #fff; font-size: 0.85rem; padding: 0 0.4rem; vertical-align: 2px;
+}
+.needs-list { list-style: none; margin: 0; padding: 0; }
+.need-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; flex-wrap: wrap; }
+.need-row + .need-row { border-top: 1px solid #f3dfb8; }
+.need-row form { margin: 0; }
+.need-row > a:first-child { text-decoration: none; }
+.need-text { flex: 1; min-width: 12rem; display: flex; flex-direction: column; line-height: 1.3; }
+.need-sub { color: var(--muted); font-size: 0.85rem; font-weight: 600; margin-top: 0.1rem; }
+.need-icon { font-size: 1.6rem; width: 2.6rem; text-align: center; }
+.all-clear {
+  background: var(--accent-soft); color: var(--accent); font-weight: 700;
+  border-radius: var(--radius); padding: 0.8rem 1.1rem; margin: 0 0 1.25rem;
+}
+
+/* Big section tiles with a live one-line summary. */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.tile, .link-card {
+  background: var(--surface); border-radius: var(--radius); box-shadow: var(--soft-shadow);
+  color: var(--ink); text-decoration: none;
+}
+.tile { display: flex; flex-direction: column; gap: 0.2rem; padding: 1rem 1.05rem; min-height: 7.5rem; }
+.tile:active, .link-card:active { background: var(--accent-soft); }
+.tile.warn { box-shadow: inset 0 0 0 2px #f0b65a, var(--soft-shadow); }
+.tile-icon { font-size: 1.7rem; line-height: 1; margin-bottom: 0.35rem; }
+.tile-name { font-weight: 800; font-size: 1.1rem; }
+.tile-line { color: var(--muted); font-size: 0.88rem; font-weight: 600; line-height: 1.3; }
+.link-card { display: flex; align-items: center; gap: 0.9rem; padding: 1rem 1.1rem; margin-bottom: 0.75rem; }
+.link-card .tile-icon { margin: 0; }
+.link-card-text { flex: 1; display: flex; flex-direction: column; }
+
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .tile { min-height: 6.5rem; padding: 0.85rem; }
+  .portal-hello { font-size: 1.6rem; }
+  .need-row .btn { flex: 1; }
+}

@@ -40,7 +40,7 @@ device mode with a custom size such as 1280×800 (landscape) or 800×1280 (portr
 ## Google Calendar sync
 
 Whole-family events belong on a shared calendar (for example one called "Family"): in
-**Parents → Google Calendar**, turn it on, set **Whose** to **Everyone**, and pick it under
+**Parents → Calendars**, turn it on, set **Whose** to **Everyone**, and pick it under
 **Family events**. When adding an event, **Save to** follows who's ticked: nobody (or
 several people) means the family calendar; one person means their own calendar, if they
 have one.
@@ -48,7 +48,7 @@ have one.
 Two-way sync with family members' Google calendars. Setup (about 10 minutes, once) is in
 [docs/google-setup.md](docs/google-setup.md). In short: create a Google OAuth client, put
 `FC_GOOGLE_CLIENT_ID` and `FC_GOOGLE_CLIENT_SECRET` in `.env`, then connect accounts under
-**Parents → Google Calendar**.
+**Parents → Calendars**.
 
 - Syncs every 5 minutes and a few seconds after any change on the wall.
 - Choose which calendars show, whose they are (for colors), and where new events go.
@@ -64,7 +64,8 @@ Two-way sync with family members' Google calendars. Setup (about 10 minutes, onc
   savings goal. Kids tap the round check button next to a chore; for an open job ("Up for
   grabs") they tap who did it. While it waits for a parent the button shows an hourglass, and
   tapping it again undoes it.
-- A parent approves (or sends back) finished chores under **Parents → Chores**. Money is
+- A parent approves (or sends back) finished chores right on the parent portal's home page
+  (in **Needs you**), or under **Parents → Chores**. Money is
   added to the kid's balance only when approved, at the amount the chore paid that day.
 - One-time chores stay on the wall until done.
 - **Parents → Money** shows balances and history. The app doesn't move money: pay kids
@@ -94,7 +95,7 @@ calendar set to that person. Events naming nobody on a shared calendar are "Fami
   birthday the wall shows a banner, a cake by their name and the birthday on the calendar;
   the week before, it says whose birthday is coming up. A picture (an emoji) shows in their
   circle instead of their first letter.
-- **Weather** (**Parents → Weather**): find your town and the wall shows the weather at the
+- **Weather** (**Parents → Wall screen → Weather**): find your town and the wall shows the weather at the
   top ("34° and snowy · Bundle up! Up to 38° today"). It comes from Open-Meteo: free, no
   account, and only the town's map position is sent. Off until a place is picked.
 
@@ -115,12 +116,12 @@ repository, run `deploy/pi/install.sh`, reboot. The Pi then opens the wall full-
 startup, and the server restarts by itself after crashes or power cuts. `deploy/pi/update.sh`
 updates to the newest version.
 
-- **Night mode** (**Parents → Screen and backups**): the wall goes dark with a dim clock
+- **Night mode** (**Parents → Wall screen**): the wall goes dark with a dim clock
   between the times you choose; a tap wakes it. It only affects the wall, not phones.
-- **Backups**: a copy of the database every night (last 14 kept) and before every upgrade,
+- **Backups** (**Parents → App → Backups**): a copy of the database every night (last 14 kept) and before every upgrade,
   in `data/backups/`. Parents can make and download one from the portal.
   `uv run python -m app.backup` makes one by hand.
-- **Updates** (**Parents → Updates**): checks GitHub for a newer version and installs it.
+- **Updates** (**Parents → App → Updates**): checks GitHub for a newer version and installs it.
   It only fast-forwards `main` and refuses if this copy has its own changes. On the Pi the
   app restarts by itself; elsewhere, restart it. The database is backed up first.
 - The wall is the browser that opened `/?kiosk=1` once (the Pi does this). It hides the
@@ -130,6 +131,11 @@ updates to the newest version.
 
 On a fresh database, tap **Parents** on the wall (or open `/setup`) to create the first
 parent and their passcode. From the parent portal you can add kids and other parents.
+
+The portal's home page starts with **Needs you**: finished chores to approve (right there)
+and anything that needs fixing, like a Google account to sign in again. Below are big tiles
+for each section (Family, Chores, Routines, Money, Calendars, Lists, Wall screen, App), each
+with a one-line summary.
 
 - Each parent has their own 4–8 digit passcode, stored only as an Argon2 hash.
 - After 5 wrong tries the keypad locks for 30 seconds, doubling with each further wrong
@@ -158,7 +164,7 @@ app/
   birthdays.py    today's birthdays and the next one coming up
   weather.py      weather from Open-Meteo, kept for 30 minutes
   backup.py       database backups (nightly, before upgrades, on demand)
-  updater.py      updating from GitHub (Parents → Updates)
+  updater.py      updating from GitHub (Parents → App → Updates)
   google/         Google sign-in, Calendar API client, sync engine, background runner
   crypto.py       encryption for stored Google tokens
   security.py     passcode hashing, lockouts, portal sessions

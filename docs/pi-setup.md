@@ -86,10 +86,10 @@ The Pi comes back up showing the calendar.
 ## 6. First run
 
 - **New family:** tap **Parents** on the wall to create the first parent and passcode.
-- **Night mode:** **Parents → Screen and backups → Night mode**. The wall goes dark with a
+- **Night mode:** **Parents → Wall screen**. The wall goes dark with a
   dim clock overnight. Tap to wake it.
 - **Google Calendar:** Google only lets you sign in from `localhost`, which means **on the
-  Pi itself**. Open **Parents → Google Calendar** on the wall and connect from there (plug in
+  Pi itself**. Open **Parents → Calendars** on the wall and connect from there (plug in
   the USB keyboard to type the Google password). Accounts copied over in step 4 are
   already connected.
 
@@ -106,7 +106,7 @@ reachable from the internet (no port forwarding on your router).
 
 ## Updating
 
-The easy way: **Parents → Screen, backups and updates → Updates → Check for updates**, then
+The easy way: **Parents → App → Updates → Check for updates**, then
 **Update now**. The app restarts and the wall reloads by itself.
 
 Or from a terminal:
@@ -123,7 +123,7 @@ before any upgrade. The wall reloads by itself.
 
 - A copy of the database is made every night around 3 AM (the last 14 are kept), and
   before every update. They're in `~/family_calendar/data/backups/`.
-- **Parents → Screen and backups → Backups** lists them, makes one on demand, and lets you
+- **Parents → App → Backups** lists them, makes one on demand, and lets you
   download one. Now and then, download one and keep it off the Pi (an SD card can fail).
 - Backups don't include `data/secret.key` or `.env`. Keep copies of those somewhere safe
   too. Without `secret.key`, a restored backup works fine but Google accounts need to be

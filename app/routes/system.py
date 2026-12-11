@@ -42,7 +42,8 @@ def screen_page(
 ):
     h = get_household(db)
     values = {"enabled": h.night_enabled, "start": h.night_start, "end": h.night_end}
-    return render(request, "portal/screen.html", _ctx(request, parent, values=values, errors={}, notice=NOTICES.get(notice or "")))
+    return render(request, "portal/screen.html",
+                  _ctx(request, parent, household=h, values=values, errors={}, notice=NOTICES.get(notice or "")))
 
 
 @router.post("/portal/screen")
@@ -62,7 +63,8 @@ def screen_save(
     if not errors and values["start"] == values["end"]:
         errors["end"] = "Pick a different time from the start."
     if errors:
-        return render(request, "portal/screen.html", _ctx(request, parent, values=values, errors=errors, notice=None), 400)
+        return render(request, "portal/screen.html",
+                      _ctx(request, parent, household=get_household(db), values=values, errors=errors, notice=None), 400)
     h = get_household(db)
     h.night_enabled, h.night_start, h.night_end = values["enabled"], values["start"], values["end"]
     bump_version(db)
@@ -71,6 +73,14 @@ def screen_save(
 
 
 # ---------- Backups ----------
+
+
+@router.get("/portal/app")
+def app_page(request: Request, parent: Member = Depends(require_parent)):
+    """Backups and updates together."""
+    backups = list_backups(backup_dir(request.app.state.settings))
+    return render(request, "portal/app.html",
+                  _ctx(request, parent, latest=backups[0] if backups else None, current=request.app.state.updater.current()))
 
 
 @router.get("/portal/backups")

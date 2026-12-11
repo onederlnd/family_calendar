@@ -3,79 +3,61 @@
 {% block title %}Parent portal{% endblock %}
 
 {% block portal %}
+<h1 class="portal-hello">Hi {{ parent.name }}</h1>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
-<section class="card">
+{% set count = needs.approvals | length + needs.reconnect | length %}
+{% if count %}
+<section class="needs" aria-labelledby="needs-title">
   <div class="card-head">
-    <h2>Family members</h2>
-    <div class="actions">
-      <a class="btn" href="/portal/members/new?role=kid">Add kid</a>
-      <a class="btn" href="/portal/members/new?role=parent">Add parent</a>
-    </div>
+    <h2 id="needs-title">Needs you <span class="needs-count">{{ count }}</span></h2>
+    {% if needs.approvals | length > 1 %}
+    <form method="post" action="/portal/approvals/approve-all">
+      <input type="hidden" name="next" value="/portal">
+      <button class="btn primary" type="submit">Approve all</button>
+    </form>
+    {% endif %}
   </div>
-  <ul class="member-list">
-    {% for m in members %}
-    <li>
-      <a class="member-row" href="/portal/members/{{ m.id }}">
-        {{ avatar(m) }}
-        <span class="member-name">{{ m.name }}</span>
-        <span class="tag">{{ "Parent" if m.is_parent else "Kid" }}</span>
-        <span class="chev" aria-hidden="true">&rsaquo;</span>
-      </a>
+  <ul class="needs-list">
+    {% for inst in needs.approvals %}
+    {% set who = inst.done_by or inst.member %}
+    <li class="need-row">
+      {% if who %}<a href="/portal/money/{{ who.id }}" title="{{ who.name }}'s money">{{ avatar(who) }}</a>{% endif %}
+      <span class="need-text">
+        <span><strong>{{ who.name if who else "Someone" }}</strong> did <strong>{{ inst.chore.title }}</strong></span>
+        <span class="need-sub">{% if inst.reward_cents %}<span class="coin">{{ inst.reward_cents | coin }}</span> · {% endif %}{{ "today" if inst.day == today else inst.day.strftime('%a %b ') ~ inst.day.day }}</span>
+      </span>
+      <form method="post" action="/portal/approvals/{{ inst.id }}/send-back">
+        <input type="hidden" name="next" value="/portal">
+        <button class="btn" type="submit" title="Put it back on their list">Not yet</button>
+      </form>
+      <form method="post" action="/portal/approvals/{{ inst.id }}/approve">
+        <input type="hidden" name="next" value="/portal">
+        <button class="btn primary" type="submit">Approve</button>
+      </form>
+    </li>
+    {% endfor %}
+    {% for a in needs.reconnect %}
+    <li class="need-row">
+      <span class="need-icon" aria-hidden="true">&#9888;&#65039;</span>
+      <span class="need-text"><span><strong>Google</strong> needs {{ a.email }} to sign in again</span>
+        <span class="need-sub">Calendar changes aren't syncing until then.</span></span>
+      <a class="btn primary" href="/portal/google">Fix</a>
     </li>
     {% endfor %}
   </ul>
 </section>
+{% else %}
+<p class="all-clear"><span aria-hidden="true">&#127881;</span> All caught up. Nothing needs you right now.</p>
+{% endif %}
 
-<section class="card">
-  <div class="card-head">
-    <h2>Google Calendar</h2>
-    <a class="btn" href="/portal/google">Manage</a>
-  </div>
-  <p class="hint-line">Connect family members' Google calendars so events sync both ways.</p>
-</section>
-
-<section class="card">
-  <div class="card-head">
-    <h2>Chores{% if pending_count %} <span class="badge">{{ pending_count }} to approve</span>{% endif %}</h2>
-    <a class="btn{% if pending_count %} primary{% endif %}" href="/portal/chores">{{ "Review" if pending_count else "Manage" }}</a>
-  </div>
-  <p class="hint-line">Add chores, approve finished ones, and set what they pay.</p>
-</section>
-
-<section class="card">
-  <div class="card-head">
-    <h2>Routines</h2>
-    <a class="btn" href="/portal/routines">Manage</a>
-  </div>
-  <p class="hint-line">Morning and bedtime checklists, like brushing teeth and packing a bag.</p>
-</section>
-
-<section class="card">
-  <div class="card-head">
-    <h2>Lists</h2>
-    <a class="btn" href="/portal/lists">Manage</a>
-  </div>
-  <p class="hint-line">Groceries, to-dos and any other lists on the wall.</p>
-</section>
-
-<section class="card">
-  <div class="card-head">
-    <h2>Money</h2>
-    <a class="btn" href="/portal/money">Open</a>
-  </div>
-  <p class="hint-line">Balances, payouts, bonuses and savings goals.</p>
-</section>
-<section class="card">
-  <div class="card-head">
-    <h2>Screen, weather, backups and updates</h2>
-    <div class="actions">
-      <a class="btn" href="/portal/weather">Weather</a>
-      <a class="btn" href="/portal/screen">Night mode</a>
-      <a class="btn" href="/portal/backups">Backups</a>
-      <a class="btn" href="/portal/updates">Updates</a>
-    </div>
-  </div>
-  <p class="hint-line">Weather at the top of the wall, when it goes dark at night, copies of your family's data, and updating the app.</p>
-</section>
+<nav class="tiles" aria-label="Parent portal sections">
+  {% for t in tiles %}
+  <a class="tile{% if t.warn %} warn{% endif %}" href="{{ t.href }}">
+    <span class="tile-icon" aria-hidden="true">{{ t.icon }}</span>
+    <span class="tile-name">{{ t.name }}{% if t.badge %} <span class="badge">{{ t.badge }}</span>{% endif %}</span>
+    <span class="tile-line">{{ t.line }}</span>
+  </a>
+  {% endfor %}
+</nav>
 {% endblock %}

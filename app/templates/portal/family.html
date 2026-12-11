@@ -1,0 +1,35 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Family{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal">&lsaquo; Home</a>
+<div class="page-head">
+  <h1>Family</h1>
+  <div class="actions">
+    <a class="btn primary" href="/portal/members/new?role=kid">Add kid</a>
+    <a class="btn" href="/portal/members/new?role=parent">Add parent</a>
+  </div>
+</div>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+<section class="card">
+  <ul class="member-list">
+    {% for m in members %}
+    <li>
+      <a class="member-row" href="/portal/members/{{ m.id }}">
+        {{ avatar(m) }}
+        <span class="member-name">{{ m.name }}
+          <span class="hint-line block">{{ "Parent" if m.is_parent else "Kid" }}{% if m.birthday %} · birthday {{ m.birthday.strftime('%B') }} {{ m.birthday.day }}{% endif %}</span>
+        </span>
+        <span class="chev" aria-hidden="true">&rsaquo;</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if members | length < 2 %}
+  <p class="hint">Add your kids so they get their own chores, routines and calendar color.</p>
+  {% endif %}
+</section>
+<p class="hint-line">Tap someone to change their name, color, picture or birthday (and a parent's passcode).</p>
+{% endblock %}

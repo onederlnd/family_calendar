@@ -1,0 +1,91 @@
+"""What the parent portal's home page shows: what needs a parent now, and a one-line
+summary for each section's tile."""
+
+from datetime import datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.backup import backup_dir, list_backups
+from app.chores import balances, fmt_money, pending_approvals
+from app.models import Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep
+from app.services import active_members, get_household
+from app.timeutil import utcnow
+
+
+def plural(n: int, word: str, many: str | None = None) -> str:
+    return f"{n} {word if n == 1 else (many or word + 's')}"
+
+
+def ago(when: datetime | None, now: datetime) -> str:
+    """"just now", "5 min ago", "3 hours ago", "2 days ago"."""
+    if when is None:
+        return "never"
+    seconds = max(0, (now - when).total_seconds())
+    if seconds < 90:
+        return "just now"
+    if seconds < 3600:
+        return f"{int(seconds // 60)} min ago"
+    if seconds < 86400:
+        return plural(int(seconds // 3600), "hour") + " ago"
+    return plural(int(seconds // 86400), "day") + " ago"
+
+
+def needs_you(db: Session) -> dict:
+    accounts = list(db.scalars(select(GoogleAccount)))
+    return {
+        "approvals": pending_approvals(db),
+        "reconnect": [a for a in accounts if a.status == "reconnect"],
+    }
+
+
+def tiles(db: Session, settings, approvals: int) -> list[dict]:
+    household = get_household(db)
+    members = active_members(db)
+    kids = [m for m in members if not m.is_parent]
+    parents = [m for m in members if m.is_parent]
+    now = utcnow()
+
+    chores = db.scalar(select(func.count()).select_from(Chore).where(Chore.active.is_(True))) or 0
+    steps = db.scalar(select(func.count()).select_from(RoutineStep)) or 0
+    totals = balances(db)
+    owed = sum(v for m, v in ((m, totals.get(m.id, 0)) for m in members) if v > 0)
+
+    accounts = list(db.scalars(select(GoogleAccount)))
+    shown = db.scalar(select(func.count()).select_from(GoogleCalendar).where(GoogleCalendar.enabled.is_(True))) or 0
+    last_sync = max((a.last_synced_at for a in accounts if a.last_synced_at), default=None)
+    if not accounts:
+        calendars = "Not connected yet"
+    else:
+        calendars = f"{plural(shown, 'calendar')} · synced {ago(last_sync, now)}"
+
+    lists = [l.name for l in db.scalars(select(FamilyList).order_by(FamilyList.sort_order, FamilyList.id))]
+    backups = list_backups(backup_dir(settings))
+    if backups:
+        latest = backups[0].created  # local time of the machine that made it
+        days = (datetime.now().date() - latest.date()).days
+        when = "today" if days == 0 else "yesterday" if days == 1 else latest.strftime("%b ") + str(latest.day)
+        app_line = f"Last backup {when}"
+    else:
+        app_line = "Backups and updates"
+
+    screen = [
+        f"Weather for {household.weather_place.split(',')[0]}" if household.weather_place else "Weather off",
+        "night mode on" if household.night_enabled else "night mode off",
+    ]
+
+    return [
+        {"href": "/portal/family", "icon": "👨‍👩‍👧", "name": "Family",
+         "line": f"{plural(len(kids), 'kid')} · {plural(len(parents), 'parent')}"},
+        {"href": "/portal/chores", "icon": "🧹", "name": "Chores", "badge": approvals,
+         "line": plural(chores, "chore") + (f" · {approvals} to approve" if approvals else "")},
+        {"href": "/portal/routines", "icon": "🌅", "name": "Routines",
+         "line": plural(steps, "step") if steps else "Morning and bedtime checklists"},
+        {"href": "/portal/money", "icon": "🪙", "name": "Money",
+         "line": f"{fmt_money(owed)} saved up in total" if owed else "Balances, payouts, goals"},
+        {"href": "/portal/google", "icon": "📅", "name": "Calendars", "line": calendars,
+         "warn": any(a.status == "reconnect" for a in accounts)},
+        {"href": "/portal/lists", "icon": "📝", "name": "Lists", "line": ", ".join(lists[:3]) or "No lists yet"},
+        {"href": "/portal/screen", "icon": "🖼️", "name": "Wall screen", "line": " · ".join(screen)},
+        {"href": "/portal/app", "icon": "⚙️", "name": "App", "line": app_line},
+    ]

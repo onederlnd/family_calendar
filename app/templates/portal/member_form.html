@@ -5,7 +5,7 @@
 {% block title %}{{ "Add" if is_new else "Edit" }} member{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal">&lsaquo; Family members</a>
+<a class="back" href="/portal/family">&lsaquo; Family</a>
 <h1>{% if is_new %}Add {{ "parent" if is_parent_role else "kid" }}{% else %}{{ member.name }}{% endif %}</h1>
 
 <form method="post" action="{{ '/portal/members/new' if is_new else '/portal/members/' ~ member.id }}" class="card form">
@@ -33,7 +33,7 @@
 
   <div class="actions">
     <button class="btn primary" type="submit">{{ "Add" if is_new else "Save" }}</button>
-    <a class="btn ghost" href="/portal">Cancel</a>
+    <a class="btn ghost" href="/portal/family">Cancel</a>
   </div>
 </form>
 

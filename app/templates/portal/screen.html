@@ -1,10 +1,19 @@
 {% extends "portal/_layout.html" %}
-{% block title %}Screen{% endblock %}
+{% block title %}Wall screen{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal">&lsaquo; Parent portal</a>
-<h1>Screen</h1>
+<a class="back" href="/portal">&lsaquo; Home</a>
+<h1>Wall screen</h1>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+<a class="card link-card" href="/portal/weather">
+  <span class="tile-icon" aria-hidden="true">&#9925;</span>
+  <span class="link-card-text">
+    <span class="tile-name">Weather</span>
+    <span class="tile-line">{% if household and household.weather_place %}Showing {{ household.weather_place }}{% else %}Off. Pick your town to show the weather at the top of the wall.{% endif %}</span>
+  </span>
+  <span class="chev" aria-hidden="true">&rsaquo;</span>
+</a>
 
 <form method="post" action="/portal/screen" class="card form">
   <h2>Night mode</h2>

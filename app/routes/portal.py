@@ -1,12 +1,13 @@
 """First-run setup, unlocking the parent portal, and managing family members."""
 
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.chores import pending_approvals
 from app.deps import get_db, is_wall, redirect, render, require_parent
+from app.portal_home import needs_you, tiles
 from app.models import AVATAR_CHOICES, AVATAR_IMAGES, AVATARS, COLOR_VALUES, COLORS, KID, PARENT, Member
 from app.security import (
     SESSION_COOKIE,
@@ -26,7 +27,10 @@ KEYPAD_IDLE_SECONDS = 60  # keypad page returns to the wall if nobody finishes
 
 # Messages shown after a redirect, keyed by ?notice=... (never echo raw query text).
 NOTICES = {
-    "welcome": ("You're all set. Add the rest of your family below.", "ok"),
+    "welcome": ("You're all set. Next, add the rest of your family under Family.", "ok"),
+    "approved": ("Approved.", "ok"),
+    "approved_all": ("All approved.", "ok"),
+    "sent_back": ("Sent back to the chore list.", "ok"),
     "added": ("Member added.", "ok"),
     "saved": ("Changes saved.", "ok"),
     "removed": ("Member removed.", "ok"),
@@ -198,16 +202,29 @@ def _portal_context(request: Request, parent: Member, **extra) -> dict:
 def portal_home(
     request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
 ):
+    waiting = needs_you(db)
     return render(
         request,
         "portal/home.html",
         _portal_context(
             request,
             parent,
-            members=active_members(db),
-            pending_count=len(pending_approvals(db)),
+            needs=waiting,
+            today=datetime.now(ZoneInfo(get_household(db).timezone)).date(),
+            tiles=tiles(db, request.app.state.settings, len(waiting["approvals"])),
             notice=NOTICES.get(notice or ""),
         ),
+    )
+
+
+@router.get("/portal/family")
+def family_page(
+    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    return render(
+        request,
+        "portal/family.html",
+        _portal_context(request, parent, members=active_members(db), notice=NOTICES.get(notice or "")),
     )
 
 
@@ -266,7 +283,7 @@ def member_create(
     db.add(member)
     bump_version(db)
     db.commit()
-    return redirect("/portal?notice=added")
+    return redirect("/portal/family?notice=added")
 
 
 def _member_or_404(db: Session, member_id: int) -> Member:
@@ -337,7 +354,7 @@ def member_update(
         set_passcode(member, code)  # also clears any lockout
     bump_version(db)
     db.commit()
-    return redirect("/portal?notice=saved")
+    return redirect("/portal/family?notice=saved")
 
 
 @router.post("/portal/members/{member_id}/remove")
@@ -346,11 +363,11 @@ def member_remove(
 ):
     member = _member_or_404(db, member_id)
     if member.id == parent.id:
-        return redirect("/portal?notice=cant_remove_self")
+        return redirect("/portal/family?notice=cant_remove_self")
     if member.is_parent and len(active_parents(db)) <= 1:
-        return redirect("/portal?notice=last_parent")
+        return redirect("/portal/family?notice=last_parent")
     member.active = False
     end_member_sessions(db, member.id)
     bump_version(db)
     db.commit()
-    return redirect("/portal?notice=removed")
+    return redirect("/portal/family?notice=removed")

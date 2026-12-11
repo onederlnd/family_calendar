@@ -77,29 +77,39 @@ def _pending_or_404(db: Session, instance_id: int) -> ChoreInstance:
     return inst
 
 
+def _back_with(next_url: str, notice: str):
+    """Back to where the parent tapped (the portal home or the Chores page), with a notice."""
+    page = next_url if next_url in ("/portal", "/portal/chores") else "/portal/chores"
+    return redirect(f"{page}?notice={notice}")
+
+
 @router.post("/portal/approvals/{instance_id}/approve")
-def approve_one(instance_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+def approve_one(
+    instance_id: int, next: str = Form(""), parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
     approve(db, _pending_or_404(db, instance_id), parent)
     bump_version(db)
     db.commit()
-    return redirect("/portal/chores?notice=approved")
+    return _back_with(next, "approved")
 
 
 @router.post("/portal/approvals/{instance_id}/send-back")
-def send_back_one(instance_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+def send_back_one(
+    instance_id: int, next: str = Form(""), parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
     send_back(_pending_or_404(db, instance_id))
     bump_version(db)
     db.commit()
-    return redirect("/portal/chores?notice=sent_back")
+    return _back_with(next, "sent_back")
 
 
 @router.post("/portal/approvals/approve-all")
-def approve_all(parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+def approve_all(next: str = Form(""), parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
     for inst in pending_approvals(db):
         approve(db, inst, parent)
     bump_version(db)
     db.commit()
-    return redirect("/portal/chores?notice=approved_all")
+    return _back_with(next, "approved_all")
 
 
 # ---------- Adding and editing chores ----------

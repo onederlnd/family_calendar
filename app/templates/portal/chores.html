@@ -3,8 +3,11 @@
 {% block title %}Chores{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal">&lsaquo; Parent portal</a>
-<h1>Chores</h1>
+<a class="back" href="/portal">&lsaquo; Home</a>
+<div class="page-head">
+  <h1>Chores</h1>
+  <a class="btn primary" href="/portal/chores/new">Add chore</a>
+</div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
 <section class="card">
@@ -41,15 +44,12 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="hint-line">Nothing to approve. When someone taps "Mark done" on the wall, it shows up here.</p>
+  <p class="hint-line">Nothing to approve. When someone taps a chore's check button on the wall, it shows up here.</p>
   {% endif %}
 </section>
 
 <section class="card">
-  <div class="card-head">
-    <h2>All chores</h2>
-    <a class="btn primary" href="/portal/chores/new">Add chore</a>
-  </div>
+  <h2>All chores</h2>
   {% if chores %}
   <ul class="member-list">
     {% for c in chores %}
@@ -67,7 +67,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="hint-line">No chores yet. Add one, and it appears on the wall's Chores screen on the days it's due.</p>
+  <p class="hint-line">No chores yet. Tap <strong>Add chore</strong>, and it appears on the wall's Chores screen on the days it's due.</p>
   {% endif %}
 </section>
 {% endblock %}
