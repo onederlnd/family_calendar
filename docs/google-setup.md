@@ -45,6 +45,10 @@ Publishing doesn't list the app anywhere. Google just shows a warning screen whe
 connects (see step 6), because the app hasn't been through Google's review. That's normal
 for a personal app. Ignore any "Prepare for verification" prompts.
 
+When someone connects, Google lists what the app asks for: seeing calendars, changing
+events, and creating, renaming and deleting calendars. Leave them all ticked. Without the
+last one everything still syncs, but calendars can't be added or deleted from the app.
+
 **Not ready to publish?** Stay in Testing and add each family member's Google address under
 **Audience → Test users**. Everything works, but connections need renewing every 7 days.
 

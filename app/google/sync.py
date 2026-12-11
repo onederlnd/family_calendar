@@ -155,6 +155,7 @@ def refresh_calendar_list(db: Session, api: GoogleCalendarApi, account: GoogleAc
         color = item.get("backgroundColor") or "#2f6f5e"
         cal.color = color[:7] if color.startswith("#") else "#2f6f5e"
         cal.writable = item.get("accessRole") in ("owner", "writer")
+        cal.is_owner = item.get("accessRole") == "owner"
 
     for google_id, cal in local.items():
         if google_id not in remote:  # calendar deleted or unshared in Google

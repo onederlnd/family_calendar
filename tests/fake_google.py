@@ -12,6 +12,9 @@ def iso(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+MANAGE = "https://www.googleapis.com/auth/calendar.calendars"
+
+
 class FakeGoogle:
     def __init__(self, email="parent@example.com"):
         self.email = email
@@ -25,6 +28,9 @@ class FakeGoogle:
         self.expire_sync_tokens = False
         self.clock: datetime | None = None  # set to control "updated" times
         self.requests: list[tuple[str, str]] = []
+        # What the person allows at sign-in; take out MANAGE to act like an older connection.
+        self.granted = ["openid", "email", "https://www.googleapis.com/auth/calendar.readonly",
+                        "https://www.googleapis.com/auth/calendar.events", MANAGE]
         self._ids = itertools.count(1)
         self.add_calendar("parent@example.com", "Parent", primary=True)
 
@@ -83,6 +89,8 @@ class FakeGoogle:
         parts = [unquote(p) for p in path.removeprefix("/calendar/v3/").split("/")]
         if parts == ["users", "me", "calendarList"]:
             return httpx2.Response(200, json={"items": list(self.calendars.values())})
+        if parts[0] == "calendars" and len(parts) <= 2:
+            return self._calendar(method, parts[1] if len(parts) == 2 else None, request)
         if parts[0] == "calendars" and parts[2] == "events":
             cal_id = parts[1]
             if cal_id not in self.calendars:
@@ -108,12 +116,33 @@ class FakeGoogle:
             if form.get("code") != ["good-code"] or not form.get("code_verifier"):
                 return httpx2.Response(400, json={"error": "invalid_grant"})
             return httpx2.Response(200, json={"access_token": self.access_token, "expires_in": 3600,
-                                              "refresh_token": self.refresh_token})
+                                              "refresh_token": self.refresh_token, "scope": " ".join(self.granted)})
         if grant == "refresh_token":
             if self.revoked or form.get("refresh_token") != [self.refresh_token]:
                 return httpx2.Response(400, json={"error": "invalid_grant"})
             return httpx2.Response(200, json={"access_token": self.access_token, "expires_in": 3600})
         return httpx2.Response(400, json={"error": "unsupported_grant_type"})
+
+    def _calendar(self, method, cal_id, request) -> httpx2.Response:
+        if MANAGE not in self.granted:
+            return httpx2.Response(403, json={"error": {"message": "Request had insufficient authentication scopes."}})
+        if cal_id is None and method == "POST":
+            body = json.loads(request.content)
+            new_id = f"c{next(self._ids)}@group.calendar.google.com"
+            self.add_calendar(new_id, body["summary"], color="#d4537e")
+            return httpx2.Response(200, json={"id": new_id, "summary": body["summary"], "timeZone": body.get("timeZone")})
+        if cal_id not in self.calendars:
+            return httpx2.Response(404, json={"error": {"message": "no calendar"}})
+        if method == "PATCH":
+            self.calendars[cal_id]["summary"] = json.loads(request.content)["summary"]
+            return httpx2.Response(200, json={"id": cal_id, "summary": self.calendars[cal_id]["summary"]})
+        if method == "DELETE":
+            if self.calendars[cal_id]["primary"]:
+                return httpx2.Response(400, json={"error": {"message": "Cannot delete primary calendar."}})
+            del self.calendars[cal_id]
+            del self.events[cal_id]
+            return httpx2.Response(204)
+        return httpx2.Response(404, json={"error": {"message": "unhandled"}})
 
     def _list(self, cal_id, params) -> httpx2.Response:
         token = params.get("syncToken")

@@ -55,6 +55,10 @@ Two-way sync with family members' Google calendars. Setup (about 10 minutes, onc
 
 - Syncs every 5 minutes and a few seconds after any change on the wall.
 - Choose which calendars show, whose they are (for colors), and where new events go.
+- Add a new calendar in Google, or rename or delete one the account owns (**Edit** next to
+  it). Deleting erases it from Google everywhere, so the app warns first; the account's main
+  calendar can't be deleted. Accounts connected before this was added show a **Reconnect**
+  link: sign in once more and allow managing calendars.
 - If an event changes in both places, the most recent edit wins.
 - Google tokens are encrypted in the database with a key in `data/secret.key`.
 - What the app does with Google data: [PRIVACY.md](PRIVACY.md).

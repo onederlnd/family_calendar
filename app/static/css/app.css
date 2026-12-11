@@ -1124,3 +1124,12 @@ html.kiosk body { -webkit-touch-callout: none; }
   .sticker { overflow: visible; }
   .sticker-body, .chore-pills { overflow: visible; flex: none; min-height: 0; }
 }
+
+/* Google calendars: edit links and reconnect */
+.link-btn {
+  font: inherit; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 0.3rem 0.2rem;
+  text-decoration: underline; cursor: pointer;
+}
+.cal-edit { margin-left: 0.5rem; font-weight: 700; font-size: 0.9rem; color: var(--accent); }
+.danger-zone { border: 2px solid #f3c2c2; }
+.danger-zone h2 { color: #a32d2d; }

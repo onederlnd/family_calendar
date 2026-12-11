@@ -371,6 +371,100 @@ def test_disconnect_removes_account_and_events(gclient, gsettings, google):
 def test_google_pages_need_unlock(gclient):
     gclient.post("/portal/lock")
     for method, url in [("get", "/portal/google"), ("post", "/portal/google/sync"),
-                        ("post", "/portal/google/calendars"), ("post", "/portal/google/accounts/1/remove")]:
+                        ("post", "/portal/google/calendars"), ("post", "/portal/google/accounts/1/remove"),
+                        ("post", "/portal/google/accounts/1/reconnect"), ("post", "/portal/google/calendars/new"),
+                        ("get", "/portal/google/calendars/1"), ("post", "/portal/google/calendars/1/rename"),
+                        ("post", "/portal/google/calendars/1/delete")]:
         resp = getattr(gclient, method)(url, follow_redirects=False)
         assert resp.headers["location"] == "/portal/unlock", url
+
+
+# ---------- Creating, renaming and deleting calendars ----------
+
+def test_adding_a_calendar(gclient, gsettings, google):
+    connect(gclient)
+    page = gclient.get("/portal/google").text
+    assert "Add a calendar" in page and "Reconnect" not in page
+    resp = gclient.post("/portal/google/calendars/new", data={"account_id": "1", "name": "  Kids'   sports ", "member_id": "1"},
+                        follow_redirects=False)
+    assert resp.headers["location"] == "/portal/google?notice=cal_added"
+    made = [c for c in google.calendars.values() if c["summary"] == "Kids' sports"]
+    assert len(made) == 1
+    assert rows(gsettings, "SELECT name, enabled, is_owner, writable, member_id, color FROM google_calendar WHERE google_id = ?",
+                made[0]["id"]) == [("Kids' sports", 1, 1, 1, 1, "#d4537e")]
+    # Events added on the wall for it show up after the next sync, like any calendar.
+    google.put_event(made[0]["id"], summary="Soccer", **timed(SOON, "16:00", "17:00"))
+    sync(gclient)
+    assert "Soccer" in week_html(gclient)
+
+
+def test_adding_a_calendar_needs_a_name(gclient, google):
+    connect(gclient)
+    resp = gclient.post("/portal/google/calendars/new", data={"account_id": "1", "name": "   "})
+    assert resp.status_code == 400 and "Give the calendar a name" in resp.text
+    assert len(google.calendars) == 1
+
+
+def test_renaming_and_deleting(gclient, gsettings, google):
+    google.add_calendar("team@group", "Team")
+    google.put_event("team@group", summary="Practice", **timed(SOON, "16:00", "17:00"))
+    connect(gclient)
+    team_id = rows(gsettings, "SELECT id FROM google_calendar WHERE google_id = 'team@group'")[0][0]
+    gclient.post("/portal/google/calendars", data={f"enabled_{team_id}": "1"})
+    sync(gclient)
+    assert f'href="/portal/google/calendars/{team_id}">Edit' in gclient.get("/portal/google").text
+
+    resp = gclient.post(f"/portal/google/calendars/{team_id}/rename", data={"name": "Soccer team"}, follow_redirects=False)
+    assert resp.headers["location"] == "/portal/google?notice=cal_renamed"
+    assert google.calendars["team@group"]["summary"] == "Soccer team"
+    assert rows(gsettings, f"SELECT name FROM google_calendar WHERE id = {team_id}") == [("Soccer team",)]
+
+    page = gclient.get(f"/portal/google/calendars/{team_id}").text
+    assert "can&#39;t be undone" in page or "can't be undone" in page
+    assert "(1 on the wall now)" in page
+    resp = gclient.post(f"/portal/google/calendars/{team_id}/delete", follow_redirects=False)
+    assert resp.headers["location"] == "/portal/google?notice=cal_deleted"
+    assert "team@group" not in google.calendars
+    assert rows(gsettings, f"SELECT count(*) FROM google_calendar WHERE id = {team_id}") == [(0,)]
+    assert rows(gsettings, "SELECT count(*) FROM event WHERE title = 'Practice'") == [(0,)]
+
+
+def test_main_and_shared_calendars_cant_be_deleted(gclient, gsettings, google):
+    google.add_calendar("school@group", "School", role="reader")
+    connect(gclient)
+    primary_id = rows(gsettings, "SELECT id FROM google_calendar WHERE is_primary = 1")[0][0]
+    school_id = rows(gsettings, "SELECT id FROM google_calendar WHERE google_id = 'school@group'")[0][0]
+    page = gclient.get(f"/portal/google/calendars/{primary_id}").text
+    assert "doesn&#39;t allow deleting" in page or "doesn't allow deleting" in page
+    assert gclient.post(f"/portal/google/calendars/{primary_id}/delete").status_code == 404
+    assert gclient.get(f"/portal/google/calendars/{school_id}").status_code == 404  # not theirs to change
+    assert gclient.post(f"/portal/google/calendars/{school_id}/delete").status_code == 404
+    assert PRIMARY in google.calendars and "school@group" in google.calendars
+
+
+def test_older_connections_must_reconnect_to_manage(gclient, gsettings, google):
+    from tests.fake_google import MANAGE
+    google.granted.remove(MANAGE)
+    connect(gclient)
+    page = gclient.get("/portal/google").text
+    assert "Reconnect" in page and 'action="/portal/google/calendars/new"' not in page
+    primary_id = rows(gsettings, "SELECT id FROM google_calendar WHERE is_primary = 1")[0][0]
+    assert gclient.get(f"/portal/google/calendars/{primary_id}").status_code == 404
+    resp = gclient.post("/portal/google/calendars/new", data={"account_id": "1", "name": "Family"})
+    assert resp.status_code == 400 and len(google.calendars) == 1
+
+    resp = gclient.post("/portal/google/accounts/1/reconnect", follow_redirects=False)
+    query = parse_qs(urlparse(resp.headers["location"]).query)
+    assert query["login_hint"] == [PRIMARY] and "calendar.calendars" in query["scope"][0]
+    google.granted.append(MANAGE)
+    gclient.get("/portal/google/callback", params={"state": query["state"][0], "code": "good-code"})
+    assert 'action="/portal/google/calendars/new"' in gclient.get("/portal/google").text
+
+
+def test_google_refusing_shows_the_reason(gclient, gsettings, google):
+    from tests.fake_google import MANAGE
+    connect(gclient)
+    google.granted.remove(MANAGE)  # permission taken back in the Google account since
+    resp = gclient.post("/portal/google/calendars/new", data={"account_id": "1", "name": "Family"})
+    assert resp.status_code == 400 and "Reconnect the account" in resp.text
+    assert rows(gsettings, "SELECT count(*) FROM google_calendar") == [(1,)]

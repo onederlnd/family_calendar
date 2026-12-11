@@ -29,10 +29,15 @@
         <p class="hint-line">
           {% if account.member %}Connected by {{ account.member.name }} · {% endif %}
           {% if account.status == "reconnect" %}<span class="bad">Needs reconnecting</span>
+          <button class="link-btn" type="submit" formaction="/portal/google/accounts/{{ account.id }}/reconnect">Reconnect</button>
           {% elif account.last_synced_at %}Last synced {{ account.last_synced_at | localtime }}
           {% else %}Not synced yet{% endif %}
         </p>
         {% if account.last_error %}<p class="field-error">{{ account.last_error }}</p>{% endif %}
+        {% if account.status != "reconnect" and not can_manage(account.scopes) %}
+        <p class="hint-line">To add, rename or delete calendars from here, sign in to this account once more and allow it.
+          <button class="link-btn" type="submit" formaction="/portal/google/accounts/{{ account.id }}/reconnect">Reconnect</button></p>
+        {% endif %}
       </div>
       <button class="btn danger" type="submit" formaction="/portal/google/accounts/{{ account.id }}/remove"
               data-confirm-button="Disconnect {{ account.email }}? Its events will disappear from the wall (they stay in Google).">
@@ -50,6 +55,7 @@
         <td>
           <span class="cal-dot" style="background: {{ cal.color }}"></span>{{ cal.name }}
           {% if not cal.writable %}<span class="tag">read-only</span>{% endif %}
+          {% if cal.is_owner and can_manage(account.scopes) %}<a class="cal-edit" href="/portal/google/calendars/{{ cal.id }}">Edit</a>{% endif %}
         </td>
         <td>
           <select name="member_{{ cal.id }}" aria-label="Whose calendar is {{ cal.name }}">
@@ -80,6 +86,39 @@
     <button class="btn" type="submit" formaction="/portal/google/sync">Sync now</button>
   </div>
 </form>
+
+<section class="card" id="new-calendar">
+  <h2>Add a calendar</h2>
+  {% set ready = [] %}{% for a in accounts %}{% if can_manage(a.scopes) and a.status != "reconnect" %}{% set _ = ready.append(a) %}{% endif %}{% endfor %}
+  {% if ready %}
+  <p class="hint-line">Makes a new calendar in Google (for example Kids' sports, or Family) and puts it on the wall.</p>
+  <form method="post" action="/portal/google/calendars/new" class="form">
+    {% if new_error %}<p class="field-error" role="alert">{{ new_error }}</p>{% endif %}
+    <label class="field">
+      <span>Name</span>
+      <input type="text" name="name" value="{{ new_values.name }}" maxlength="100" placeholder="Kids' sports" required>
+    </label>
+    {% if ready | length > 1 %}
+    <label class="field">
+      <span>In which Google account</span>
+      <select name="account_id">
+        {% for a in ready %}<option value="{{ a.id }}" {% if new_values.account_id == a.id | string %}selected{% endif %}>{{ a.email }}</option>{% endfor %}
+      </select>
+    </label>
+    {% else %}<input type="hidden" name="account_id" value="{{ ready[0].id }}">{% endif %}
+    <label class="field">
+      <span>Whose</span>
+      <select name="member_id">
+        <option value="">Everyone</option>
+        {% for m in members %}<option value="{{ m.id }}" {% if new_values.member_id == m.id | string %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="actions"><button class="btn primary" type="submit">Add calendar</button></div>
+  </form>
+  {% else %}
+  <p class="hint-line">{% if accounts %}Reconnect an account above (and allow managing calendars) to add calendars from here.{% else %}Connect a Google account first.{% endif %}</p>
+  {% endif %}
+</section>
 {% endif %}
 
 <section class="card">

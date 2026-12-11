@@ -232,6 +232,9 @@ class GoogleAccount(Base):
     status: Mapped[str] = mapped_column(String(20), default="ok")  # ok | reconnect
     last_error: Mapped[str | None] = mapped_column(String(500), default=None)
     last_synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    # What Google allowed at the last sign-in (space-separated); accounts connected before the
+    # app could manage calendars need to reconnect for that.
+    scopes: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     member: Mapped[Member | None] = relationship()
@@ -253,6 +256,8 @@ class GoogleCalendar(Base):
     color: Mapped[str] = mapped_column(String(7), default="#2f6f5e")
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
     writable: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The account owns it, so it can be renamed or deleted (shared calendars can't).
+    is_owner: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     # Only enabled calendars are synced and shown.
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     # New events made on the wall go to the household's default calendar.

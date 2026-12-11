@@ -1,12 +1,13 @@
-"""Parent portal: connect Google accounts, choose calendars, sync now."""
+"""Parent portal: connect Google accounts, choose calendars, sync now, and create, rename or
+delete calendars in Google."""
 
 import json
 import secrets
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.crypto import InvalidToken, fernet_for
@@ -14,7 +15,7 @@ from app.deps import get_db, redirect, render, require_parent
 from app.google import oauth
 from app.google.errors import GoogleError
 from app.google.sync import api_for, refresh_calendar_list, remove_calendar_events
-from app.models import GoogleAccount, GoogleCalendar, Member
+from app.models import Event, GoogleAccount, GoogleCalendar, Member
 from app.services import active_members, bump_version, get_active_member, get_household
 from app.timeutil import utcnow
 
@@ -30,17 +31,19 @@ NOTICES = {
     "synced": ("Synced with Google.", "ok"),
     "sync_problem": ("Sync finished with problems. See the account below.", "error"),
     "not_configured": ("Google sign-in isn't set up yet. See the steps below.", "error"),
+    "cal_added": ("Calendar added in Google. It's on the wall now.", "ok"),
+    "cal_renamed": ("Calendar renamed.", "ok"),
+    "cal_deleted": ("Calendar deleted from Google.", "ok"),
 }
+MAX_CALENDAR_NAME = 100
 
 
 def _all_calendars(db: Session) -> list[GoogleCalendar]:
     return list(db.scalars(select(GoogleCalendar)))
 
 
-@router.get("/portal/google")
-def google_settings(
-    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
-):
+def _settings_page(request: Request, db: Session, parent: Member, notice=None, new_values=None, new_error=None,
+                   status_code=200):
     settings = request.app.state.settings
     accounts = list(db.scalars(select(GoogleAccount).order_by(GoogleAccount.id)))
     return render(
@@ -49,28 +52,52 @@ def google_settings(
         {
             "parent": parent,
             "idle_seconds": request.state.idle_seconds,
-            "notice": NOTICES.get(notice or ""),
+            "notice": notice,
             "configured": settings.google_configured,
             "redirect_uri": oauth.redirect_uri(settings),
             "accounts": accounts,
             "members": active_members(db),
+            "can_manage": oauth.can_manage,
+            "new_values": new_values or {"account_id": "", "name": "", "member_id": ""},
+            "new_error": new_error,
         },
+        status_code=status_code,
     )
+
+
+@router.get("/portal/google")
+def google_settings(
+    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    return _settings_page(request, db, parent, NOTICES.get(notice or ""))
 
 
 @router.post("/portal/google/connect")
 def google_connect(
     request: Request, member_id: str = Form(""), parent: Member = Depends(require_parent), db: Session = Depends(get_db)
 ):
+    member = get_active_member(db, int(member_id)) if member_id.isdigit() else None
+    return _sign_in(request, member)
+
+
+@router.post("/portal/google/accounts/{account_id}/reconnect")
+def google_reconnect(
+    request: Request, account_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    """Sign in to an account again: after Google asks it to, or to allow managing calendars."""
+    account = db.get(GoogleAccount, account_id)
+    return _sign_in(request, account.member if account else None, account.email if account else None)
+
+
+def _sign_in(request: Request, member: Member | None, login_hint: str | None = None):
     settings = request.app.state.settings
     if not settings.google_configured:
         return redirect("/portal/google?notice=not_configured")
-    member = get_active_member(db, int(member_id)) if member_id.isdigit() else None
 
     state = secrets.token_urlsafe(24)
     verifier, challenge = oauth.new_pkce()
     payload = json.dumps({"state": state, "verifier": verifier, "member_id": member.id if member else None})
-    response = RedirectResponse(oauth.authorization_url(settings, state, challenge), status_code=303)
+    response = RedirectResponse(oauth.authorization_url(settings, state, challenge, login_hint), status_code=303)
     # Lax (not Strict) so the browser sends it when Google sends the person back.
     # It's encrypted, so it can't be forged, and only an unlocked parent can get one.
     response.set_cookie(
@@ -145,6 +172,7 @@ def google_callback(
     account.access_token_expires_at = utcnow() + timedelta(seconds=int(tokens.get("expires_in", 3600)))
     account.status = "ok"
     account.last_error = None
+    account.scopes = tokens.get("scope") or None
     db.flush()
 
     try:
@@ -217,6 +245,129 @@ def google_remove_account(
         bump_version(db)
         db.commit()
     return redirect("/portal/google?notice=removed")
+
+
+# ---------- Creating, renaming and deleting calendars in Google ----------
+
+
+def _clean_name(name: str) -> str | None:
+    name = " ".join(name.split())
+    return name if 1 <= len(name) <= MAX_CALENDAR_NAME else None
+
+
+def _api(request: Request, db: Session, account: GoogleAccount):
+    return api_for(db, request.app.state.google_http, request.app.state.settings, account)
+
+
+@router.post("/portal/google/calendars/new")
+def google_calendar_new(
+    request: Request,
+    account_id: str = Form(""),
+    name: str = Form(""),
+    member_id: str = Form(""),
+    parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
+):
+    values = {"account_id": account_id, "name": name, "member_id": member_id}
+    account = db.get(GoogleAccount, int(account_id)) if account_id.isdigit() else None
+    clean = _clean_name(name)
+    error = None
+    if account is None or not oauth.can_manage(account.scopes):
+        error = "Pick an account that's allowed to manage calendars."
+    elif clean is None:
+        error = f"Give the calendar a name (up to {MAX_CALENDAR_NAME} characters)."
+    if error is None:
+        try:
+            created = _api(request, db, account).create_calendar(clean, get_household(db).timezone)
+        except GoogleError as e:
+            error = str(e)
+    if error:
+        db.rollback()
+        return _settings_page(request, db, parent, new_values=values, new_error=error, status_code=400)
+
+    owner = get_active_member(db, int(member_id)) if member_id.isdigit() else None
+    cal = GoogleCalendar(google_id=created["id"], name=clean[:200], is_primary=False, writable=True, is_owner=True,
+                         enabled=True, member_id=owner.id if owner else None)
+    account.calendars.append(cal)
+    try:  # pick up the color Google gave it
+        refresh_calendar_list(db, _api(request, db, account), account)
+    except GoogleError:
+        pass
+    _ensure_default_calendar(db)
+    bump_version(db)
+    db.commit()
+    request.app.state.sync.trigger()
+    return redirect("/portal/google?notice=cal_added")
+
+
+def _managed_calendar_or_404(db: Session, calendar_id: int) -> GoogleCalendar:
+    cal = db.get(GoogleCalendar, calendar_id)
+    if cal is None or not cal.is_owner or not oauth.can_manage(cal.account.scopes):
+        raise HTTPException(404, "Calendar not found")
+    return cal
+
+
+def _calendar_page(request, db, parent, cal, error=None, name=None, status_code=200):
+    events = db.scalar(select(func.count()).select_from(Event).where(Event.calendar_id == cal.id, Event.deleted.is_(False)))
+    return render(
+        request,
+        "portal/google_calendar.html",
+        {"parent": parent, "idle_seconds": request.state.idle_seconds, "cal": cal, "error": error,
+         "name": cal.name if name is None else name, "event_count": events},
+        status_code=status_code,
+    )
+
+
+@router.get("/portal/google/calendars/{calendar_id}")
+def google_calendar_edit(
+    request: Request, calendar_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    return _calendar_page(request, db, parent, _managed_calendar_or_404(db, calendar_id))
+
+
+@router.post("/portal/google/calendars/{calendar_id}/rename")
+def google_calendar_rename(
+    request: Request,
+    calendar_id: int,
+    name: str = Form(""),
+    parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
+):
+    cal = _managed_calendar_or_404(db, calendar_id)
+    clean = _clean_name(name)
+    if clean is None:
+        return _calendar_page(request, db, parent, cal, f"Give the calendar a name (up to {MAX_CALENDAR_NAME} characters).",
+                              name, 400)
+    try:
+        _api(request, db, cal.account).rename_calendar(cal.google_id, clean)
+    except GoogleError as e:
+        db.rollback()
+        return _calendar_page(request, db, parent, cal, str(e), name, 400)
+    cal.name = clean[:200]
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/google?notice=cal_renamed")
+
+
+@router.post("/portal/google/calendars/{calendar_id}/delete")
+def google_calendar_delete(
+    request: Request, calendar_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    cal = _managed_calendar_or_404(db, calendar_id)
+    if cal.is_primary:  # Google doesn't allow deleting someone's main calendar
+        raise HTTPException(404, "Calendar not found")
+    try:
+        _api(request, db, cal.account).delete_calendar(cal.google_id)
+    except GoogleError as e:
+        db.rollback()
+        return _calendar_page(request, db, parent, cal, str(e), status_code=400)
+    remove_calendar_events(db, cal)
+    db.delete(cal)
+    db.flush()
+    _ensure_default_calendar(db)
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/google?notice=cal_deleted")
 
 
 @router.post("/portal/google/sync")

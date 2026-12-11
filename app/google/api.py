@@ -33,6 +33,8 @@ class GoogleCalendarApi:
                 message = resp.json().get("error", {}).get("message", "")
             except ValueError:
                 message = resp.text[:200]
+            if resp.status_code == 403 and "insufficient" in message.lower():
+                raise GoogleError("Google hasn't given this app permission for that. Reconnect the account and allow it.")
             raise GoogleError(f"Google Calendar error {resp.status_code}: {message}")
         return resp.json() if resp.content else {}
 
@@ -48,6 +50,18 @@ class GoogleCalendarApi:
             if not page_token:
                 break
         return items
+
+    def create_calendar(self, name: str, timezone: str) -> dict:
+        return self._check(self._request("POST", "/calendars", json={"summary": name, "timeZone": timezone}))
+
+    def rename_calendar(self, calendar_id: str, name: str) -> dict:
+        return self._check(self._request("PATCH", f"/calendars/{quote(calendar_id, safe='')}", json={"summary": name}))
+
+    def delete_calendar(self, calendar_id: str) -> None:
+        resp = self._request("DELETE", f"/calendars/{quote(calendar_id, safe='')}")
+        if resp.status_code in (404, 410):  # already gone
+            return
+        self._check(resp)
 
     def list_events(self, calendar_id: str, sync_token: str | None) -> tuple[list[dict], str | None]:
         """All events (or, with a sync token, everything changed since). Returns (items, next_sync_token).

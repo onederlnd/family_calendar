@@ -24,7 +24,15 @@ SCOPES = [
     "https://www.googleapis.com/auth/calendar.readonly",
     # Read and change events.
     "https://www.googleapis.com/auth/calendar.events",
+    # Create calendars, and rename or delete them (not their sharing, not other settings).
+    "https://www.googleapis.com/auth/calendar.calendars",
 ]
+MANAGE_SCOPE = "https://www.googleapis.com/auth/calendar.calendars"
+
+
+def can_manage(scopes: str | None) -> bool:
+    """Did Google allow creating, renaming and deleting calendars at the last sign-in?"""
+    return MANAGE_SCOPE in (scopes or "").split()
 
 
 def redirect_uri(settings: Settings) -> str:
@@ -38,7 +46,7 @@ def new_pkce() -> tuple[str, str]:
     return verifier, challenge
 
 
-def authorization_url(settings: Settings, state: str, challenge: str) -> str:
+def authorization_url(settings: Settings, state: str, challenge: str, login_hint: str | None = None) -> str:
     params = {
         "client_id": settings.google_client_id,
         "redirect_uri": redirect_uri(settings),
@@ -51,6 +59,8 @@ def authorization_url(settings: Settings, state: str, challenge: str) -> str:
         "code_challenge": challenge,
         "code_challenge_method": "S256",
     }
+    if login_hint:
+        params["login_hint"] = login_hint  # reconnecting: Google picks that account
     return f"{AUTH_URL}?{urlencode(params)}"
 
 

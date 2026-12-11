@@ -1,0 +1,39 @@
+{% extends "portal/_layout.html" %}
+{% block title %}{{ cal.name }}{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal/google">&lsaquo; Google Calendar</a>
+<h1><span class="cal-dot" style="background: {{ cal.color }}"></span>{{ cal.name }}</h1>
+<p class="hint-line">In {{ cal.account.email }}{% if cal.is_primary %} · this account's main calendar{% endif %}</p>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+
+<form method="post" action="/portal/google/calendars/{{ cal.id }}/rename" class="card form">
+  <h2>Rename</h2>
+  <label class="field">
+    <span>Name</span>
+    <input type="text" name="name" value="{{ name }}" maxlength="100" required>
+    <p class="hint">Changes the name in Google too, on every phone and computer.</p>
+  </label>
+  <div class="actions"><button class="btn primary" type="submit">Save name</button></div>
+</form>
+
+{% if cal.is_primary %}
+<section class="card">
+  <h2>Delete</h2>
+  <p class="hint-line">This is {{ cal.account.email }}'s main calendar, which Google doesn't allow deleting.
+    To take it off the wall, untick <strong>Show</strong> on the Google Calendar page.</p>
+</section>
+{% else %}
+<section class="card danger-zone">
+  <h2>Delete this calendar</h2>
+  <p>This deletes <strong>{{ cal.name }}</strong> from Google, with every event on it
+    {%- if event_count %} ({{ event_count }} on the wall now){% endif %}. It disappears from every phone and
+    computer, for everyone it's shared with, and <strong>can't be undone</strong>.</p>
+  <p class="hint-line">Only want it off the wall? Untick <strong>Show</strong> on the Google Calendar page instead.</p>
+  <form method="post" action="/portal/google/calendars/{{ cal.id }}/delete"
+        data-confirm="Delete “{{ cal.name }}” and all its events from Google, for good? This can't be undone.">
+    <button class="btn danger" type="submit">Delete from Google</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
