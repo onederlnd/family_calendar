@@ -37,3 +37,10 @@ def require_parent(request: Request, db: Session = Depends(get_db)) -> Member:
         raise PortalLocked()
     request.state.idle_seconds = session.idle_minutes * 60
     return session.member
+
+
+def safe_next(value: str | None, default: str = "/") -> str:
+    """Only allow going back to a page on this site."""
+    if value and value.startswith("/") and not value.startswith(("//", "/\\")):
+        return value
+    return default

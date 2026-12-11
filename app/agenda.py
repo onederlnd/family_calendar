@@ -86,6 +86,32 @@ def items_for_day(events: list[Event], d: date, tz: ZoneInfo) -> list[DayItem]:
     return sorted(items, key=lambda i: i.sort_key)
 
 
+def is_for(event: Event, member: Member) -> bool:
+    """The event names this person, or (naming nobody) is on a Google calendar that's theirs."""
+    if event.members:
+        return any(m.id == member.id for m in event.members)
+    return event.calendar is not None and event.calendar.member_id == member.id
+
+
+def is_for_everyone(event: Event) -> bool:
+    """Names nobody and isn't on anyone's own calendar: a whole-family event."""
+    return not event.members and (event.calendar is None or event.calendar.member_id is None)
+
+
+def agenda_for(db: Session, member: Member, first: date, days: int, tz: ZoneInfo) -> list[dict]:
+    """A person's upcoming days (only days with something on), their events plus family events."""
+    today = datetime.now(tz).date()
+    end = first + timedelta(days=days)
+    events = [e for e in events_between(db, first, end, tz) if is_for(e, member) or is_for_everyone(e)]
+    out = []
+    for i in range(days):
+        d = first + timedelta(days=i)
+        items = items_for_day(events, d, tz)
+        if items or d == today:
+            out.append({"date": d, "is_today": d == today, "is_tomorrow": d == today + timedelta(days=1), "items": items})
+    return out
+
+
 def week_of(start: date, tz: ZoneInfo, db: Session) -> list[dict]:
     today = datetime.now(tz).date()
     days = [start + timedelta(days=i) for i in range(7)]

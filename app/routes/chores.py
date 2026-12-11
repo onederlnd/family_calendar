@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.chores import board, mark_done, undo_done
-from app.deps import get_db, is_wall, redirect, render
+from app.deps import get_db, is_wall, redirect, render, safe_next
 from app.models import APPROVED, ChoreInstance, SavingsGoal
 from app.services import active_members, bump_version, get_active_member, get_household
 
@@ -48,26 +48,27 @@ def _instance_or_404(db: Session, instance_id: int) -> ChoreInstance:
 
 
 @router.post("/chores/{instance_id}/done")
-def chore_done(instance_id: int, member_id: str = Form(""), db: Session = Depends(get_db)):
+def chore_done(instance_id: int, member_id: str = Form(""), next: str = Form(""), db: Session = Depends(get_db)):
+    back = safe_next(next, "/chores")
     inst = _instance_or_404(db, instance_id)
     if inst.status == APPROVED:
-        return redirect("/chores")
+        return redirect(back)
     if inst.chore.assignee_id is not None:
         member = inst.chore.assignee  # an assigned chore is always credited to its owner
     else:
         member = get_active_member(db, int(member_id)) if member_id.isdigit() else None
     if member is None or not member.active:
-        return redirect("/chores")
+        return redirect(back)
     mark_done(inst, member)
     bump_version(db)
     db.commit()
-    return redirect("/chores")
+    return redirect(back)
 
 
 @router.post("/chores/{instance_id}/undo")
-def chore_undo(instance_id: int, db: Session = Depends(get_db)):
+def chore_undo(instance_id: int, next: str = Form(""), db: Session = Depends(get_db)):
     inst = _instance_or_404(db, instance_id)
     undo_done(inst)
     bump_version(db)
     db.commit()
-    return redirect("/chores")
+    return redirect(safe_next(next, "/chores"))

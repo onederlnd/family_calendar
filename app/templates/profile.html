@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% from "_chore_macros.html" import chore_card %}
+{% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
+{% block title %}{{ member.name }} · {{ household.name }}{% endblock %}
+{% block body_class %}wall profile{% endblock %}
+{% block body_attrs %}data-version="{{ household.data_version }}" style="--member-color: {{ member.color }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
+
+{% block content %}
+{{ wall_header(household, members, current=member) }}
+
+<div class="week-bar profile-bar">
+  <div class="profile-who">
+    {{ avatar(member, "lg") }}
+    <div>
+      <h1 class="profile-name">{{ member.name }}</h1>
+      {% if show_money %}<span class="profile-balance">{{ balance | money }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="actions">
+    <a class="btn primary" href="/events/new?who={{ member.id }}&next={{ here | urlencode }}">+ Add event</a>
+    <a class="btn" href="/" aria-label="Back to everyone">&times; Everyone</a>
+  </div>
+</div>
+
+{% set has_side = to_approve or chores or open_jobs or goal or not member.is_parent %}
+<main class="profile-board{% if not has_side %} single{% endif %}">
+  <section class="profile-col">
+    <h2>Coming up</h2>
+    <div class="agenda">
+      {% for d in agenda %}
+      <div class="agenda-day{% if d.is_today %} today{% endif %}">
+        <a class="agenda-date" href="/day/{{ d.date.isoformat() }}">
+          {% if d.is_today %}Today{% elif d.is_tomorrow %}Tomorrow{% else %}{{ d.date.strftime('%A') }}{% endif %}
+          <span>{{ d.date.strftime('%b') }} {{ d.date.day }}</span>
+        </a>
+        {% for item in d["items"] %}
+        {% set e = item.event %}
+        <a class="agenda-row{% if not e.members and not (e.calendar and e.calendar.member_id) %} family{% endif %}" href="/events/{{ e.id }}?next={{ here | urlencode }}">
+          <span class="agenda-time">{{ item.label }}</span>
+          <span class="agenda-title">{{ e.title }}</span>
+          {% if not e.members and not (e.calendar and e.calendar.member_id) %}<span class="tag">Family</span>
+          {% elif e.members | length > 1 %}<span class="agenda-with">{% for m in e.members if m.id != member.id %}<span class="dot" style="--member-color: {{ m.color }}" title="{{ m.name }}"></span>{% endfor %}</span>{% endif %}
+        </a>
+        {% else %}
+        <p class="agenda-none">Nothing on today.</p>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      {% if agenda | length == 1 %}
+      <p class="agenda-none">Nothing else in the next two weeks.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if has_side %}
+  <section class="profile-col">
+    {% if to_approve %}
+    <a class="profile-alert" href="/portal/chores">{{ to_approve }} chore{{ 's' if to_approve != 1 }} waiting for approval &rsaquo;</a>
+    {% endif %}
+
+    {% if chores or open_jobs or not member.is_parent %}
+    <h2>Today's chores</h2>
+    <div class="chore-list">
+      {% for inst in chores %}{{ chore_card(inst, [], today, member, back=here) }}{% else %}
+      <p class="agenda-none">No chores today.</p>
+      {% endfor %}
+    </div>
+    {% if open_jobs %}
+    <h2>Open jobs</h2>
+    <div class="chore-list">
+      {% for inst in open_jobs %}{{ chore_card(inst, [], today, None, claimer=member, back=here) }}{% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {% if goal %}
+    {% set pct = [100, [0, (balance * 100 // goal.target_cents) if goal.target_cents else 0] | max] | min %}
+    <h2>Saving for</h2>
+    <div class="goal big">
+      <div class="goal-text"><span>{{ goal.name }}</span><span>{{ balance | money }} / {{ goal.target_cents | money }}</span></div>
+      <div class="goal-bar"><div class="goal-fill" style="width: {{ pct }}%"></div></div>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+</main>
+
+{{ wall_nav('', members) }}
+{% endblock %}
+
+{% block scripts %}{{ wall_scripts() }}{% endblock %}

@@ -17,21 +17,14 @@ from app.agenda import (
     items_for_day,
     parse_event_form,
 )
-from app.deps import get_db, is_wall, redirect, render
+from app.deps import get_db, is_wall, redirect, render, safe_next
 from app.models import Event, GoogleCalendar
-from app.services import active_members, bump_version, get_household
+from app.services import active_members, bump_version, get_active_member, get_household
 from app.timeutil import utcnow
 
 router = APIRouter()
 
 WALL_IDLE_SECONDS = 180  # an abandoned form on the wall goes back to the calendar
-
-
-def safe_next(value: str | None, default: str = "/") -> str:
-    """Only allow going back to a page on this site."""
-    if value and value.startswith("/") and not value.startswith(("//", "/\\")):
-        return value
-    return default
 
 
 def _tz(db: Session) -> ZoneInfo:
@@ -101,7 +94,13 @@ def _form_page(request: Request, db: Session, event: Event | None, values: dict,
 
 
 @router.get("/events/new")
-def event_new(request: Request, day: str | None = None, next: str | None = None, db: Session = Depends(get_db)):
+def event_new(
+    request: Request,
+    day: str | None = None,
+    next: str | None = None,
+    who: int | None = None,
+    db: Session = Depends(get_db),
+):
     tz = _tz(db)
     try:
         d = date.fromisoformat(day) if day else datetime.now(tz).date()
@@ -110,6 +109,13 @@ def event_new(request: Request, day: str | None = None, next: str | None = None,
     values = blank_form_values(d, tz)
     calendars = _writable_calendars(db)
     values["calendar_id"] = str(calendars[0].id) if calendars and calendars[0].is_default else ""
+    person = get_active_member(db, who) if who else None
+    if person is not None:
+        # Adding from someone's profile: tick them, and save to their own Google calendar if they have one.
+        values["member_ids"] = [person.id]
+        own = [c for c in calendars if c.member_id == person.id]
+        if own:
+            values["calendar_id"] = str(own[0].id)
     return _form_page(request, db, None, values, {}, safe_next(next))
 
 

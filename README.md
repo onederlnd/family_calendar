@@ -64,6 +64,18 @@ Two-way sync with family members' Google calendars. Setup (about 10 minutes, onc
   however you like, then **Record payout** so the balance goes down. Bonuses, corrections
   and a savings goal per kid are there too.
 
+## Profiles
+
+Tap anyone's name at the top of the wall (or a kid's name on the Chores screen) to see just
+their things: their events for the next two weeks plus whole-family ones, today's chores
+(and open jobs they can claim), their balance and savings goal. Parents also see how many
+chores are waiting for approval. **+ Add event** there ticks that person and saves to their
+own Google calendar if they have one. Tap the name again, or **× Everyone**, to go back; the
+wall returns to everyone by itself after 3 minutes.
+
+Events count as someone's when they name that person, or name nobody but are on a Google
+calendar set to that person. Events naming nobody on a shared calendar are "Family" events.
+
 ## Lists and phones
 
 - The wall's **Lists** screen starts with **Groceries** and **To-do**. Anyone can add items,
@@ -96,7 +108,7 @@ app/
   routes/         wall.py (week view), events.py (event pages, day view),
                   portal.py (setup, unlock, members), google.py (Google settings),
                   chores.py (wall Chores screen), money.py (portal chores, approvals, money),
-                  lists.py (Lists screen and portal list settings)
+                  lists.py (Lists screen and portal list settings), profile.py (one person's page)
   agenda.py       calendar logic: events per day, time labels, event form
   chores.py       chore schedules, approvals, balances, dollar amounts
   lists.py        shared lists: adding without duplicates, checking off

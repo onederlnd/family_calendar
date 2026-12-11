@@ -582,3 +582,66 @@ details.more summary { cursor: pointer; color: var(--accent); font-weight: 600; 
   .field-row { flex-direction: column; }
   .when input { flex: 1; min-width: 0; }
 }
+
+/* ---------- Profiles (one person's page) ---------- */
+
+a.member-chip { color: inherit; text-decoration: none; min-height: 44px; }
+a.member-chip.is-current { border-color: var(--member-color); background: color-mix(in srgb, var(--member-color) 14%, white); }
+a.chore-col-head { color: inherit; text-decoration: none; }
+
+.profile-bar { align-items: center; }
+.profile-who { display: flex; align-items: center; gap: 0.9rem; }
+.profile .avatar.lg { --size: 3.6rem; font-size: 1.5rem; }
+.profile-name { margin: 0; font-size: 1.8rem; line-height: 1.1; }
+.profile-balance { color: var(--accent); font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+
+.profile-board {
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0.75rem; min-height: 0;
+}
+.profile-col {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  border-top: 6px solid var(--member-color);
+  padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.6rem;
+  min-height: 0; overflow-y: auto;
+}
+.profile-col h2 { margin: 0.25rem 0 0; font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.profile-col .chore-list { overflow: visible; }
+
+.agenda { display: flex; flex-direction: column; gap: 0.6rem; }
+.agenda-day { display: flex; flex-direction: column; }
+.agenda-date {
+  font-weight: 700; color: var(--ink); text-decoration: none;
+  display: flex; gap: 0.5rem; align-items: baseline; padding: 0.2rem 0;
+}
+.agenda-date span { color: var(--muted); font-weight: 400; font-size: 0.9rem; }
+.agenda-day.today .agenda-date { color: var(--member-color); }
+.agenda-row {
+  display: flex; align-items: baseline; gap: 0.8rem; padding: 0.55rem 0.2rem;
+  border-top: 1px solid var(--line); color: inherit; text-decoration: none; min-height: 44px;
+}
+.agenda-time { width: 5.5rem; flex-shrink: 0; color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.agenda-title { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.agenda-row.family .agenda-title { font-weight: 400; }
+.agenda-with { display: inline-flex; gap: 0.2rem; }
+.agenda-none { color: var(--muted); margin: 0; padding: 0.3rem 0.2rem; font-size: 0.95rem; }
+
+.profile-alert {
+  display: block; background: #fde7c7; color: #92400e; font-weight: 600; text-decoration: none;
+  padding: 0.75rem 0.9rem; border-radius: 12px;
+}
+
+@media (max-width: 700px), (max-height: 500px) {
+  /* Phones: names shrink to a row of tappable initials. */
+  .member-chips { display: flex; gap: 0.35rem; margin-top: 0.4rem; }
+  .member-chip span:not(.avatar) { display: none; }
+  a.member-chip { padding: 0.15rem; min-height: 0; }
+  .wall-header { align-items: flex-start; }
+
+  .profile-board { grid-template-columns: minmax(0, 1fr); }
+  .profile-col { overflow: visible; }
+  .profile-col:last-child { order: -1; }  /* chores first: they are what you act on */
+  .profile-name { font-size: 1.4rem; }
+  .profile .avatar.lg { --size: 2.8rem; font-size: 1.2rem; }
+}
+.profile-board.single { grid-template-columns: minmax(0, 1fr); }

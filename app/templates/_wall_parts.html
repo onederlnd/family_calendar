@@ -1,14 +1,15 @@
 {# Shared pieces of the wall screens (Calendar, Chores). #}
 {% from "_macros.html" import avatar %}
 
-{% macro wall_header(household, members) -%}
+{% macro wall_header(household, members, current=None) -%}
 <header class="wall-header">
   <div>
     <div class="household">{{ household.name }}</div>
     {% if members %}
     <ul class="member-chips" aria-label="Family members">
       {% for m in members %}
-      <li class="member-chip">{{ avatar(m, "sm") }}<span>{{ m.name }}</span></li>
+      <li><a class="member-chip{% if current and current.id == m.id %} is-current{% endif %}" href="{{ '/' if current and current.id == m.id else '/people/' ~ m.id }}"
+             style="--member-color: {{ m.color }}" aria-label="{{ m.name }}"{% if current and current.id == m.id %} aria-current="page"{% endif %}>{{ avatar(m, "sm") }}<span>{{ m.name }}</span></a></li>
       {% endfor %}
     </ul>
     {% endif %}
