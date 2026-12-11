@@ -32,7 +32,7 @@ def family(client, settings):
 
 
 def add_chore(client, **fields):
-    data = {"title": "Feed the dog", "reward": "1.50", "assignee_id": "", "schedule": "daily"}
+    data = {"title": "Feed the dog", "reward": "1.50", "assignee_ids": "", "schedule": "daily"}
     data.update(fields)
     return client.post("/portal/chores/new", data=data, follow_redirects=False)
 
@@ -100,10 +100,10 @@ def test_chore_pages_need_the_portal_unlocked(client, settings, family):
 
 
 def test_add_chore_and_it_shows_on_the_wall(client, settings, family):
-    resp = add_chore(client, assignee_id=str(family["Sam"]))
+    resp = add_chore(client, assignee_ids=str(family["Sam"]))
     assert resp.headers["location"] == "/portal/chores?notice=chore_added"
-    assert rows(settings, "SELECT title, reward_cents, assignee_id, schedule FROM chore") == [
-        ("Feed the dog", 150, family["Sam"], "daily")]
+    assert rows(settings, "SELECT title, reward_cents, schedule FROM chore") == [("Feed the dog", 150, "daily")]
+    assert rows(settings, "SELECT member_id FROM chore_member") == [(family["Sam"],)]
     html = client.get("/chores").text
     assert "Feed the dog" in html and "$1.50" in html and "Mark done" in html
 
@@ -126,7 +126,7 @@ def test_weekly_chore_only_on_its_days(client, settings, family):
 
 
 def test_unpaid_chore(client, settings, family):
-    add_chore(client, title="Make bed", reward="", assignee_id=str(family["Kim"]))
+    add_chore(client, title="Make bed", reward="", assignee_ids=str(family["Kim"]))
     client.get("/chores")
     (inst,) = instance_ids(settings, "Make bed")
     client.post(f"/chores/{inst}/done")
@@ -138,7 +138,7 @@ def test_unpaid_chore(client, settings, family):
 # ---------- Doing chores on the wall, approving them ----------
 
 def test_full_flow_done_approve_paid(client, settings, family):
-    add_chore(client, assignee_id=str(family["Sam"]))
+    add_chore(client, assignee_ids=str(family["Sam"]))
     client.post("/portal/lock")  # kids use the wall with the portal locked
     client.get("/chores")
     (inst,) = instance_ids(settings, "Feed the dog")
@@ -166,7 +166,7 @@ def test_full_flow_done_approve_paid(client, settings, family):
 
 
 def test_kid_can_undo_before_approval(client, settings, family):
-    add_chore(client, assignee_id=str(family["Sam"]))
+    add_chore(client, assignee_ids=str(family["Sam"]))
     client.get("/chores")
     (inst,) = instance_ids(settings, "Feed the dog")
     client.post(f"/chores/{inst}/done")
@@ -175,7 +175,7 @@ def test_kid_can_undo_before_approval(client, settings, family):
 
 
 def test_send_back(client, settings, family):
-    add_chore(client, assignee_id=str(family["Sam"]))
+    add_chore(client, assignee_ids=str(family["Sam"]))
     client.get("/chores")
     (inst,) = instance_ids(settings, "Feed the dog")
     client.post(f"/chores/{inst}/done")
@@ -196,7 +196,7 @@ def test_open_job_pays_whoever_did_it(client, settings, family):
 
 
 def test_assigned_chore_always_credits_its_owner(client, settings, family):
-    add_chore(client, assignee_id=str(family["Sam"]))
+    add_chore(client, assignee_ids=str(family["Sam"]))
     client.get("/chores")
     (inst,) = instance_ids(settings, "Feed the dog")
     client.post(f"/chores/{inst}/done", data={"member_id": str(family["Kim"])})
@@ -204,30 +204,30 @@ def test_assigned_chore_always_credits_its_owner(client, settings, family):
 
 
 def test_reward_is_fixed_when_the_day_starts(client, settings, family):
-    add_chore(client, assignee_id=str(family["Sam"]))
+    add_chore(client, assignee_ids=str(family["Sam"]))
     client.get("/chores")
     (inst,) = instance_ids(settings, "Feed the dog")
     client.post(f"/chores/{inst}/done")
     (chore_id,) = rows(settings, "SELECT id FROM chore")[0]
     client.post(f"/portal/chores/{chore_id}", data={"title": "Feed the dog", "reward": "9",
-                                                    "assignee_id": str(family["Sam"]), "schedule": "daily"})
+                                                    "assignee_ids": str(family["Sam"]), "schedule": "daily"})
     client.post("/portal/approvals/approve-all")
     assert balance(settings, family["Sam"]) == 150  # the amount it paid when it was done
 
 
 def test_editing_rebuilds_todays_unfinished_chore(client, settings, family):
-    add_chore(client, assignee_id=str(family["Sam"]))
+    add_chore(client, assignee_ids=str(family["Sam"]))
     client.get("/chores")
     (chore_id,) = rows(settings, "SELECT id FROM chore")[0]
     client.post(f"/portal/chores/{chore_id}", data={"title": "Walk the dog", "reward": "2",
-                                                    "assignee_id": str(family["Kim"]), "schedule": "daily"})
+                                                    "assignee_ids": str(family["Kim"]), "schedule": "daily"})
     html = client.get("/chores").text
     assert "Walk the dog" in html and "$2.00" in html
     assert rows(settings, "SELECT reward_cents FROM chore_instance") == [(200,)]
 
 
 def test_removed_chore_leaves_the_wall_but_keeps_earnings(client, settings, family):
-    add_chore(client, assignee_id=str(family["Sam"]))
+    add_chore(client, assignee_ids=str(family["Sam"]))
     client.get("/chores")
     (inst,) = instance_ids(settings, "Feed the dog")
     client.post(f"/chores/{inst}/done")
@@ -243,8 +243,8 @@ def test_removed_chore_leaves_the_wall_but_keeps_earnings(client, settings, fami
 def test_one_time_chore_carries_over_until_done(client, settings, family):
     yesterday = date.fromordinal(today().toordinal() - 1)
     tomorrow = date.fromordinal(today().toordinal() + 1)
-    add_chore(client, title="Wash car", schedule="once", due_date=yesterday.isoformat(), assignee_id=str(family["Sam"]))
-    add_chore(client, title="Pack bag", schedule="once", due_date=tomorrow.isoformat(), assignee_id=str(family["Sam"]))
+    add_chore(client, title="Wash car", schedule="once", due_date=yesterday.isoformat(), assignee_ids=str(family["Sam"]))
+    add_chore(client, title="Pack bag", schedule="once", due_date=tomorrow.isoformat(), assignee_ids=str(family["Sam"]))
     # Shows even though nobody opened the Chores screen yesterday, marked as from yesterday.
     html = client.get("/chores").text
     assert "Wash car" in html and "from " in html
@@ -318,3 +318,61 @@ def test_savings_goal(client, settings, family):
     assert client.post(f"/portal/money/{sam}/goal", data={"name": "", "target": "x"}).status_code == 400
     client.post(f"/portal/money/{sam}/goal/remove")
     assert rows(settings, "SELECT COUNT(*) FROM savings_goal") == [(0,)]
+
+
+# ---------- Chores for several people ----------
+
+def test_chore_for_several_people_gives_each_their_own(client, settings, family):
+    resp = add_chore(client, title="Tidy room", reward="2", assignee_ids=[str(family["Sam"]), str(family["Kim"])])
+    assert resp.status_code == 303
+    assert sorted(r[0] for r in rows(settings, "SELECT member_id FROM chore_member")) == sorted([family["Sam"], family["Kim"]])
+    html = client.get("/chores").text
+    assert html.count("Tidy room") == 2  # one in Sam's column, one in Kim's
+    ids = dict(rows(settings, "SELECT member_id, id FROM chore_instance"))
+    assert set(ids) == {family["Sam"], family["Kim"]}
+
+    client.post(f"/chores/{ids[family['Sam']]}/done")
+    client.post("/portal/approvals/approve-all")
+    assert balance(settings, family["Sam"]) == 200 and balance(settings, family["Kim"]) == 0  # Kim still to do hers
+    client.post(f"/chores/{ids[family['Kim']]}/done")
+    client.post("/portal/approvals/approve-all")
+    assert balance(settings, family["Kim"]) == 200
+    assert "Sam, Kim" in client.get("/portal/chores").text
+
+
+def test_removing_someone_from_a_chore(client, settings, family):
+    add_chore(client, title="Tidy room", assignee_ids=[str(family["Sam"]), str(family["Kim"])])
+    client.get("/chores")
+    (chore_id,) = rows(settings, "SELECT id FROM chore")[0]
+    form = " ".join(client.get(f"/portal/chores/{chore_id}").text.split())
+    assert f'value="{family["Sam"]}" checked' in form and f'value="{family["Kim"]}" checked' in form
+    client.post(f"/portal/chores/{chore_id}", data={"title": "Tidy room", "reward": "1",
+                                                    "assignee_ids": str(family["Kim"]), "schedule": "daily"})
+    assert rows(settings, "SELECT member_id FROM chore_member") == [(family["Kim"],)]
+    client.get("/chores")
+    assert rows(settings, "SELECT member_id FROM chore_instance") == [(family["Kim"],)]
+
+
+def test_removed_family_member_gets_no_copies(client, settings, family):
+    add_chore(client, title="Tidy room", assignee_ids=[str(family["Sam"]), str(family["Kim"])])
+    client.post(f"/portal/members/{family['Kim']}/remove")
+    client.get("/chores")
+    assert rows(settings, "SELECT member_id FROM chore_instance") == [(family["Sam"],)]
+
+
+def test_bad_people_are_rejected(client, settings, family):
+    resp = add_chore(client, assignee_ids=["999"])
+    assert resp.status_code == 400 and "Pick people from the list" in resp.text
+    assert rows(settings, "SELECT COUNT(*) FROM chore") == [(0,)]
+
+
+def test_one_time_chore_for_two(client, settings, family):
+    yesterday = date.fromordinal(today().toordinal() - 1)
+    add_chore(client, title="Clean garage", schedule="once", due_date=yesterday.isoformat(),
+              assignee_ids=[str(family["Sam"]), str(family["Kim"])])
+    assert client.get("/chores").text.count("Clean garage") == 2
+    ids = dict(rows(settings, "SELECT member_id, id FROM chore_instance"))
+    client.post(f"/chores/{ids[family['Sam']]}/done")
+    client.post("/portal/approvals/approve-all")
+    assert client.get("/chores").text.count("Clean garage") == 1  # Kim's is still waiting
+    assert len(rows(settings, "SELECT id FROM chore_instance")) == 2  # never re-created

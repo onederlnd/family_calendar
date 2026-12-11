@@ -55,9 +55,10 @@
     {% for c in chores %}
     <li>
       <a class="member-row" href="/portal/chores/{{ c.id }}">
-        {% if c.assignee %}{{ avatar(c.assignee) }}{% else %}<span class="avatar" style="--member-color: var(--accent)" aria-hidden="true">+</span>{% endif %}
+        {% if c.assignees %}<span class="avatar-stack">{% for m in c.assignees[:3] %}{{ avatar(m) }}{% endfor %}</span>
+        {% else %}<span class="avatar" style="--member-color: var(--accent)" aria-hidden="true">+</span>{% endif %}
         <span class="member-name">{{ c.title }}
-          <span class="hint-line block">{{ c.assignee.name if c.assignee else "Open job, anyone" }} · {{ schedule_text(c) }}</span>
+          <span class="hint-line block">{{ c.assignees | map(attribute="name") | join(", ") if c.assignees else "Open job, anyone" }} · {{ schedule_text(c) }}</span>
         </span>
         {% if c.reward_cents %}<span class="tag money-tag">{{ c.reward_cents | money }}</span>{% endif %}
         <span class="chev" aria-hidden="true">&rsaquo;</span>

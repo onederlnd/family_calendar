@@ -53,8 +53,8 @@ def chore_done(instance_id: int, member_id: str = Form(""), next: str = Form("")
     inst = _instance_or_404(db, instance_id)
     if inst.status == APPROVED:
         return redirect(back)
-    if inst.chore.assignee_id is not None:
-        member = inst.chore.assignee  # an assigned chore is always credited to its owner
+    if inst.member_id is not None:
+        member = inst.member  # someone's own copy is always credited to them
     else:
         member = get_active_member(db, int(member_id)) if member_id.isdigit() else None
     if member is None or not member.active:

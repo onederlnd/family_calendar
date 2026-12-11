@@ -60,3 +60,31 @@ def test_existing_household_gets_starter_lists(tmp_path):
 
     with sqlite3.connect(db) as conn:
         assert conn.execute("SELECT name FROM family_list ORDER BY sort_order").fetchall() == [("Groceries",), ("To-do",)]
+
+
+def test_existing_chores_keep_their_person(tmp_path):
+    db = tmp_path / "old.db"
+    url = f"sqlite:///{db}"
+    command.upgrade(alembic_config(url), "18884de7d173")  # before chores for several people
+    with sqlite3.connect(db) as conn:
+        conn.executescript("""
+        INSERT INTO household (id,name,timezone,created_at,data_version) VALUES (1,'F','UTC','2026-01-01',0);
+        INSERT INTO member (id,household_id,name,color,role,failed_attempts,sort_order,active,created_at)
+          VALUES (1,1,'Sam','#2563eb','kid',0,0,1,'2026-01-01'), (2,1,'Kim','#7c3aed','kid',0,1,1,'2026-01-01');
+        INSERT INTO chore (id,household_id,title,reward_cents,assignee_id,schedule,weekdays,active,created_at)
+          VALUES (1,1,'Feed dog',100,1,'daily','',1,'2026-01-01'), (2,1,'Rake',500,NULL,'daily','',1,'2026-01-01');
+        INSERT INTO chore_instance (id,chore_id,day,reward_cents,status,done_by_id)
+          VALUES (10,1,'2026-12-10',100,'approved',1), (11,2,'2026-12-10',500,'approved',2);
+        INSERT INTO ledger_entry (id,member_id,amount_cents,kind,note,chore_instance_id,created_at)
+          VALUES (1,1,100,'chore','Feed dog',10,'2026-12-10');
+        """)
+
+    upgrade_database(url)
+
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT chore_id, member_id FROM chore_member").fetchall() == [(1, 1)]
+        assert conn.execute("SELECT id, member_id FROM chore_instance ORDER BY id").fetchall() == [(10, 1), (11, None)]
+        assert conn.execute("SELECT chore_instance_id FROM ledger_entry").fetchall() == [(10,)]
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+        indexes = [r[1] for r in conn.execute("PRAGMA index_list(chore_instance)")]
+        assert "ix_chore_instance_day" in indexes

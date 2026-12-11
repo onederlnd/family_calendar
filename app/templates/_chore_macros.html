@@ -14,12 +14,12 @@
     </span>
   </div>
   {% if inst.status == "approved" %}
-    <span class="chore-state">&#10003; Approved{% if inst.done_by and c.assignee_id is none %} · {{ inst.done_by.name }}{% endif %}</span>
+    <span class="chore-state">&#10003; Approved{% if inst.done_by and inst.member_id is none %} · {{ inst.done_by.name }}{% endif %}</span>
   {% elif inst.status == "done" %}
     <form method="post" action="/chores/{{ inst.id }}/undo">
       <input type="hidden" name="next" value="{{ back }}">
       <button class="chore-btn is-done" type="submit" title="Tap to undo">
-        &#10003; Done{% if inst.done_by and c.assignee_id is none %} · {{ inst.done_by.name }}{% endif %}
+        &#10003; Done{% if inst.done_by and inst.member_id is none %} · {{ inst.done_by.name }}{% endif %}
         <small>waiting for a parent</small>
       </button>
     </form>

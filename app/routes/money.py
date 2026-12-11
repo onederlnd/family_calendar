@@ -107,11 +107,11 @@ def approve_all(parent: Member = Depends(require_parent), db: Session = Depends(
 
 def _chore_values(chore: Chore | None, today: date) -> dict:
     if chore is None:
-        return {"title": "", "reward": "", "assignee_id": "", "schedule": DAILY, "weekdays": [], "due_date": today.isoformat()}
+        return {"title": "", "reward": "", "assignee_ids": [], "schedule": DAILY, "weekdays": [], "due_date": today.isoformat()}
     return {
         "title": chore.title,
         "reward": f"{chore.reward_cents / 100:.2f}" if chore.reward_cents else "",
-        "assignee_id": str(chore.assignee_id or ""),
+        "assignee_ids": [str(m.id) for m in chore.assignees],
         "schedule": chore.schedule,
         "weekdays": list(chore.weekdays),
         "due_date": (chore.due_date or today).isoformat(),
@@ -122,7 +122,7 @@ def _parse_chore(db: Session, form) -> tuple[dict, dict, dict]:
     values = {
         "title": (form.get("title") or "").strip(),
         "reward": (form.get("reward") or "").strip(),
-        "assignee_id": form.get("assignee_id") or "",
+        "assignee_ids": [v for v in form.getlist("assignee_ids") if v],
         "schedule": form.get("schedule") or DAILY,
         "weekdays": [d for d in form.getlist("weekdays") if d in "0123456" and len(d) == 1],
         "due_date": form.get("due_date") or "",
@@ -135,13 +135,14 @@ def _parse_chore(db: Session, form) -> tuple[dict, dict, dict]:
         fields["reward_cents"] = parse_money(values["reward"] or "0", allow_zero=True)
     except ValueError as e:
         errors["reward"] = str(e)
-    if values["assignee_id"]:
-        member = get_active_member(db, int(values["assignee_id"])) if values["assignee_id"].isdigit() else None
+    people = []
+    for value in values["assignee_ids"]:
+        member = get_active_member(db, int(value)) if value.isdigit() else None
         if member is None:
-            errors["assignee_id"] = "Pick someone from the list."
-        fields["assignee_id"] = member.id if member else None
-    else:
-        fields["assignee_id"] = None
+            errors["assignee_ids"] = "Pick people from the list."
+        elif member not in people:
+            people.append(member)
+    fields["assignees"] = people  # empty: an open job
     if values["schedule"] not in (ONCE, DAILY, WEEKLY):
         values["schedule"] = DAILY
     fields["schedule"] = values["schedule"]

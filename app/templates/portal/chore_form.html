@@ -25,14 +25,14 @@
   <fieldset class="field">
     <legend>Who</legend>
     <div class="who-picker">
-      <label class="who-chip"><input type="radio" name="assignee_id" value="" {% if not values.assignee_id %}checked{% endif %}>
-        <span class="who-inner" style="--member-color: var(--accent)"><span class="avatar sm" style="--member-color: var(--accent)">+</span>Anyone</span></label>
       {% for m in members %}
-      <label class="who-chip"><input type="radio" name="assignee_id" value="{{ m.id }}" {% if values.assignee_id == m.id|string %}checked{% endif %}>
+      <label class="who-chip"><input type="checkbox" name="assignee_ids" value="{{ m.id }}" {% if m.id|string in values.assignee_ids %}checked{% endif %}>
         <span class="who-inner" style="--member-color: {{ m.color }}">{{ avatar(m, "sm") }}{{ m.name }}</span></label>
       {% endfor %}
     </div>
-    {% if errors.assignee_id %}<p class="field-error">{{ errors.assignee_id }}</p>{% else %}<p class="hint">"Anyone" makes it an open job: whoever does it first gets the money.</p>{% endif %}
+    {% if errors.assignee_ids %}<p class="field-error">{{ errors.assignee_ids }}</p>
+    {% else %}<p class="hint">Tick several people and each of them gets their own to do, and is paid for it.
+      Leave everyone unticked for an open job: whoever does it first gets the money.</p>{% endif %}
   </fieldset>
 
   <fieldset class="field">

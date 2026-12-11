@@ -206,8 +206,6 @@ class Chore(Base):
     household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(100))
     reward_cents: Mapped[int] = mapped_column(Integer, default=0)
-    # None = an open job anyone can claim.
-    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="SET NULL"), default=None)
     schedule: Mapped[str] = mapped_column(String(10), default=DAILY)  # once | daily | weekly
     # Weekly chores: days as digits, Monday=0 ... Sunday=6, e.g. "024" = Mon, Wed, Fri.
     weekdays: Mapped[str] = mapped_column(String(7), default="")
@@ -216,18 +214,33 @@ class Chore(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
-    assignee: Mapped[Member | None] = relationship()
+    # Who it's for: each of them does their own copy. Nobody = an open job anyone can claim.
+    assignees: Mapped[list[Member]] = relationship(
+        secondary=lambda: chore_member, order_by=lambda: (Member.sort_order, Member.id), lazy="selectin"
+    )
+
+
+chore_member = Table(
+    "chore_member",
+    Base.metadata,
+    Column("chore_id", ForeignKey("chore.id", ondelete="CASCADE"), primary_key=True),
+    Column("member_id", ForeignKey("member.id", ondelete="CASCADE"), primary_key=True),
+)
 
 
 class ChoreInstance(Base):
     """One chore on one day."""
 
     __tablename__ = "chore_instance"
-    __table_args__ = (UniqueConstraint("chore_id", "day"),)
+    __table_args__ = (UniqueConstraint("chore_id", "day", "member_id", name="uq_chore_instance_chore_day_member"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     chore_id: Mapped[int] = mapped_column(ForeignKey("chore.id", ondelete="CASCADE"))
     day: Mapped[date] = mapped_column(Date, index=True)
+    # Whose copy this is. None = an open job (whoever does it is in done_by).
+    member_id: Mapped[int | None] = mapped_column(
+        ForeignKey("member.id", ondelete="CASCADE", name="fk_chore_instance_member_id"), default=None
+    )
     # Reward fixed when the day's chore is created, so later edits don't change it.
     reward_cents: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(10), default=TODO)  # todo | done | approved
@@ -238,6 +251,7 @@ class ChoreInstance(Base):
 
     chore: Mapped[Chore] = relationship(lazy="joined")
     done_by: Mapped[Member | None] = relationship(foreign_keys=[done_by_id])
+    member: Mapped[Member | None] = relationship(foreign_keys=[member_id], lazy="joined")
 
 
 class LedgerEntry(Base):

@@ -95,27 +95,29 @@ def schedule_text(chore: Chore) -> str:
 
 
 def ensure_instances(db: Session, day: date) -> None:
-    """Create the day's ChoreInstance rows for chores due that day (safe to call repeatedly)."""
+    """Create the day's ChoreInstance rows for chores due that day: one per person the chore
+    is for, or one open job. Safe to call repeatedly."""
     chores = db.scalars(select(Chore).where(Chore.active.is_(True)))
-    existing = set(db.scalars(select(ChoreInstance.chore_id).where(ChoreInstance.day == day)))
+    existing = set(db.execute(select(ChoreInstance.chore_id, ChoreInstance.member_id).where(ChoreInstance.day == day)))
     started_once = set(
-        db.scalars(select(ChoreInstance.chore_id).join(Chore).where(Chore.schedule == ONCE))
+        db.execute(select(ChoreInstance.chore_id, ChoreInstance.member_id).join(Chore).where(Chore.schedule == ONCE))
     )
     added = False
     for chore in chores:
-        if chore.assignee is not None and not chore.assignee.active:
-            continue
-        if chore.schedule == ONCE:
-            # A one-time chore gets its row on (or after) its day, even if nobody looked that day.
-            if chore.id in started_once or chore.due_date is None or chore.due_date > day:
-                continue
-            db.add(ChoreInstance(chore_id=chore.id, day=chore.due_date, reward_cents=chore.reward_cents))
+        people = [m.id for m in chore.assignees if m.active] if chore.assignees else [None]
+        for member_id in people:
+            key = (chore.id, member_id)
+            if chore.schedule == ONCE:
+                # A one-time chore gets its row on (or after) its day, even if nobody looked that day.
+                if key in started_once or chore.due_date is None or chore.due_date > day:
+                    continue
+                when = chore.due_date
+            else:
+                if key in existing or not is_due(chore, day):
+                    continue
+                when = day
+            db.add(ChoreInstance(chore_id=chore.id, day=when, member_id=member_id, reward_cents=chore.reward_cents))
             added = True
-            continue
-        if chore.id in existing or not is_due(chore, day):
-            continue
-        db.add(ChoreInstance(chore_id=chore.id, day=day, reward_cents=chore.reward_cents))
-        added = True
     if added:
         db.commit()
 
@@ -142,10 +144,10 @@ def board(db: Session, day: date, members: list[Member]) -> tuple[list[dict], li
     by_member: dict[int, list[ChoreInstance]] = {}
     open_jobs = []
     for inst in instances:
-        if inst.chore.assignee_id is None:
+        if inst.member_id is None:
             open_jobs.append(inst)
         else:
-            by_member.setdefault(inst.chore.assignee_id, []).append(inst)
+            by_member.setdefault(inst.member_id, []).append(inst)
     totals = balances(db)
     columns = [
         {"member": m, "chores": by_member.get(m.id, []), "balance": totals.get(m.id, 0)}

@@ -29,8 +29,8 @@ def profile(request: Request, member_id: int, db: Session = Depends(get_db)):
     today = datetime.now(tz).date()
 
     instances = chores_for_day(db, today)
-    mine = [i for i in instances if i.chore.assignee_id == member.id]
-    open_jobs = [] if member.is_parent else [i for i in instances if i.chore.assignee_id is None]
+    mine = [i for i in instances if i.member_id == member.id]
+    open_jobs = [] if member.is_parent else [i for i in instances if i.member_id is None]
     money = balance(db, member.id)
     goal = db.scalar(select(SavingsGoal).where(SavingsGoal.member_id == member.id))
 

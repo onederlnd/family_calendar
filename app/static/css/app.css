@@ -677,3 +677,8 @@ html.kiosk body { -webkit-touch-callout: none; }
 [style*="--ev-color"] { --ev-ink: #fff; }
 [style*="--member-color: #eab308"] { --member-ink: #1f2328; }
 [style*="--ev-color: #eab308"] { --ev-ink: #1f2328; }
+
+/* Several people on one chore: overlapping circles. */
+.avatar-stack { display: inline-flex; flex: none; }
+.avatar-stack .avatar { box-shadow: 0 0 0 2px var(--surface); }
+.avatar-stack .avatar + .avatar { margin-left: -0.9rem; }

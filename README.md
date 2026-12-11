@@ -59,7 +59,7 @@ Two-way sync with family members' Google calendars. Setup (about 10 minutes, onc
 ## Chores and money
 
 - Parents add chores under **Parents → Chores**: what it pays (or nothing), who it's for
-  (one person, or **Anyone** for an open job), and when (every day, some weekdays, or once).
+  (one or more people, each doing their own and paid for it; nobody ticked makes an open job), and when (every day, some weekdays, or once).
 - The wall's **Chores** screen shows each kid's chores for today, their balance and their
   savings goal. Kids tap **Mark done**; for an open job they tap who did it. Tapping again
   undoes it until a parent has looked at it.

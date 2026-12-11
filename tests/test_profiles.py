@@ -37,7 +37,7 @@ def add_event(client, title, who=(), days_ahead=0):
 
 
 def add_chore(client, title, assignee="", reward="1"):
-    client.post("/portal/chores/new", data={"title": title, "reward": reward, "assignee_id": str(assignee),
+    client.post("/portal/chores/new", data={"title": title, "reward": reward, "assignee_ids": str(assignee),
                                             "schedule": "daily"})
 
 
