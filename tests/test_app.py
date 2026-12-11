@@ -12,7 +12,7 @@ def test_healthz(client):
 
 
 def test_wall_page_shows_household_and_week(client):
-    resp = client.get("/")
+    resp = client.get("/week")
     assert resp.status_code == 200
     html = resp.text
     assert "Test Family" in html

@@ -67,7 +67,7 @@ def add_wall_event(client, **fields):
 
 
 def week_html(client):
-    return client.get(f"/?start={SOON.isoformat()}").text
+    return client.get(f"/week?start={SOON.isoformat()}").text
 
 
 def timed(day, start, end):

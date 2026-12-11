@@ -223,7 +223,7 @@ def day_view(request: Request, day: str, db: Session = Depends(get_db)):
             "prev_day": d - timedelta(days=1),
             "next_day": d + timedelta(days=1),
             # Back to the normal wall if this day is in the coming week, else a week starting here.
-            "week_link": "/" if today <= d < today + timedelta(days=7) else f"/?start={d.isoformat()}",
+            "week_link": "/week" if today <= d < today + timedelta(days=7) else f"/week?start={d.isoformat()}",
             "here": f"/day/{d.isoformat()}",
             "idle_seconds": WALL_IDLE_SECONDS if is_wall(request) else 0,
         },

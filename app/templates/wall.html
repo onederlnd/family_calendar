@@ -2,7 +2,7 @@
 {% from "_macros.html" import avatar %}
 {% from "_event_macros.html" import event_item %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
-{% block title %}{{ household.name }}{% endblock %}
+{% block title %}Week · {{ household.name }}{% endblock %}
 {% block body_class %}wall{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
 
@@ -11,15 +11,15 @@
 
 <div class="week-bar">
   <div class="actions">
-    <a class="btn" href="/?start={{ prev_start }}" aria-label="Previous week">&lsaquo;</a>
-    <a class="btn{% if on_this_week %} is-current{% endif %}" href="/">Today</a>
-    <a class="btn" href="/?start={{ next_start }}" aria-label="Next week">&rsaquo;</a>
+    <a class="btn" href="/week?start={{ prev_start }}" aria-label="Previous week">&lsaquo;</a>
+    <a class="btn{% if on_this_week %} is-current{% endif %}" href="/week">This week</a>
+    <a class="btn" href="/week?start={{ next_start }}" aria-label="Next week">&rsaquo;</a>
     <span class="week-title">{{ week_title }}</span>
   </div>
   <a class="btn primary" href="/events/new?day={{ add_day }}&next={{ here | urlencode }}">+ Add event</a>
 </div>
 
-<main class="week">
+<main class="week fridge">
   {% for d in days %}
   <section class="day{% if d.is_today %} today{% endif %}" aria-label="{{ d.date.strftime('%A %B %-d') }}">
     <a class="day-head" href="/day/{{ d.date.isoformat() }}">
@@ -40,7 +40,7 @@
   {% endfor %}
 </main>
 
-{{ wall_nav('calendar', members) }}
+{{ wall_nav('week', members) }}
 {% endblock %}
 
 {% block scripts %}{{ wall_scripts() }}{% endblock %}

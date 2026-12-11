@@ -1,13 +1,13 @@
 {# Shared pieces of the wall screens (Calendar, Chores). #}
 {% from "_macros.html" import avatar %}
 
-{% macro wall_header(household, members, current=None) -%}
+{% macro wall_header(household, members, current=None, chips=True) -%}
 {% set news = family_news(household, members) %}
 <header class="wall-header">
   <div class="greet clock" data-timezone="{{ household.timezone }}">
     <div class="greeting" id="greeting">Hello!</div>
     <div class="today-line"><span id="clock-date"></span> · <span class="clock-time" id="clock-time">--:--</span></div>
-    {% if members %}
+    {% if members and chips %}
     <ul class="member-chips" aria-label="Family members">
       {% for m in members %}
       <li><a class="member-chip{% if current and current.id == m.id %} is-current{% endif %}" href="{{ '/' if current and current.id == m.id else '/people/' ~ m.id }}"
@@ -51,11 +51,12 @@
 
 {% macro wall_nav(active, members) -%}
 <nav class="wall-nav" aria-label="Sections">
-  <a class="nav-btn{% if active == 'calendar' %} active{% endif %}" href="/">Calendar</a>
+  <a class="nav-btn{% if active == 'today' %} active{% endif %}" href="/">Today</a>
+  <a class="nav-btn{% if active == 'week' %} active{% endif %}" href="/week">Week</a>
   <a class="nav-btn{% if active == 'chores' %} active{% endif %}" href="/chores">Chores</a>
   <a class="nav-btn{% if active == 'lists' %} active{% endif %}" href="/lists">Lists</a>
   <a class="nav-btn{% if active == 'guests' %} active{% endif %}" href="/guests">Guests</a>
-  <a class="nav-btn parent" href="{{ '/portal' if members else '/setup' }}">&#128274; Parents</a>
+  <a class="nav-btn parent" href="{{ '/portal' if members else '/setup' }}"><span class="lock" aria-hidden="true">&#128274; </span>Parents</a>
 </nav>
 {%- endmacro %}
 

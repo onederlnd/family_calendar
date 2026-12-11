@@ -1,6 +1,8 @@
-"""The wall display: a 7-day week, plus the small API the wall uses to refresh itself."""
+"""The wall display: the Today board (home), the week, and the small API the wall uses to
+refresh itself."""
 
 from datetime import date, datetime, timedelta
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Request
@@ -8,18 +10,43 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.agenda import week_of, week_title
-from app.deps import get_db, is_wall, render
+from app.deps import get_db, is_wall, redirect, render
 from app.security import DEVICE_COOKIE
 from app.services import active_members, get_household
+from app.today import today_board
 
 router = APIRouter()
 
 TEN_YEARS = 10 * 365 * 24 * 3600
-WALL_RETURN_SECONDS = 180  # the wall drifts back to this week after browsing others
+WALL_RETURN_SECONDS = 180  # the wall drifts back to the Today board after this long untouched
 
 
 @router.get("/")
-def wall(request: Request, kiosk: int | None = None, start: str | None = None, db: Session = Depends(get_db)):
+def today_page(request: Request, kiosk: int | None = None, start: str | None = None, db: Session = Depends(get_db)):
+    """The wall's home: a sticker card for each person's day."""
+    if start is not None:  # old week links (/?start=...) now live at /week
+        return redirect(f"/week?start={quote(start)}")
+    household = get_household(db)
+    members = active_members(db)
+    now = datetime.now(ZoneInfo(household.timezone))
+    response = render(
+        request,
+        "today.html",
+        {"household": household, "members": members, **today_board(db, household, members, now)},
+    )
+    if kiosk:
+        # The Pi's browser opens /?kiosk=1 once; from then on this browser is "the wall":
+        # short parent-portal timeout, night mode, no mouse pointer.
+        response.set_cookie(DEVICE_COOKIE, "wall", max_age=TEN_YEARS, httponly=True, samesite="strict")
+    elif kiosk == 0:
+        # /?kiosk=0 turns a browser back into an ordinary one.
+        response.delete_cookie(DEVICE_COOKIE)
+    return response
+
+
+@router.get("/week")
+def week_page(request: Request, start: str | None = None, db: Session = Depends(get_db)):
+    """Seven days as notes on the fridge, starting today (or `start`)."""
     household = get_household(db)
     tz = ZoneInfo(household.timezone)
     today = datetime.now(tz).date()
@@ -28,9 +55,8 @@ def wall(request: Request, kiosk: int | None = None, start: str | None = None, d
     except ValueError:
         first = today
     on_this_week = first == today
-    here = "/" if on_this_week else f"/?start={first.isoformat()}"
-
-    response = render(
+    here = "/week" if on_this_week else f"/week?start={first.isoformat()}"
+    return render(
         request,
         "wall.html",
         {
@@ -43,17 +69,9 @@ def wall(request: Request, kiosk: int | None = None, start: str | None = None, d
             "on_this_week": on_this_week,
             "here": here,
             "add_day": first.isoformat() if not on_this_week else today.isoformat(),
-            "idle_seconds": WALL_RETURN_SECONDS if (is_wall(request) or kiosk) and not on_this_week else 0,
+            "idle_seconds": WALL_RETURN_SECONDS if is_wall(request) else 0,
         },
     )
-    if kiosk:
-        # The Pi's browser opens /?kiosk=1 once; from then on this browser is "the wall":
-        # short parent-portal timeout, night mode, no mouse pointer.
-        response.set_cookie(DEVICE_COOKIE, "wall", max_age=TEN_YEARS, httponly=True, samesite="strict")
-    elif kiosk == 0:
-        # /?kiosk=0 turns a browser back into an ordinary one.
-        response.delete_cookie(DEVICE_COOKIE)
-    return response
 
 
 @router.get("/api/version")

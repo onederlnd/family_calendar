@@ -42,7 +42,7 @@ def add_chore(client, title, assignee="", reward="1"):
 
 
 def test_names_on_the_wall_open_profiles(client, family):
-    html = client.get("/").text
+    html = client.get("/week").text
     for name, mid in family.items():
         assert f'href="/people/{mid}"' in html and f'aria-label="{name}"' in html
     chores = client.get("/chores").text

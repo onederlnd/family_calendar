@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
+{% block title %}{{ household.name }}{% endblock %}
+{% block body_class %}wall{% endblock %}
+{% block body_attrs %}data-version="{{ household.data_version }}"{% endblock %}
+
+{% block content %}
+{{ wall_header(household, members, chips=False) }}
+
+<div class="today-bar">
+  <div class="family-today">
+    {% if family %}
+    <span class="family-label">Everyone:</span>
+    {% for item in family %}
+    <a class="family-ev" href="/events/{{ item.event.id }}?next=/"><strong>{{ item.label }}</strong> {{ item.event.title }}</a>
+    {% endfor %}
+    {% elif open_jobs %}
+    <a class="family-ev" href="/chores">&#129689; {{ open_jobs }} job{{ "s" if open_jobs != 1 }} up for grabs</a>
+    {% endif %}
+  </div>
+  <a class="btn primary" href="/events/new?day={{ today.isoformat() }}&next=/">+ Add event</a>
+</div>
+
+<main class="sticker-board{% if cards | length > 4 %} two-rows{% endif %}">
+  {% for c in cards %}
+  {% set m = c.member %}
+  <section class="sticker" style="--member-color: {{ m.color }}" aria-label="{{ m.name }}'s day">
+    <a class="sticker-head" href="/people/{{ m.id }}">
+      {{ avatar(m, "lg") }}
+      <span class="sticker-name">{{ m.name }}{% if c.birthday %} &#127874;{% endif %}</span>
+    </a>
+    <div class="sticker-body">
+      {% if c.birthday %}<p class="sticker-note">Happy birthday!</p>{% endif %}
+      {% for item in c["items"] %}
+      <a class="sticker-ev" href="/events/{{ item.event.id }}?next=/">
+        <span class="sticker-time">{{ item.label }}</span>
+        <span class="sticker-title">{{ item.event.title }}</span>
+      </a>
+      {% else %}
+      {% if not c.birthday %}<p class="sticker-free">Free day! &#127880;</p>{% endif %}
+      {% endfor %}
+    </div>
+    {% if c.chores_done or c.chores_left or c.routine %}
+    <a class="sticker-foot" href="/people/{{ m.id }}">
+      {% if c.chores_done or c.chores_left %}
+      <span class="stars" aria-label="{{ c.chores_done }} chores done, {{ c.chores_left }} to go">
+        {% for _ in range([c.chores_done, 5] | min) %}<span class="star on" aria-hidden="true">&#9733;</span>{% endfor %}{% if c.chores_done > 5 %}<span class="star-more">+{{ c.chores_done - 5 }}</span>{% endif %}{% for _ in range([c.chores_left, 5 - [c.chores_done, 5] | min] | min) %}<span class="star" aria-hidden="true">&#9734;</span>{% endfor %}
+        <span class="star-text">{% if c.chores_left %}{{ c.chores_left }} to go{% else %}all done!{% endif %}</span>
+      </span>
+      {% endif %}
+      {% if c.routine %}
+      <span class="sticker-routine">{{ "&#127749;" | safe if c.routine.period == "morning" else "&#127769;" | safe }} {{ c.routine.done }} of {{ c.routine.total }}</span>
+      {% endif %}
+    </a>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="sticker sticker-empty">
+    <p>Add your family under <strong>Parents</strong> and everyone gets their own card here.</p>
+  </section>
+  {% endfor %}
+</main>
+
+{{ wall_nav('today', members) }}
+{% endblock %}
+
+{% block scripts %}{{ wall_scripts() }}{% endblock %}

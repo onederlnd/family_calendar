@@ -28,8 +28,10 @@ device mode with a custom size such as 1280×800 (landscape) or 800×1280 (portr
 
 ## Calendar
 
-- The wall shows 7 days starting today. Use ‹ › to move a week at a time; on the wall it
-  drifts back to the current week after 3 minutes untouched.
+- The wall opens on **Today**: a card in each person's color with their events, chore
+  stars and bedtime or morning routine, plus a row for whole-family events.
+- **Week** shows 7 days starting today as notes on the fridge. Use ‹ › to move a week at a
+  time; on the wall it drifts back to Today after 3 minutes untouched.
 - Tap a day's header for the day view, an event to edit or delete it, or **+ Add event**.
 - Anyone in the family can add and edit events — no passcode needed.
 - Events can be assigned to family members (colored by the first one) or left for everyone.

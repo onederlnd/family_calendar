@@ -23,7 +23,7 @@ def db_rows(settings, sql):
 
 
 def week(client, start):
-    return client.get(f"/?start={start}").text
+    return client.get(f"/week?start={start}").text
 
 
 def setup_family(client):
@@ -158,11 +158,13 @@ def test_next_must_stay_on_this_site(client):
 def test_week_navigation_links(client):
     html = week(client, "2027-03-08")
     assert "March 8 – 14" in html
-    assert "/?start=2027-03-01" in html and "/?start=2027-03-15" in html
+    assert "/week?start=2027-03-01" in html and "/week?start=2027-03-15" in html
 
 
 def test_bad_start_falls_back_to_today(client):
-    assert client.get("/?start=garbage").status_code == 200
+    assert client.get("/week?start=garbage").status_code == 200
+    old = client.get("/?start=2027-03-08", follow_redirects=False)  # old week links still work
+    assert old.headers["location"] == "/week?start=2027-03-08"
 
 
 def test_day_view(client):

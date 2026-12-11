@@ -62,6 +62,8 @@ def test_birthday_on_the_wall(client, settings):
     client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "birthday": t.replace(year=t.year - 8).isoformat()})
     html = client.get("/").text
     assert "Happy birthday, Sam (8 today)!" in html
+    assert "Happy birthday!</p>" in html  # on Sam's card
+    html = client.get("/week").text
     assert "Sam&#39;s birthday" in html or "Sam's birthday" in html  # on today's square of the calendar
     assert "Happy birthday" in client.get("/chores").text
 
@@ -95,7 +97,7 @@ def test_picking_a_picture(client, settings):
     assert "🦊" in client.get("/portal/members/2").text
     client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "avatar": "🦊"})
     assert rows(settings, "SELECT avatar FROM member WHERE id = 2") == [("🦊",)]
-    html = client.get("/").text
+    html = client.get("/week").text
     assert 'avatar sm pic" style="--member-color: #2563eb" aria-hidden="true">🦊' in html
 
     resp = client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "avatar": "<b>x</b>"})
@@ -319,7 +321,7 @@ def test_drawn_husky_picture(client, settings):
     assert 'value="img:husky"' in form and "Brown husky" in form
     client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "avatar": "img:husky"})
     assert rows(settings, "SELECT avatar FROM member WHERE id = 2") == [("img:husky",)]
-    html = client.get("/").text
+    html = client.get("/week").text
     assert '<img class="avatar-img" src="/static/avatars/husky.svg' in html
     assert ">S<" not in html.split("member-chips")[1].split("</ul>")[0].replace(">Sam<", "")  # no initial for Sam
     assert client.get("/static/avatars/husky.svg").status_code == 200
