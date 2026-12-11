@@ -1133,3 +1133,55 @@ html.kiosk body { -webkit-touch-callout: none; }
 .cal-edit { margin-left: 0.5rem; font-weight: 700; font-size: 0.9rem; color: var(--accent); }
 .danger-zone { border: 2px solid #f3c2c2; }
 .danger-zone h2 { color: #a32d2d; }
+
+/* ---------- Today cards fit their space ----------
+   Each card is a size container, so its avatar, pet and text shrink with the card's height
+   instead of being cut off on shorter screens or with more people. */
+@media (min-width: 701px) and (min-height: 501px) {
+  .sticker { container-type: size; }
+}
+.sticker .avatar.lg { --size: clamp(1.9rem, 27cqh, 4rem); }
+.sticker .pet-pic { width: clamp(1.6rem, 22cqh, 3.6rem); height: auto; }
+.sticker .pet-egg { width: clamp(1.6rem, 22cqh, 3.6rem); font-size: clamp(1rem, 11cqh, 2rem); }
+@container (max-height: 14rem) {
+  .sticker-head { gap: 0.5rem; }
+  .sticker-name { font-size: 1.15rem; }
+  .pet-panel { padding: 0.2rem 0.55rem 0.2rem 0.25rem; border-radius: 14px; }
+  .pet-next { font-size: 0.75rem; margin-top: 0.05rem; }
+  .sticker-body { min-height: 1.6rem; gap: 0.3rem; }
+  .sticker-ev { padding: 0.35rem 0.6rem; border-radius: 12px; }
+  .chore-pill { min-height: 2.1rem; padding: 0.3rem 0.65rem; font-size: 0.85rem; }
+  .chore-pills { min-height: 0; }
+  .sticker-free, .sticker-note { margin: 0; }
+}
+@container (max-height: 10.5rem) {
+  .sticker-head { gap: 0.4rem; }
+  .sticker-name { font-size: 1.05rem; }
+  .stars-today { font-size: 0.78rem; padding: 0.1rem 0.5rem; }
+  .pet-next { display: none; }
+  .pet-name, .pet-level { font-size: 0.85rem; }
+  .pet-bar { height: 6px; margin-top: 0.15rem; }
+  .sticker-foot { padding: 0.25rem 0.6rem; }
+}
+@container (max-height: 7.5rem) {
+  .sticker-ev { flex-direction: row; gap: 0.4rem; padding: 0.2rem 0.5rem; }
+  .sticker-time { flex: none; }
+  .sticker-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sticker-body { min-height: 1.3rem; }
+}
+/* Chores matter more than "Free day!": they keep their space and the events list gives way. */
+@media (min-width: 701px) and (min-height: 501px) {
+  .sticker { padding: clamp(0.45rem, 1.1vh, 0.8rem); gap: clamp(0.3rem, 0.9vh, 0.55rem); }
+  .sticker .chore-pills { flex: 0 0 auto; min-height: 0; max-height: 45cqh; }
+  .sticker-body { min-height: 1.3rem; }
+  .sticker-body, .sticker .chore-pills { scrollbar-width: none; }
+}
+@container (max-height: 7.5rem) {
+  .sticker .pet-bar { display: none; }
+  .sticker .chore-pills { max-height: 34cqh; }
+  .chore-pill { min-height: 1.7rem; padding: 0.15rem 0.55rem; }
+}
+/* Never squash a card below what a kid's card needs: on very short screens the board scrolls. */
+@media (min-width: 701px) and (min-height: 501px) {
+  .sticker-board { grid-auto-rows: minmax(10.5rem, 1fr); overflow-y: auto; scrollbar-width: thin; }
+}
