@@ -904,3 +904,6 @@ html.kiosk body { -webkit-touch-callout: none; }
 .muted { color: var(--muted); font-weight: 600; white-space: nowrap; }
 @media (max-width: 760px) { .sitter-grid { grid-template-columns: 1fr; } }
 .hint-line a { color: var(--accent); font-weight: 700; }
+/* The Wi-Fi block stays put on the left while the right column scrolls. */
+.guests > .guest-col:first-child { position: sticky; top: 0; }
+@media (max-width: 700px) { .guests > .guest-col:first-child { position: static; } }
