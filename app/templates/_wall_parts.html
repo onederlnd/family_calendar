@@ -35,7 +35,7 @@
     <div class="today-line"><span id="clock-date"></span> · <span class="clock-time" id="clock-time">--:--</span></div>
     {% if members and chips %}
     <ul class="member-chips" aria-label="Family members">
-      {% for m in members %}
+      {% for m in members if m.show_chip or (current and current.id == m.id) %}
       <li><a class="member-chip{% if current and current.id == m.id %} is-current{% endif %}" href="{{ '/' if current and current.id == m.id else '/people/' ~ m.id }}"
              style="--member-color: {{ m.color }}" aria-label="{{ m.name }}"{% if current and current.id == m.id %} aria-current="page"{% endif %}>{{ avatar(m, "sm") }}<span>{{ m.name }}{% if m.id in news.today_ids %} &#127874;{% endif %}</span></a></li>
       {% endfor %}

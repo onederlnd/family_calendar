@@ -40,7 +40,8 @@
     <input type="hidden" name="show_on_form" value="1">
     <label class="check"><input type="checkbox" name="show_today" value="1" {% if values.show_today %}checked{% endif %}> Today: a card for {{ values.name or "them" }}</label>
     <label class="check"><input type="checkbox" name="show_chores" value="1" {% if values.show_chores %}checked{% endif %}> Chores: a column for {{ values.name or "them" }}</label>
-    <p class="hint">Untick to keep the wall tidy, for example a parent on the Chores page. They stay on the calendar and everywhere else.</p>
+    <label class="check"><input type="checkbox" name="show_chip" value="1" {% if values.show_chip %}checked{% endif %}> Name buttons: a button for {{ values.name or "them" }} along the top</label>
+    <p class="hint">Untick to keep the wall tidy, for example a parent on the Chores page or the name buttons. They stay on the calendar and everywhere else.</p>
   </fieldset>
 
   {% if is_parent_role %}

@@ -211,6 +211,12 @@ def test_hiding_people_from_today_and_chores(client):
     html = client.get("/").text
     assert "Sam's day" not in html and "Kim's day" in html
     assert "Make bed" in client.get("/chores").text  # still on Chores
+    # Name buttons along the top: hidden for Kim, but still there on Kim's own page.
+    client.post("/portal/members/3", data={"name": "Kim", "color": PINK, "show_on_form": "1",
+                                           "show_today": "1", "show_chores": "1"})
+    assert 'aria-label="Kim"' not in client.get("/week").text
+    assert 'aria-label="Kim"' in client.get("/people/3").text
+    assert "hidden from name buttons" in client.get("/portal/family").text
     # A save without the ticks (an older page) doesn't hide anyone.
     client.post("/portal/members/2", data={"name": "Sam", "color": BLUE})
     assert "Sam's day" in client.get("/").text

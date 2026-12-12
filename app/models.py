@@ -126,6 +126,7 @@ class Member(Base):
     # Where they appear on the wall. Hiding (say, a parent from Chores) changes nothing else.
     show_today: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
     show_chores: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
+    show_chip: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())  # name button up top
     # Removed members are deactivated rather than deleted, so their chore and
     # money history (later steps) stays intact.
     active: Mapped[bool] = mapped_column(Boolean, default=True)

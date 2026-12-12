@@ -21,8 +21,8 @@
         {{ avatar(m) }}
         <span class="member-name">{{ m.name }}
           <span class="hint-line block">{{ "Parent" if m.is_parent else "Kid" }}{% if m.birthday %} · birthday {{ m.birthday.strftime('%B') }} {{ m.birthday.day }}{% endif %}
-            {%- set hidden = [] %}{% if not m.show_today %}{% set _ = hidden.append("Today") %}{% endif %}{% if not m.show_chores %}{% set _ = hidden.append("Chores") %}{% endif %}
-            {%- if hidden %} · hidden from {{ hidden | join(" and ") }}{% endif %}</span>
+            {%- set hidden = [] %}{% if not m.show_today %}{% set _ = hidden.append("Today") %}{% endif %}{% if not m.show_chores %}{% set _ = hidden.append("Chores") %}{% endif %}{% if not m.show_chip %}{% set _ = hidden.append("name buttons") %}{% endif %}
+            {%- if hidden %} · hidden from {{ hidden | join(", ") }}{% endif %}</span>
         </span>
         <span class="chev" aria-hidden="true">&rsaquo;</span>
       </a>
