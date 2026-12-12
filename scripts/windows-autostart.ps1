@@ -37,13 +37,13 @@ switch ($Action.ToLower()) {
         if (-not $uv) { throw "Can't find uv. Install it first (docs\windows-setup.md, step 1), then open a new PowerShell." }
         Stop-Calendar  # a dev.cmd window or an older copy of the task would hold the port
         $taskArgs = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Runner`" -Uv `"$uv`""
-        $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $taskArgs -WorkingDirectory $Repo
+        $taskAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $taskArgs -WorkingDirectory $Repo
         $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
         $settings = New-ScheduledTaskSettingsSet -Hidden -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
             -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) `
             -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
         $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-        Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
+        Register-ScheduledTask -TaskName $TaskName -Action $taskAction -Trigger $trigger -Settings $settings `
             -Principal $principal -Description "Runs Family Calendar on port $Port ($Repo)" -Force | Out-Null
         Start-ScheduledTask -TaskName $TaskName
         Write-Host "Done. Family Calendar now starts by itself when you sign in to Windows."
