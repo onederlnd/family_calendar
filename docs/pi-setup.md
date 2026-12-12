@@ -104,6 +104,30 @@ Anyone on your home Wi-Fi can see and use the calendar, chores and lists, the sa
 standing at the wall. The parent portal always needs a passcode. **Don't** make the app
 reachable from the internet (no port forwarding on your router).
 
+## 8. Install it as an app with Tailscale (optional, recommended)
+
+Phones can only *install* the calendar as a real app (and Android tablets can only keep the
+wall's screen on by themselves) when it's opened over a secure **https** link. Tailscale, a
+free app, gives the Pi one, and it also works away from home, without opening anything on
+your router.
+
+1. On the Pi: `curl -fsSL https://tailscale.com/install.sh | sh`, then `sudo tailscale up`
+   and sign in with the link it prints. Use one account for the whole family.
+2. In the Tailscale admin page (login.tailscale.com) → **DNS**: turn on **MagicDNS** and
+   **HTTPS Certificates**.
+3. On the Pi: `sudo tailscale serve --bg 8000`. It prints the link, such as
+   `https://familywall.tail1234.ts.net`. It keeps working after restarts.
+4. Install Tailscale on each phone and tablet, and sign in with the same account.
+5. Open the https link, then install it:
+   - **Android (Chrome):** ⋮ menu → **Install app**.
+   - **iPhone/iPad (Safari):** Share → **Add to Home Screen**.
+
+The plain `http://familywall.local:8000` link keeps working on the home Wi-Fi.
+Google sign-in still has to be done on the Pi itself (step 6).
+
+Note: the https link's name is listed in public certificate logs, so don't name the Pi
+after a person or your street.
+
 ## Updating
 
 The easy way: **Parents → App → Updates → Check for updates**, then

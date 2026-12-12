@@ -1,0 +1,78 @@
+# Running the calendar on a Windows PC
+
+The Windows PC runs the calendar; tablets and phones at home open it in their browser or
+as an installed app. A tablet (or old phone) on the wall makes a good wall screen.
+
+## 1. Install the tools
+
+1. Install **uv**: open PowerShell and run
+   `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`.
+2. Install **Git** from git-scm.com (the defaults are fine).
+3. Close and reopen PowerShell, then get the app:
+   ```
+   git clone https://github.com/onederlnd/family_calendar.git
+   cd family_calendar
+   uv sync
+   ```
+
+## 2. Start it
+
+4. Run `scripts\dev.cmd --lan`. Leave the window open; the calendar runs while it's open.
+5. Windows asks whether to allow Python on networks: tick **Private networks** and allow
+   it. (Without this, tablets and phones can't reach it.)
+6. On the PC, open `http://localhost:8000`, tap **Parents** and create the first parent
+   and passcode.
+7. The app uses the timezone Windows is set to. If the clock on the wall is off by some
+   hours, copy `.env.example` to `.env` and set `FC_TIMEZONE`, such as
+   `FC_TIMEZONE=America/New_York`.
+
+On the home Wi-Fi, other devices can now open `http://<PC's name>:8000`, or the PC's
+address such as `http://192.168.1.50:8000` (in PowerShell, `ipconfig` shows it as
+"IPv4 Address"). Giving the PC a fixed address in your router keeps that link working.
+
+## 3. A secure link with Tailscale (to install it as an app)
+
+Phones and tablets only *install* the calendar as an app (and keep the wall's screen on
+by themselves) over a secure **https** link. Tailscale is a free app that gives you one,
+and it also works away from home, without opening anything on your router.
+
+8. Install **Tailscale** on the PC from tailscale.com/download and sign in. Use one account
+   for the whole family.
+9. In the Tailscale admin page (login.tailscale.com) → **DNS**: turn on **MagicDNS** and
+   **HTTPS Certificates**.
+10. In PowerShell: `tailscale serve --bg 8000`. It prints your link, such as
+    `https://family-pc.tail1234.ts.net`. It keeps working after restarts.
+11. Install Tailscale on each phone and tablet and sign in with the same account.
+12. Open the https link on each one, then install it:
+    - **Android (Chrome):** ⋮ menu → **Install app**.
+    - **iPhone/iPad (Safari):** Share → **Add to Home Screen**.
+
+The plain http link keeps working on the home Wi-Fi too.
+
+Note: the https link's name is listed in public certificate logs, so name the PC something
+plain (Settings → System → About → Rename this PC) rather than after a person.
+
+## 4. The wall tablet
+
+13. On the wall tablet, open the https link with `?kiosk=1` at the end once, such as
+    `https://family-pc.tail1234.ts.net/?kiosk=1`, then install it as above. That tablet
+    is now "the wall": short parent timeout, night mode, screen kept on.
+14. Keep it on the calendar:
+    - **Android:** Settings → Security → **App pinning** (or "Pin app"), then pin the
+      calendar from the recent-apps screen. Also set **Screen timeout** to the longest.
+    - **iPad/iPhone:** Settings → Accessibility → **Guided Access** on, open the calendar
+      and triple-click the side (or Home) button to lock it there. Set
+      Display & Brightness → **Auto-Lock** to Never.
+15. Keep the tablet plugged in.
+
+## Good to know
+
+- **Google Calendar:** Google only lets you sign in from `http://localhost:8000`, so
+  connect Google accounts from a browser **on the PC itself** (Parents → Calendars), not
+  from a phone or the wall tablet.
+- **The PC must stay on** (and not go to sleep: Settings → System → Power → Sleep:
+  Never when plugged in) for the calendar to work.
+- **Updates:** Parents → App → Updates. After an update, close the `dev.cmd` window and
+  start it again.
+- **Backups** are in the `data\backups` folder. Copy one somewhere safe now and then, and
+  keep copies of `data\secret.key` and `.env` too.

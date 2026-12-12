@@ -11,8 +11,62 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
+# Windows names its timezones its own way; these are the ones a family is likely to be in.
+# (Windows "Eastern Standard Time" means Eastern time, daylight saving included.)
+WINDOWS_ZONES = {
+    "Eastern Standard Time": "America/New_York",
+    "US Eastern Standard Time": "America/Indiana/Indianapolis",
+    "Central Standard Time": "America/Chicago",
+    "Mountain Standard Time": "America/Denver",
+    "US Mountain Standard Time": "America/Phoenix",
+    "Pacific Standard Time": "America/Los_Angeles",
+    "Alaskan Standard Time": "America/Anchorage",
+    "Hawaiian Standard Time": "Pacific/Honolulu",
+    "Atlantic Standard Time": "America/Halifax",
+    "Newfoundland Standard Time": "America/St_Johns",
+    "Canada Central Standard Time": "America/Regina",
+    "Central Standard Time (Mexico)": "America/Mexico_City",
+    "GMT Standard Time": "Europe/London",
+    "Greenwich Standard Time": "Atlantic/Reykjavik",
+    "W. Europe Standard Time": "Europe/Berlin",
+    "Romance Standard Time": "Europe/Paris",
+    "Central Europe Standard Time": "Europe/Budapest",
+    "Central European Standard Time": "Europe/Warsaw",
+    "E. Europe Standard Time": "Europe/Chisinau",
+    "FLE Standard Time": "Europe/Kiev",
+    "GTB Standard Time": "Europe/Bucharest",
+    "AUS Eastern Standard Time": "Australia/Sydney",
+    "E. Australia Standard Time": "Australia/Brisbane",
+    "Cen. Australia Standard Time": "Australia/Adelaide",
+    "W. Australia Standard Time": "Australia/Perth",
+    "New Zealand Standard Time": "Pacific/Auckland",
+    "India Standard Time": "Asia/Kolkata",
+    "China Standard Time": "Asia/Shanghai",
+    "Tokyo Standard Time": "Asia/Tokyo",
+    "Singapore Standard Time": "Asia/Singapore",
+    "South Africa Standard Time": "Africa/Johannesburg",
+    "E. South America Standard Time": "America/Sao_Paulo",
+    "UTC": "UTC",
+}
+
+
+def windows_timezone() -> str | None:
+    """The zone Windows is set to (Settings → Time & language), as a name like America/New_York."""
+    try:
+        import winreg  # only on Windows
+    except ImportError:
+        return None
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\TimeZoneInformation") as key:
+            name = winreg.QueryValueEx(key, "TimeZoneKeyName")[0]
+    except OSError:
+        return None
+    return WINDOWS_ZONES.get(str(name).rstrip("\x00").strip())
+
+
 def system_timezone() -> str:
-    """This computer's timezone (as set in Linux / Raspberry Pi OS), or UTC if unknown."""
+    """This computer's timezone (as set in Linux / Raspberry Pi OS, or in Windows), or UTC if
+    unknown. FC_TIMEZONE in .env wins over this."""
     candidates = []
     try:
         candidates.append(Path("/etc/timezone").read_text().strip())
@@ -21,7 +75,8 @@ def system_timezone() -> str:
     target = os.path.realpath("/etc/localtime")
     if "zoneinfo/" in target:
         candidates.append(target.split("zoneinfo/", 1)[1])
-    for name in candidates:
+    candidates.append(windows_timezone())
+    for name in filter(None, candidates):
         try:
             ZoneInfo(name)
             return name

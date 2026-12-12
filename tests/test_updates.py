@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.models import GoogleAccount, GoogleCalendar
-from app.updater import UpdateError, Updater
+from app.updater import FINISH_BY_HAND, UpdateError, Updater
 
 GREEN, BLUE = "#2f6f5e", "#2563eb"
 CODE = "246810"
@@ -126,7 +126,7 @@ def test_package_install_failure_is_reported(repos, monkeypatch):
     updater = Updater(app, install_packages=["false"], restart=lambda: None)
     updater.start_install()
     wait_for(updater)
-    assert updater.state == "failed" and "update.sh" in updater.message
+    assert updater.state == "failed" and FINISH_BY_HAND in updater.message
 
 
 def test_github_unreachable(repos):

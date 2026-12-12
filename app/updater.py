@@ -49,6 +49,13 @@ def find_uv() -> str | None:
     )
 
 
+# What to do by hand when installing the new version's packages fails.
+FINISH_BY_HAND = (
+    "Run deploy/pi/update.sh on the device to finish." if os.name != "nt"
+    else "Open a command prompt in the app's folder, run: uv sync --frozen --no-dev, then restart the app."
+)
+
+
 def under_systemd() -> bool:
     return bool(os.environ.get("INVOCATION_ID"))
 
@@ -154,7 +161,7 @@ class Updater:
                 if done.returncode != 0:
                     log.error("Package install failed: %s", done.stderr)
                     raise UpdateError("The new version downloaded, but installing its packages failed. "
-                                      "Run deploy/pi/update.sh on the device to finish.")
+                                      + FINISH_BY_HAND)
             new = self._version("HEAD")
             self.last_check = CheckResult(new)
             if under_systemd():

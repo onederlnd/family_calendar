@@ -6,7 +6,7 @@ behind numeric passcodes, and shared lists. Phones use the same app in a browser
 
 Built with Python (FastAPI), SQLite, and server-rendered HTML.
 
-**Status:** steps 1–4 of the build order done (project skeleton; family members and parent portal; calendar with week and day views; two-way Google Calendar sync). See [PLAN.md](PLAN.md) for goals, decisions, data model, and build order.
+**Status:** all 7 build steps are done (see [PLAN.md](PLAN.md)). Not yet tested on real Raspberry Pi hardware.
 
 ## Running it
 
@@ -18,6 +18,10 @@ scripts/dev.sh          # run at http://localhost:8000 with auto-reload
 scripts/dev.sh --lan    # also reachable from phones on your Wi-Fi
 uv run pytest           # run the tests
 ```
+
+On Windows, use `scripts\dev.cmd` (or `scripts\dev.cmd --lan`, and allow it through Windows
+Firewall when asked). The app picks up the timezone Windows is set to; if the clock is off,
+set `FC_TIMEZONE` in `.env`.
 
 The database is created at `data/family.db` on first start, and the app applies any
 pending migrations every time it starts. Settings can go in a `.env` file — see
@@ -110,8 +114,12 @@ calendar set to that person. Events naming nobody on a shared calendar are "Fami
 - **Routines** (**Parents → Routines**): morning and bedtime checklists ("Brush teeth",
   "Pack bag") for one or more people. A step can be morning, bedtime or both (ticked off
   separately each time). They show as tap-to-tick pills above each person's
-  chores: morning steps until noon, bedtime steps from 5 PM (both changeable). They start
-  fresh every day and don't pay.
+  chores: morning steps from midnight until noon, bedtime steps from 5 PM until midnight
+  (all three times changeable). They start
+  fresh every day and don't pay. Each step can have a picture (🪥 for "Brush teeth"), picked
+  from its name and changeable on the form; on the wall it shows as a small round button
+  instead of the words, so kids who can't read yet know what it is. The babysitter's page
+  shows the picture and the words.
 - **Birthdays** and **pictures** are on each family member's page in the portal. On someone's
   birthday the wall shows a banner, a cake by their name and the birthday on the calendar;
   the week before, it says whose birthday is coming up. A picture (an emoji) shows in their
@@ -119,6 +127,41 @@ calendar set to that person. Events naming nobody on a shared calendar are "Fami
 - **Weather** (**Parents → Wall screen → Weather**): find your town and the wall shows the weather at the
   top ("34° and snowy · Bundle up! Up to 38° today"). It comes from Open-Meteo: free, no
   account, and only the town's map position is sent. Off until a place is picked.
+
+## Two homes
+
+For a kid who splits time between two homes (**Parents → Family →** the kid → **Two homes**):
+name the homes ("Mom's" and "Dad's"), pick how they switch, a start date and the handoff
+time (5 PM unless changed). Under the kid's name on their Today card, their own page and
+the babysitter page: "At Mom's · Dad picks up Fri 5 PM" ("…picks up at 5" today, "…tomorrow 5
+PM"). The one picking up is the next home's name without its "'s"; a home named otherwise
+("Lake house") reads "switches Fri 5 PM". Nothing else changes; their events and chores stay as they are.
+
+- **Week on, week off:** a week at each, starting at the first home on the start date.
+- **2-2-3:** two days, two days, three days, flipping each week (a 14-day cycle), so each
+  home gets every other weekend.
+- **Every other weekend:** the second home from Friday's handoff to Sunday's, starting with
+  the weekend of the start date.
+- **Custom dates:** stays at the second home, one per line ("2026-12-20 to 2026-12-27"),
+  from the handoff on the first date to the handoff on the last.
+
+## School days off
+
+**Parents → School**: paste a school's calendar link (iCal, `.ics` or `webcal://`) and pick
+the kids who go there. Several schools are fine. Days whose events say things like "No
+school", "Break", "Holiday", "Teacher work day", "PD day", "In-service", "Snow day" or
+"Conferences" count as days off (the word list is `NO_SCHOOL_WORDS` in `app/school.py`);
+weekends never do. Repeating events count only on their first date.
+
+- The calendar is read when it's added, then four times a day; **Read again** reads it now.
+  The days off are kept in the database, so the wall never waits on the school's server.
+  If it can't be read, the School page says "Couldn't load the school calendar" and the wall
+  keeps the days it had.
+- On the wall, a kid's Today card says "No school today", or "No school tomorrow" the day
+  before, and the Week marks the day ("No school: Sam, Kim").
+- The School page lists the days off in the next two weeks, to check it read them right.
+- A morning routine step marked **School days only** ("Pack backpack") is skipped on weekends
+  and on that kid's days off.
 
 ## House: trash night, guest Wi-Fi, babysitters
 
@@ -151,6 +194,12 @@ Under **Parents → House**:
   computer, start it with `scripts/dev.sh --lan` and use `http://<computer's IP>:8000`.
   Changes made on a phone show up on the wall within about 20 seconds.
 
+## A Windows PC with a wall tablet
+
+[docs/windows-setup.md](docs/windows-setup.md): run the app on a Windows PC, open it from
+tablets and phones, and install it as an app over a secure Tailscale link. A tablet on the
+wall becomes the wall screen. The Pi guide has the same Tailscale steps.
+
 ## The Raspberry Pi wall
 
 [docs/pi-setup.md](docs/pi-setup.md) walks through it: install Raspberry Pi OS, clone this
@@ -176,7 +225,7 @@ parent and their passcode. From the parent portal you can add kids and other par
 
 The portal's home page starts with **Needs you**: finished chores to approve (right there)
 and anything that needs fixing, like a Google account to sign in again. Below are big tiles
-for each section (Family, Chores, Routines, Money, Calendars, Lists, Wall screen, App), each
+for each section (Family, Chores, Routines, School, Money, Calendars, Lists, House, Wall screen, App), each
 with a one-line summary.
 
 - Each parent has their own 4–8 digit passcode, stored only as an Argon2 hash.
@@ -201,6 +250,7 @@ app/
                   routines.py (morning and bedtime routines)
                   house.py (trash night, Guests screen, guest Wi-Fi, babysitter info)
                   sitter.py (babysitter login and page)
+                  homes.py (a kid's two-home schedule), school.py (school calendars)
   agenda.py       calendar logic: events per day, time labels, event form
   chores.py       chore schedules, approvals, balances, dollar amounts
   lists.py        shared lists: adding without duplicates, checking off
@@ -209,6 +259,8 @@ app/
   sitters.py      babysitter sessions and tonight's note
   birthdays.py    today's birthdays and the next one coming up
   weather.py      weather from Open-Meteo, kept for 30 minutes
+  homes.py        two-home schedules: which home a kid is at, the next handoff
+  school.py       school days off: reading .ics links, the no-school words, refreshing
   backup.py       database backups (nightly, before upgrades, on demand)
   updater.py      updating from GitHub (Parents → App → Updates)
   google/         Google sign-in, Calendar API client, sync engine, background runner

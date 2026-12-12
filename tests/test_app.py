@@ -74,3 +74,92 @@ def test_default_timezone_is_a_real_zone():
     from app.config import system_timezone
 
     ZoneInfo(system_timezone())  # raises if not a valid timezone name
+
+
+class FakeWinreg:
+    """Stands in for Windows's registry module, so this runs on any computer."""
+    HKEY_LOCAL_MACHINE = object()
+
+    def __init__(self, zone):
+        self.zone = zone
+
+    def OpenKey(self, root, path):
+        assert path.endswith("TimeZoneInformation")
+        if self.zone is None:
+            raise OSError("no such key")
+        from contextlib import nullcontext
+        return nullcontext(self)
+
+    def QueryValueEx(self, key, name):
+        assert name == "TimeZoneKeyName"
+        return (self.zone + "\x00", 1)
+
+
+def test_windows_timezone_comes_from_the_registry(monkeypatch):
+    import sys
+
+    from app import config
+
+    monkeypatch.setitem(sys.modules, "winreg", FakeWinreg("Eastern Standard Time"))
+    assert config.windows_timezone() == "America/New_York"
+    monkeypatch.setitem(sys.modules, "winreg", FakeWinreg("Pacific Standard Time"))
+    assert config.windows_timezone() == "America/Los_Angeles"
+    monkeypatch.setitem(sys.modules, "winreg", FakeWinreg("Some Unknown Standard Time"))
+    assert config.windows_timezone() is None
+    monkeypatch.setitem(sys.modules, "winreg", FakeWinreg(None))
+    assert config.windows_timezone() is None
+    for name in config.WINDOWS_ZONES.values():
+        ZoneInfo(name)  # every mapped name is a real zone
+
+
+def test_windows_timezone_is_used_when_linux_files_are_missing(monkeypatch):
+    from app import config
+
+    real_path = config.Path
+
+    class NoEtc(type(real_path())):
+        def read_text(self, *a, **k):
+            raise OSError("no /etc here")
+
+    monkeypatch.setattr(config, "Path", NoEtc)
+    monkeypatch.setattr(config.os.path, "realpath", lambda p: "C:\\Windows")
+    monkeypatch.setattr(config, "windows_timezone", lambda: "America/Chicago")
+    assert config.system_timezone() == "America/Chicago"
+    monkeypatch.setattr(config, "windows_timezone", lambda: None)
+    assert config.system_timezone() == "UTC"
+
+
+def test_service_worker_is_served_from_the_root(client):
+    r = client.get("/sw.js")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/javascript")
+    assert r.headers["cache-control"] == "no-cache" and r.headers["service-worker-allowed"] == "/"
+    assert "offline.html" in r.text and "/api/" in r.text
+    assert client.get("/static/offline.html").status_code == 200
+
+
+def test_manifest_makes_the_app_installable(client):
+    m = client.get("/static/manifest.webmanifest").json()
+    assert m["name"] and m["short_name"] and m["start_url"] == "/" and m["scope"] == "/"
+    assert m["display"] == "standalone" and m["theme_color"] and m["background_color"]
+    icons = {(i["sizes"], i["purpose"]) for i in m["icons"]}
+    assert {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= icons
+    for icon in m["icons"]:
+        assert client.get(icon["src"]).status_code == 200
+    page = client.get("/").text
+    assert 'rel="manifest"' in page and 'rel="apple-touch-icon"' in page
+    assert 'name="apple-mobile-web-app-capable" content="yes"' in page
+    assert 'serviceWorker.register("/sw.js")' in page and "isSecureContext" in page
+
+
+def test_the_wall_keeps_its_screen_on(client):
+    assert "js/wake.js" not in client.get("/").text
+    client.get("/?kiosk=1")
+    assert "js/wake.js" in client.get("/").text
+
+
+def test_cookies_are_https_only_when_reached_over_https(client):
+    plain = client.get("/?kiosk=1").headers["set-cookie"]
+    assert "fc_device=wall" in plain and "secure" not in plain.lower()
+    secure = client.get("https://testserver/?kiosk=1").headers["set-cookie"]
+    assert "fc_device=wall" in secure and "secure" in secure.lower()
