@@ -1,5 +1,7 @@
-"""The wall's Today board: one card per person with their events, chores and routine. With
-stars on, each kid's card also has their pet, today's stars, a streak and their chores to tap."""
+"""The wall's Today board: one card per person with their events, then a Daytime section
+(chores and morning routine) and a Bedtime section (bedtime routine) to tap. With stars on,
+each kid's card also has their pet, today's stars and a streak. With nothing on today, a card
+peeks at the person's next event this week."""
 
 from datetime import datetime, timedelta
 
@@ -9,8 +11,10 @@ from app import stars as st
 from app.agenda import events_between, is_for, is_for_everyone, items_for_day
 from app.birthdays import is_birthday
 from app.chores import chores_for_day
-from app.models import APPROVED, DONE, Household, Member
+from app.models import APPROVED, BEDTIME, DONE, MORNING, Household, Member
 from app.routines import current_period, routines_for
+
+PEEK_DAYS = 7  # how far ahead "Nothing planned" looks for the next thing
 
 
 def today_board(db: Session, household: Household, members: list[Member], now: datetime) -> dict:
@@ -19,7 +23,11 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
     events = events_between(db, today, today + timedelta(days=1), tz)
     chores = chores_for_day(db, today)
     period = current_period(household, now)
-    routines = routines_for(db, period, today, members) if period else {}
+    morning = routines_for(db, MORNING, today, members)
+    bedtime = routines_for(db, BEDTIME, today, members)
+    ahead = events_between(db, today + timedelta(days=1), today + timedelta(days=PEEK_DAYS + 1), tz)
+    ahead_days = [(today + timedelta(days=n), items_for_day(ahead, today + timedelta(days=n), tz))
+                  for n in range(1, PEEK_DAYS + 1)]
     game = household.stars_on
     kids = [m for m in members if not m.is_parent]
     totals = st.totals(db) if game else {}
@@ -37,19 +45,42 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
             "chores": mine,
             "chores_done": done,
             "chores_left": len(mine) - done,
-            "routine": routines.get(m.id),
             "birthday": is_birthday(m, today),
             "game": game and not m.is_parent,
         }
+        day_routine, night_routine = morning.get(m.id), bedtime.get(m.id)
+        card["day"] = _section(len(mine), done, day_routine)
+        card["night"] = _section(0, 0, night_routine)
+        card["open"] = "night" if period == BEDTIME else "day"
+        if not card["items"]:
+            card["next"] = _next_up(m, ahead_days, today)
         if card["game"]:
             card["pet"] = st.pet_status(m, totals.get(m.id, 0))
             card["stars_today"] = today_stars.get(m.id, 0)
             card["streak"] = st.best_streak(st.streaks(db, m, today))
         cards.append(card)
     return {
+        "period": period,
         "today": today,
         "cards": cards,
         "family": items_for_day([e for e in events if is_for_everyone(e)], today, tz),
         "open_jobs": sum(1 for c in chores if c.member_id is None and c.status not in (DONE, APPROVED)),
         "jar": st.jar(db, household, kids) if game and kids else None,
     }
+
+
+def _section(chores_total: int, chores_done: int, routine: dict | None) -> dict:
+    """One of a card's two sections: how many things to tap, and how many are done."""
+    total = chores_total + (routine["total"] if routine else 0)
+    done = chores_done + (routine["done"] if routine else 0)
+    return {"routine": routine, "total": total, "done": done, "finished": total > 0 and done == total}
+
+
+def _next_up(member: Member, ahead_days: list, today) -> dict | None:
+    """The first thing on someone's calendar in the coming week, for an empty day."""
+    for day, items in ahead_days:
+        mine = [i for i in items if is_for(i.event, member)]
+        if mine:
+            when = "Tomorrow" if day == today + timedelta(days=1) else day.strftime("%A")
+            return {"when": when, "item": mine[0]}
+    return None

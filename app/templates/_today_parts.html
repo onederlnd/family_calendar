@@ -1,0 +1,46 @@
+{# A Today card's Daytime and Bedtime sections. The one for now is open, with things to tap;
+   the other, or a finished one, is a single line. #}
+
+{% macro day_section(c, key) -%}
+{% set s = c[key] %}
+{% if s.total %}
+{% set m = c.member %}
+{% set is_open = c.open == key and not s.finished %}
+{% set streak = c.streak if c.streak and ((c.streak[0] == "bedtime") == (key == "night")) else none %}
+<div class="day-sec{% if is_open %} is-open{% endif %}{% if s.finished %} is-finished{% endif %}">
+  <div class="day-sec-head">
+    <span aria-hidden="true">{{ "&#9728;&#65039;" | safe if key == "day" else "&#127769;" | safe }}</span>
+    <span class="day-sec-name">{{ "Daytime" if key == "day" else "Bedtime" }}</span>
+    {% if streak %}<span class="streak">&#128293; {{ streak[1] }} {{ "nights" if key == "night" else "mornings" }}</span>{% endif %}
+    <span class="day-sec-count">{% if s.finished %}&#10003; all done{% else %}{{ s.done }} of {{ s.total }}{% endif %}</span>
+  </div>
+  {% if is_open %}
+  <div class="chore-pills">
+    {% if key == "day" %}
+    {% for inst in c.chores %}
+    {% if inst.status == "todo" %}
+    <form method="post" action="/chores/{{ inst.id }}/done"{% if c.game %} data-stars="{{ inst.stars }}"{% endif %}>
+      <input type="hidden" name="member_id" value="{{ m.id }}"><input type="hidden" name="next" value="/">
+      <button class="chore-pill" type="submit" aria-label="Mark done: {{ inst.chore.title }}">{{ inst.chore.title }}{% if c.game and inst.stars %} <span class="pill-stars">+{{ inst.stars }}&#11088;</span>{% endif %}</button>
+    </form>
+    {% else %}
+    <span class="chore-pill is-done">&#10003; {{ inst.chore.title }}</span>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+    {% if s.routine %}
+    {% for step, done in s.routine.steps %}
+    <form method="post" action="/routines/{{ step.id }}/toggle"{% if c.game and not done %} data-stars="1"{% endif %}>
+      <input type="hidden" name="member_id" value="{{ m.id }}">
+      <input type="hidden" name="period" value="{{ s.routine.period }}">
+      <input type="hidden" name="next" value="/">
+      <button class="chore-pill{% if done %} is-done{% endif %}" type="submit" aria-pressed="{{ 'true' if done else 'false' }}">
+        {% if done %}&#10003; {% endif %}{{ step.title }}{% if c.game and not done %} <span class="pill-stars">+1&#11088;</span>{% endif %}</button>
+    </form>
+    {% endfor %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}

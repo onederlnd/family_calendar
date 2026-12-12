@@ -13,6 +13,20 @@ def today():
     return datetime.now(TZ).date()
 
 
+def times(settings, morning_until, bedtime_from):
+    """Pin the household's routine times, so tests don't depend on the clock."""
+    with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
+        conn.execute("UPDATE household SET morning_until = ?, bedtime_from = ?", (morning_until, bedtime_from))
+
+
+def daytime(settings):
+    times(settings, "00:00", "24:00")  # never morning, never bedtime: Daytime is open
+
+
+def bedtime(settings):
+    times(settings, "00:00", "00:00")  # always bedtime: Bedtime is open
+
+
 def setup(client):
     client.post("/setup", data={"household_name": "T", "name": "Alex", "color": GREEN,
                                 "passcode": CODE, "passcode_confirm": CODE})
@@ -41,7 +55,7 @@ def test_a_card_for_everyone_with_their_own_events(client):
     for name in ["Alex", "Sam", "Kim"]:
         assert f"aria-label=\"{name}'s day\"" in html
     assert "Soccer" in card(html, "Sam") and "3:30 PM" in card(html, "Sam")
-    assert "Soccer" not in card(html, "Kim") and "Free day!" in card(html, "Kim")
+    assert "Soccer" not in card(html, "Kim") and "Nothing planned" in card(html, "Kim")
     everyone = html.split('class="family-today"')[1].split("</div>")[0]
     assert "Everyone:" in everyone and "Grandma visits" in everyone
     assert 'href="/people/2"' in card(html, "Sam")
@@ -59,8 +73,9 @@ def add_chores(client, *titles, stars=None):
     client.get("/chores")
 
 
-def test_kid_card_has_chores_to_tap_and_stars_today(client):
+def test_kid_card_has_chores_to_tap_and_stars_today(client, settings):
     setup(client)
+    daytime(settings)
     add_chores(client, "Make bed", "Feed cat", "Set table")
     client.post("/chores/1/done")
     sam = card(client.get("/").text, "Sam")
@@ -72,14 +87,45 @@ def test_kid_card_has_chores_to_tap_and_stars_today(client):
     assert "pet-panel" not in alex and "today</span>" not in alex  # parents' cards stay simple
 
 
-def test_finished_chores_fold_into_one_line(client):
+def test_finished_chores_fold_into_one_line(client, settings):
     setup(client)
+    daytime(settings)
     add_chores(client, "Make bed", "Feed cat")
     client.post("/chores/1/done")
-    assert "All chores done" not in card(client.get("/").text, "Sam")
+    sam = card(client.get("/").text, "Sam")
+    assert "1 of 2" in sam and "day-sec is-open" in sam
     client.post("/chores/2/done")
     sam = card(client.get("/").text, "Sam")
-    assert "All chores done!" in sam and "chore-pills" not in sam and "Make bed" not in sam
+    assert "&#10003; all done" in sam and "chore-pills" not in sam and "Make bed" not in sam
+
+
+def test_daytime_and_bedtime_sections(client, settings):
+    setup(client)
+    add_chores(client, "Feed cat")
+    client.post("/portal/routines/new", data={"title": "Brush teeth", "periods": "morning", "member_ids": "2"})
+    client.post("/portal/routines/new", data={"title": "Pajamas", "periods": "bedtime", "member_ids": "2"})
+    daytime(settings)
+    sam = card(client.get("/").text, "Sam")
+    day, night = sam.split("Bedtime</span>")
+    assert "Feed cat" in day and "Brush teeth" in day and "0 of 2" in day  # chores and morning steps
+    assert "Pajamas" not in night and "0 of 1" in night  # bedtime waits as one line
+    bedtime(settings)
+    sam = card(client.get("/").text, "Sam")
+    day, night = sam.split("Bedtime</span>")
+    assert "Feed cat" not in day and "Pajamas" in night
+    # Ticking a bedtime step from the card counts it.
+    client.post("/routines/2/toggle", data={"member_id": "2", "period": "bedtime", "next": "/"})
+    assert "&#10003; all done" in card(client.get("/").text, "Sam").split("Bedtime</span>")[1]
+
+
+def test_empty_day_peeks_at_whats_next(client):
+    setup(client)
+    tomorrow = (today() + timedelta(days=1)).isoformat()
+    client.post("/events/new", data={"title": "Swim lesson", "start_date": tomorrow, "start_time": "16:00",
+                                     "end_date": "", "end_time": "", "next": "/", "member_ids": ["2"]})
+    html = client.get("/").text
+    assert "Tomorrow: Swim lesson, 4 PM" in card(html, "Sam")
+    assert "Swim lesson" not in card(html, "Kim") and "Nothing planned" in card(html, "Kim")
 
 
 def test_picking_a_pet_and_growing_it(client):

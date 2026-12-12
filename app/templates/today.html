@@ -2,6 +2,7 @@
 {% from "_macros.html" import avatar %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
 {% from "_pets.html" import pet_picture %}
+{% from "_today_parts.html" import day_section %}
 {% block title %}{{ household.name }}{% endblock %}
 {% block body_class %}wall{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% endblock %}
@@ -62,46 +63,13 @@
         <span class="sticker-title">{{ item.event.title }}</span>
       </a>
       {% else %}
-      {% if not c.birthday %}<p class="sticker-free">Free day! &#127880;</p>{% endif %}
-      {% endfor %}
-    </div>
-    {% if c.game %}
-    {% set chores_left = c.chores | selectattr("status", "equalto", "todo") | list %}
-    {% set all_done = c.chores and not chores_left %}
-    {% if c.chores and not all_done %}
-    <div class="chore-pills">
-      {% for inst in c.chores %}
-      {% if inst.status == "todo" %}
-      <form method="post" action="/chores/{{ inst.id }}/done" data-stars="{{ inst.stars }}">
-        <input type="hidden" name="member_id" value="{{ m.id }}"><input type="hidden" name="next" value="/">
-        <button class="chore-pill" type="submit" aria-label="Mark done: {{ inst.chore.title }}">{{ inst.chore.title }}{% if inst.stars %} <span class="pill-stars">+{{ inst.stars }}&#11088;</span>{% endif %}</button>
-      </form>
-      {% else %}
-      <span class="chore-pill is-done">&#10003; {{ inst.chore.title }}</span>
+      {% if not c.birthday %}
+      <p class="sticker-free">Nothing planned{% if c.next %} · <a class="peek" href="/events/{{ c.next.item.event.id }}?next=/">{{ c.next.when }}: {{ c.next.item.event.title }}{% if not c.next.item.whole_day %}, {{ c.next.item.label }}{% endif %}</a>{% endif %}</p>
       {% endif %}
       {% endfor %}
     </div>
-    {% endif %}
-    {% if all_done or c.streak or c.routine %}
-    <a class="sticker-foot" href="/people/{{ m.id }}">
-      {% if all_done %}<span class="chores-done">&#10003; All chores done!</span>{% endif %}
-      {% if c.streak %}<span class="streak">&#128293; {{ c.streak[1] }}-{{ "night bedtime" if c.streak[0] == "bedtime" else "morning" }} streak</span>{% endif %}
-      {% if c.routine %}<span class="sticker-routine">{{ "&#127749;" | safe if c.routine.period == "morning" else "&#127769;" | safe }} {{ c.routine.done }} of {{ c.routine.total }}</span>{% endif %}
-    </a>
-    {% endif %}
-    {% elif c.chores_done or c.chores_left or c.routine %}
-    <a class="sticker-foot" href="/people/{{ m.id }}">
-      {% if c.chores_done or c.chores_left %}
-      <span class="stars" aria-label="{{ c.chores_done }} chores done, {{ c.chores_left }} to go">
-        {% for _ in range([c.chores_done, 5] | min) %}<span class="star on" aria-hidden="true">&#9733;</span>{% endfor %}{% if c.chores_done > 5 %}<span class="star-more">+{{ c.chores_done - 5 }}</span>{% endif %}{% for _ in range([c.chores_left, 5 - [c.chores_done, 5] | min] | min) %}<span class="star" aria-hidden="true">&#9734;</span>{% endfor %}
-        <span class="star-text">{% if c.chores_left %}{{ c.chores_left }} to go{% else %}all done!{% endif %}</span>
-      </span>
-      {% endif %}
-      {% if c.routine %}
-      <span class="sticker-routine">{{ "&#127749;" | safe if c.routine.period == "morning" else "&#127769;" | safe }} {{ c.routine.done }} of {{ c.routine.total }}</span>
-      {% endif %}
-    </a>
-    {% endif %}
+    {{ day_section(c, "day") }}
+    {{ day_section(c, "night") }}
   </section>
   {% else %}
   <section class="sticker sticker-empty">
