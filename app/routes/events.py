@@ -16,6 +16,7 @@ from app.agenda import (
     form_values_for,
     items_for_day,
     parse_event_form,
+    sunday_of,
 )
 from app.deps import get_db, is_wall, redirect, render, safe_next
 from app.models import Event, GoogleCalendar
@@ -222,8 +223,8 @@ def day_view(request: Request, day: str, db: Session = Depends(get_db)):
             "items": items_for_day(events, d, tz),
             "prev_day": d - timedelta(days=1),
             "next_day": d + timedelta(days=1),
-            # Back to the normal wall if this day is in the coming week, else a week starting here.
-            "week_link": "/week" if today <= d < today + timedelta(days=7) else f"/week?start={d.isoformat()}",
+            # Back to the normal wall if this day is in this week, else the week it's in.
+            "week_link": "/week" if sunday_of(d) == sunday_of(today) else f"/week?start={sunday_of(d).isoformat()}",
             "here": f"/day/{d.isoformat()}",
             "idle_seconds": WALL_IDLE_SECONDS if is_wall(request) else 0,
         },

@@ -1251,3 +1251,15 @@ html.kiosk body { -webkit-touch-callout: none; }
 /* It's a touch screen: boards still scroll, but without scrollbars. */
 .sticker-board { scrollbar-width: none; }
 .sticker-board::-webkit-scrollbar { display: none; }
+
+/* Week: Sunday to Saturday. Today wears a tag; days already gone fade back a little. */
+.today-tag {
+  display: inline-block; margin-left: 0.3rem; padding: 0.05rem 0.5rem; border-radius: 99px;
+  background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 800; vertical-align: middle;
+}
+.fridge .day.past { opacity: 0.6; }
+.day-short { display: none; }
+@media (min-width: 701px) and (max-width: 1279px) {
+  .fridge .day-full { display: none; }
+  .fridge .day-short { display: inline; }
+}

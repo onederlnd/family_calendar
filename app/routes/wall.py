@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.agenda import week_of, week_title
+from app.agenda import sunday_of, week_of, week_title
 from app.deps import get_db, is_wall, redirect, render
 from app.security import DEVICE_COOKIE
 from app.services import active_members, get_household
@@ -46,15 +46,16 @@ def today_page(request: Request, kiosk: int | None = None, start: str | None = N
 
 @router.get("/week")
 def week_page(request: Request, start: str | None = None, db: Session = Depends(get_db)):
-    """Seven days as notes on the fridge, starting today (or `start`)."""
+    """Seven days as notes on the fridge, Sunday to Saturday: this week, or the week with `start`."""
     household = get_household(db)
     tz = ZoneInfo(household.timezone)
     today = datetime.now(tz).date()
+    this_sunday = sunday_of(today)
     try:
-        first = date.fromisoformat(start) if start else today
+        first = sunday_of(date.fromisoformat(start)) if start else this_sunday
     except ValueError:
-        first = today
-    on_this_week = first == today
+        first = this_sunday
+    on_this_week = first == this_sunday
     here = "/week" if on_this_week else f"/week?start={first.isoformat()}"
     return render(
         request,

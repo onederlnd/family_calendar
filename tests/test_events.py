@@ -56,9 +56,9 @@ def test_daylight_saving_is_handled(client, settings):
 
 
 def test_all_day_multi_day_event_shows_on_each_day(client, settings):
-    add_event(client, title="Camping", all_day="1", start_date="2027-06-04", end_date="2027-06-06")
+    add_event(client, title="Camping", all_day="1", start_date="2027-06-02", end_date="2027-06-04")
     [(s, e, all_day)] = db_rows(settings, "SELECT start_date, end_date, all_day FROM event")
-    assert (s, e, all_day) == ("2027-06-04", "2027-06-07", 1)  # end stored exclusive
+    assert (s, e, all_day) == ("2027-06-02", "2027-06-05", 1)  # end stored exclusive
 
     html = week(client, "2027-06-01")
     assert html.count(">Camping<") == 3
@@ -156,9 +156,11 @@ def test_next_must_stay_on_this_site(client):
 # ---------- Week navigation, day view, refresh ----------
 
 def test_week_navigation_links(client):
-    html = week(client, "2027-03-08")
-    assert "March 8 – 14" in html
-    assert "/week?start=2027-03-01" in html and "/week?start=2027-03-15" in html
+    html = week(client, "2027-03-08")  # a Monday: its week starts the Sunday before
+    assert "March 7 – 13" in html
+    assert "/week?start=2027-02-28" in html and "/week?start=2027-03-14" in html
+    days = html.split('class="day-name">')[1:]
+    assert "Sunday" in days[0] and "Saturday" in days[6]
 
 
 def test_bad_start_falls_back_to_today(client):

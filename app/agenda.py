@@ -112,6 +112,11 @@ def agenda_for(db: Session, member: Member, first: date, days: int, tz: ZoneInfo
     return out
 
 
+def sunday_of(d: date) -> date:
+    """The Sunday that starts d's week (weeks run Sunday to Saturday)."""
+    return d - timedelta(days=(d.weekday() + 1) % 7)
+
+
 def week_of(start: date, tz: ZoneInfo, db: Session) -> list[dict]:
     today = datetime.now(tz).date()
     days = [start + timedelta(days=i) for i in range(7)]
@@ -119,7 +124,8 @@ def week_of(start: date, tz: ZoneInfo, db: Session) -> list[dict]:
     return [
         {
             "date": d,
-            "weekday": d.strftime("%a"),
+            "weekday": d.strftime("%A"),
+            "is_past": d < today,
             "day": d.day,
             "is_today": d == today,
             "items": items_for_day(events, d, tz),

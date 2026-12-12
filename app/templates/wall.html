@@ -21,9 +21,9 @@
 
 <main class="week fridge">
   {% for d in days %}
-  <section class="day{% if d.is_today %} today{% endif %}" aria-label="{{ d.date.strftime('%A %B %-d') }}">
+  <section class="day{% if d.is_today %} today{% endif %}{% if d.is_past %} past{% endif %}" aria-label="{{ d.date.strftime('%A %B %-d') }}">
     <a class="day-head" href="/day/{{ d.date.isoformat() }}">
-      <span class="day-name">{{ 'Today' if d.is_today else d.weekday }}</span>
+      <span class="day-name"><span class="day-full">{{ d.weekday }}</span><span class="day-short">{{ d.weekday[:3] }}</span>{% if d.is_today %} <span class="today-tag">Today</span>{% endif %}</span>
       <span class="day-num">{{ d.day }}</span>
     </a>
     <div class="day-body">
