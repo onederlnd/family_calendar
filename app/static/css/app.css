@@ -1191,3 +1191,16 @@ html.kiosk body { -webkit-touch-callout: none; }
   .sticker:has(.chore-pills, .sticker-foot) .sticker-body { min-height: 0; }
 }
 .show-on .check { display: flex; }
+
+/* Header: the family jar sits beside the weather. */
+.header-right { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; justify-content: flex-end; }
+.header-right .jar { border-radius: var(--radius); padding: 0.45rem 1rem 0.45rem 0.6rem; }
+
+/* Pet page: the pet stays put on the left; only the right side scrolls. */
+@media (min-width: 701px) and (min-height: 501px) {
+  .pet-page { overflow: hidden; align-content: stretch; grid-template-rows: minmax(0, 1fr); }
+  .pet-page:has(.pet-choices) { overflow-y: auto; grid-template-rows: none; align-content: start; }
+  .pet-stage { justify-content: center; min-height: 0; overflow: hidden; }
+  .pet-stage .pet-pic { width: auto; height: auto; max-width: min(300px, 70%); max-height: 45vh; flex: 0 1 auto; min-height: 0; }
+  .pet-side { min-height: 0; overflow-y: auto; }
+}
