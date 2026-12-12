@@ -31,12 +31,16 @@ def today_page(request: Request, kiosk: int | None = None, start: str | None = N
         return redirect(f"/week?start={quote(start)}")
     household = get_household(db)
     members = active_members(db)
-    now = datetime.now(ZoneInfo(household.timezone))
-    response = render(
-        request,
-        "today.html",
-        {"household": household, "members": members, **today_board(db, household, members, now)},
-    )
+    if not members or not household.setup_done:
+        # A brand-new box (or setup stopped part way): walk the family through setting up.
+        response = redirect("/setup")
+    else:
+        now = datetime.now(ZoneInfo(household.timezone))
+        response = render(
+            request,
+            "today.html",
+            {"household": household, "members": members, **today_board(db, household, members, now)},
+        )
     if kiosk:
         # The Pi's browser opens /?kiosk=1 once; from then on this browser is "the wall":
         # short parent-portal timeout, night mode, no mouse pointer.

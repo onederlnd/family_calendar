@@ -22,7 +22,7 @@ from app.deps import PortalLocked, redirect
 from app.google.runner import SyncRunner
 from app.migrate import upgrade_database
 from app.routes import (
-    chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, sitter, system, wall,
+    chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, setup, sitter, system, wall,
 )
 from app.school import SchoolRunner
 from app.services import ensure_household
@@ -161,6 +161,7 @@ def create_app(
 
     app.include_router(wall.router)
     app.include_router(portal.router)
+    app.include_router(setup.router)
     app.include_router(events.router)
     app.include_router(google.router)
     app.include_router(chores.router)

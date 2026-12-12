@@ -85,7 +85,8 @@ The Pi comes back up showing the calendar.
 
 ## 6. First run
 
-- **New family:** tap **Parents** on the wall to create the first parent and passcode.
+- **New family:** the wall opens on the setup steps (family, you, kids, routines, weather),
+  with an on-screen keyboard, so no keyboard needs to be plugged in.
 - **Night mode:** **Parents → Wall screen**. The wall goes dark with a
   dim clock overnight. Tap to wake it.
 - **Google Calendar:** Google only lets you sign in from `localhost`, which means **on the

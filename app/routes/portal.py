@@ -96,56 +96,6 @@ def _next_sort_order(db: Session) -> int:
     return (max(m.sort_order for m in members) + 1) if members else 0
 
 
-# ---------- First-run setup ----------
-
-
-@router.get("/setup")
-def setup_form(request: Request, db: Session = Depends(get_db)):
-    if active_parents(db):
-        return redirect("/portal")
-    household = get_household(db)
-    return render(
-        request,
-        "portal/setup.html",
-        {"values": {"household_name": household.name, "color": COLORS[0][0]}, "errors": {}, "colors": COLORS},
-    )
-
-
-@router.post("/setup")
-def setup_submit(
-    request: Request,
-    household_name: str = Form(""),
-    name: str = Form(""),
-    color: str = Form(""),
-    passcode: str = Form(""),
-    passcode_confirm: str = Form(""),
-    db: Session = Depends(get_db),
-):
-    if active_parents(db):
-        return redirect("/portal")
-    household = get_household(db)
-    values, errors = _clean_member_fields(name, color)
-    values["household_name"] = household_name.strip()
-    if not 1 <= len(values["household_name"]) <= 100:
-        errors["household_name"] = "Enter a family name."
-    try:
-        code = validate_passcode(passcode, passcode_confirm)
-    except PasscodeError as e:
-        errors["passcode"] = str(e)
-    if errors:
-        return render(
-            request, "portal/setup.html", {"values": values, "errors": errors, "colors": COLORS}, status_code=400
-        )
-
-    household.name = values["household_name"]
-    parent = Member(household_id=household.id, name=values["name"], color=values["color"], role=PARENT, sort_order=0)
-    set_passcode(parent, code)
-    db.add(parent)
-    bump_version(db)
-    db.commit()
-    return _login(request, db, parent, "/portal?notice=welcome")
-
-
 # ---------- Unlock / lock ----------
 
 
@@ -190,7 +140,8 @@ def unlock_submit(request: Request, member_id: int, passcode: str = Form(""), db
     result = check_passcode(parent, passcode.strip())
     db.commit()
     if result.ok:
-        return _login(request, db, parent, "/portal")
+        # Unlocked part way through first-run setup (say, after a power cut): pick it back up.
+        return _login(request, db, parent, "/portal" if get_household(db).setup_done else "/setup/kids")
     if result.locked_seconds:
         wait = result.locked_seconds
         when = f"{wait} seconds" if wait < 90 else f"{round(wait / 60)} minutes"

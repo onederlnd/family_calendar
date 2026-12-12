@@ -1,0 +1,67 @@
+{% extends "setup/_layout.html" %}
+{% from "_macros.html" import avatar, color_picker, avatar_picker %}
+{% block setup %}
+<section class="setup-card wide">
+  <h1>{% if kids %}Anyone else?{% else %}Now add your kids{% endif %}</h1>
+  <p class="setup-lede">{% if kids %}Add the next kid, or tap <strong>That's everyone</strong>.{% else %}One at a time. Each one gets their own card, color and picture on the wall.{% endif %}</p>
+
+  {% if kids %}
+  <ul class="setup-kids">
+    {% for kid in kids %}
+    <li class="setup-kid" style="--member-color: {{ kid.color }}">
+      {{ avatar(kid, "lg") }}
+      <span class="setup-kid-name">{{ kid.name }}</span>
+      {% if kid.birthday %}<span class="setup-kid-sub">🎂 {{ kid.birthday.strftime("%B") }} {{ kid.birthday.day }}</span>{% endif %}
+      <form method="post" action="/setup/kids/{{ kid.id }}/remove">
+        <button class="setup-kid-remove" type="submit" aria-label="Remove {{ kid.name }}">&times;</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% set folded = kids and not errors %}
+  {% if folded %}<details class="setup-more"><summary class="btn big">＋ Add another kid</summary>{% endif %}
+  <form method="post" action="/setup/kids" class="setup-add" id="kid-form">
+    {% if not folded %}<h2>{% if kids %}Add another kid{% else %}Add a kid{% endif %}</h2>{% endif %}
+    <label class="field big">
+      <span>Name</span>
+      <input type="text" name="name" value="{{ values.name or '' }}" maxlength="40" placeholder="First name"
+             autocomplete="off" data-caps="words" {% if not kids %}autofocus{% endif %}>
+      {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+    </label>
+    <div class="big-swatches">{{ color_picker(colors, values.color, errors.color) }}</div>
+    <div class="big-pics">{{ avatar_picker(avatars, avatar_images, values.avatar, errors.avatar) }}</div>
+    <fieldset class="field">
+      <legend>Birthday <span class="optional">(optional, for a birthday surprise on the wall)</span></legend>
+      <div class="birthday-row">
+        <select name="month" aria-label="Month">
+          <option value="">Month</option>
+          {% for m in months %}<option value="{{ loop.index }}" {% if values.month == loop.index|string %}selected{% endif %}>{{ m }}</option>{% endfor %}
+        </select>
+        <select name="day" aria-label="Day">
+          <option value="">Day</option>
+          {% for d in range(1, 32) %}<option value="{{ d }}" {% if values.day == d|string %}selected{% endif %}>{{ d }}</option>{% endfor %}
+        </select>
+        <select name="year" aria-label="Year">
+          <option value="">Year</option>
+          {% for y in years %}<option value="{{ y }}" {% if values.year == y|string %}selected{% endif %}>{{ y }}</option>{% endfor %}
+        </select>
+      </div>
+      {% if errors.birthday %}<p class="field-error">{{ errors.birthday }}</p>{% endif %}
+    </fieldset>
+    <button class="btn big add-kid" type="submit">＋ Add this kid</button>
+  </form>
+  {% if folded %}</details>{% endif %}
+
+  <div class="setup-actions">
+    {% if kids %}
+    <span></span>
+    <a class="btn primary big" href="/setup/routines">That's everyone</a>
+    {% else %}
+    <span></span>
+    <a class="btn ghost big" href="/setup/routines">No kids, skip</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

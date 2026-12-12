@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Set up Family Calendar{% endblock %}
+{% block body_class %}setup{% endblock %}
+
+{% block content %}
+<div class="setup-shell">
+  <header class="setup-top">
+    <ol class="setup-dots" aria-label="Step {{ step_no + 1 }} of {{ steps|length }}">
+      {% for s in steps %}<li class="{% if loop.index0 < step_no %}done{% elif loop.index0 == step_no %}now{% endif %}"></li>{% endfor %}
+    </ol>
+    <button type="button" class="osk-toggle" id="osk-toggle" aria-pressed="false" title="On-screen keyboard">&#9000;<span class="visually-hidden">On-screen keyboard</span></button>
+  </header>
+  <main class="setup-main">
+    {% block setup %}{% endblock %}
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ static_url('js/osk.js') }}"></script>
+{% block setup_scripts %}{% endblock %}
+{% endblock %}

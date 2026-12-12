@@ -1,0 +1,36 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<form method="post" action="/setup" class="setup-card center" id="passcode-form" autocomplete="off">
+  <input type="hidden" name="wizard" value="1">
+  <input type="hidden" name="name" value="{{ values.name }}">
+  <input type="hidden" name="color" value="{{ values.color }}">
+  <span class="avatar lg" style="--member-color: {{ values.color }}" aria-hidden="true">{{ values.name[:1]|upper }}</span>
+  <h1 id="pin-title">Pick a passcode, {{ values.name }}</h1>
+  <p class="setup-lede" id="pin-lede">4 to 8 numbers. You'll type it to open the Parents menu. Kids shouldn't know it.</p>
+
+  <div class="pin-fields">
+    <label class="field"><span class="visually-hidden">Passcode</span>
+      <input class="pin-input" type="password" name="passcode" id="pin-1" inputmode="numeric" pattern="[0-9]*"
+             minlength="4" maxlength="8" autocomplete="new-password" required></label>
+    <label class="field"><span class="pin-again-label">Type it again</span>
+      <input class="pin-input" type="password" name="passcode_confirm" id="pin-2" inputmode="numeric" pattern="[0-9]*"
+             minlength="4" maxlength="8" autocomplete="new-password" required></label>
+  </div>
+  <p class="pin-message" id="pin-message" role="alert">{{ message or "" }}</p>
+
+  <div class="keys" id="setup-keys" hidden>
+    {% for k in ["1","2","3","4","5","6","7","8","9"] %}
+    <button type="button" class="key" data-pin="{{ k }}">{{ k }}</button>
+    {% endfor %}
+    <button type="button" class="key key-fn" data-pin="back" aria-label="Delete">&#9003;</button>
+    <button type="button" class="key" data-pin="0">0</button>
+    <button type="button" class="key key-go" data-pin="go" aria-label="Next">&#10003;</button>
+  </div>
+
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/you">Back</a>
+    <button class="btn primary big" type="submit" id="pin-submit">Create</button>
+  </div>
+</form>
+{% endblock %}
+{% block setup_scripts %}<script src="{{ static_url('js/setup.js') }}"></script>{% endblock %}

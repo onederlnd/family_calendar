@@ -1,0 +1,43 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<section class="setup-card{% if places %} wide{% endif %}">
+  <h1>Where do you live?</h1>
+  <p class="setup-lede">For today's weather at the top of the screen. Just your town; it's never shared.</p>
+  {% if household.weather_place and not places %}<p class="setup-note">Now showing: <strong>{{ household.weather_place }}</strong></p>{% endif %}
+  <form method="post" action="/setup/weather/search" class="setup-search">
+    <input type="text" name="q" value="{{ query }}" maxlength="80" placeholder="Town or city" aria-label="Town or city"
+           autocomplete="off" data-caps="words" data-osk-enter="submit" {% if not places %}autofocus{% endif %}>
+    <button class="btn big" type="submit">Find</button>
+  </form>
+  {% if error %}<p class="field-error">{{ error }}</p>{% endif %}
+
+  {% if places %}
+  <form method="post" action="/setup/weather" class="setup-places">
+    <fieldset class="field">
+      <legend>Which one?</legend>
+      <div class="place-grid">
+      {% for p in places %}
+      <label class="place-pick"><input type="radio" name="place" value="{{ p.label }}|{{ p.lat }}|{{ p.lon }}" {% if loop.first %}checked{% endif %}><span>{{ p.label }}</span></label>
+      {% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="field">
+      <legend>Temperatures in</legend>
+      <div class="who-picker">
+        <label class="who-chip"><input type="radio" name="units" value="F" {% if household.weather_units != "C" %}checked{% endif %}><span class="who-inner pad">&deg;F</span></label>
+        <label class="who-chip"><input type="radio" name="units" value="C" {% if household.weather_units == "C" %}checked{% endif %}><span class="who-inner pad">&deg;C</span></label>
+      </div>
+    </fieldset>
+    <div class="setup-actions">
+      <a class="btn ghost big" href="/setup/done">Skip</a>
+      <button class="btn primary big" type="submit">Use this place</button>
+    </div>
+  </form>
+  {% else %}
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/routines">Back</a>
+    <a class="btn {{ 'primary' if household.weather_place else 'ghost' }} big" href="/setup/done">{{ "Next" if household.weather_place else "Skip" }}</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

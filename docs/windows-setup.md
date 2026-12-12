@@ -20,8 +20,8 @@ as an installed app. A tablet (or old phone) on the wall makes a good wall scree
 4. Run `scripts\dev.cmd --lan`. Leave the window open; the calendar runs while it's open.
 5. Windows asks whether to allow Python on networks: tick **Private networks** and allow
    it. (Without this, tablets and phones can't reach it.)
-6. On the PC, open `http://localhost:8000`, tap **Parents** and create the first parent
-   and passcode.
+6. On the PC, open `http://localhost:8000`. A new calendar opens on the setup steps:
+   your family, you, your kids, routines and weather.
 7. The app uses the timezone Windows is set to. If the clock on the wall is off by some
    hours, copy `.env.example` to `.env` and set `FC_TIMEZONE`, such as
    `FC_TIMEZONE=America/New_York`.

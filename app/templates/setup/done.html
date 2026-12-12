@@ -1,0 +1,22 @@
+{% extends "setup/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block setup %}
+<form method="post" action="/setup/done" class="setup-card center">
+  <div class="setup-hero" aria-hidden="true">🎉</div>
+  <h1>All set, {{ household.name }}!</h1>
+  <div class="setup-family" aria-label="Your family">
+    {% for m in [parent] + kids %}
+    <span class="setup-family-one">{{ avatar(m, "lg") }}<span>{{ m.name }}</span></span>
+    {% endfor %}
+  </div>
+  <ul class="setup-summary">
+    <li>{{ kids|length }} {{ "kid" if kids|length == 1 else "kids" }}{% if steps_count %} with {{ steps_count }} routine steps{% endif %}</li>
+    <li>{% if household.weather_place %}Weather for {{ household.weather_place }}{% else %}No weather (add it any time){% endif %}</li>
+  </ul>
+  <p class="setup-note">More in the <strong>Parents</strong> menu, whenever you like: another parent, chores and stars, school days off, two homes, Google calendars, a babysitter code.</p>
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/weather">Back</a>
+    <button class="btn primary big" type="submit">Show the wall</button>
+  </div>
+</form>
+{% endblock %}

@@ -66,7 +66,8 @@ def test_upgrades_a_database_from_an_older_version(tmp_path):
 
     settings = Settings(database_url=url, household_name="New", timezone="UTC")
     with TestClient(create_app(settings)) as client:
-        assert "Old" in client.get("/").text
+        assert client.get("/").url.path == "/setup"  # no family yet: the setup steps
+        assert 'value="Old"' in client.get("/setup/family").text
         assert client.get("/api/version").json() == {"version": 0}
 
 
@@ -159,7 +160,7 @@ def test_the_wall_keeps_its_screen_on(client):
 
 
 def test_cookies_are_https_only_when_reached_over_https(client):
-    plain = client.get("/?kiosk=1").headers["set-cookie"]
+    plain = client.get("/?kiosk=1", follow_redirects=False).headers["set-cookie"]
     assert "fc_device=wall" in plain and "secure" not in plain.lower()
-    secure = client.get("https://testserver/?kiosk=1").headers["set-cookie"]
+    secure = client.get("https://testserver/?kiosk=1", follow_redirects=False).headers["set-cookie"]
     assert "fc_device=wall" in secure and "secure" in secure.lower()

@@ -220,8 +220,14 @@ updates to the newest version.
 
 ## First run and the parent portal
 
-On a fresh database, tap **Parents** on the wall (or open `/setup`) to create the first
-parent and their passcode. From the parent portal you can add kids and other parents.
+On a fresh database the wall opens on the **setup steps** (`/setup`): one big question per
+screen, made for a touchscreen with nothing plugged in. Family name, then you (name, color
+and a passcode on the big keypad), your kids one at a time (color, picture, birthday), ready-made
+morning and bedtime steps to tick, and your town for the weather. Each step saves as it
+goes, so a power cut part way through picks up where it stopped (after the passcode).
+On the wall screen (`/?kiosk=1`) a big-key on-screen keyboard comes up for typing; the ⌨
+button turns it on or off on any other screen. Everything else (another parent, chores,
+school, two homes, Google) is in the parent portal afterwards.
 
 The portal's home page starts with **Needs you**: finished chores to approve (right there)
 and anything that needs fixing, like a Google account to sign in again. Below are big tiles

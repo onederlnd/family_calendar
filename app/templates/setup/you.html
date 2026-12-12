@@ -1,0 +1,19 @@
+{% extends "setup/_layout.html" %}
+{% from "_macros.html" import color_picker %}
+{% block setup %}
+<form method="post" action="/setup/you" class="setup-card">
+  <h1>Who are you?</h1>
+  <p class="setup-lede">You'll be the first parent. Parents set things up and approve chores.</p>
+  <label class="field big">
+    <span>Your name</span>
+    <input type="text" name="name" value="{{ values.name or '' }}" maxlength="40" placeholder="First name"
+           autocomplete="off" data-caps="words" required autofocus>
+    {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+  </label>
+  <div class="big-swatches">{{ color_picker(colors, values.color, errors.color) }}</div>
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/family">Back</a>
+    <button class="btn primary big" type="submit">Next</button>
+  </div>
+</form>
+{% endblock %}

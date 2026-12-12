@@ -1344,3 +1344,166 @@ html.kiosk body { -webkit-touch-callout: none; }
   .fridge .day-full { display: none; }
   .fridge .day-short { display: inline; }
 }
+
+/* ---------- First-run setup (app/routes/setup.py): one big question per screen ---------- */
+
+body.setup { min-height: 100%; }
+.setup-shell { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.setup-top { display: flex; align-items: center; justify-content: center; position: relative; padding: 1.25rem 1rem 0.5rem; }
+.setup-dots { list-style: none; display: flex; gap: 0.6rem; margin: 0; padding: 0; }
+.setup-dots li { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--line); transition: all 0.2s; }
+.setup-dots li.done { background: color-mix(in srgb, var(--accent) 45%, white); }
+.setup-dots li.now { background: var(--accent); width: 2rem; border-radius: 999px; }
+.osk-toggle {
+  position: absolute; right: 1rem; top: 0.75rem; width: 52px; height: 52px; border-radius: 50%;
+  border: 0; background: transparent; color: var(--muted); font-size: 1.6rem; cursor: pointer;
+}
+.osk-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+
+.setup-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 1rem 1.25rem 2rem; }
+.setup-card {
+  width: 100%; max-width: 40rem; display: flex; flex-direction: column; gap: 1.25rem;
+  background: var(--surface); border-radius: calc(var(--radius) * 1.4); box-shadow: var(--soft-shadow);
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+}
+.setup-card.wide { max-width: 56rem; }
+.setup-card.center { align-items: center; text-align: center; }
+.setup-card h1 { margin: 0; font-size: clamp(1.7rem, 3.2vw, 2.4rem); line-height: 1.15; font-weight: 800; }
+.setup-card h2 { margin: 0; font-size: 1.2rem; }
+.setup-lede { margin: -0.5rem 0 0; color: var(--muted); font-size: 1.1rem; max-width: 34rem; }
+.setup-note { margin: 0; color: var(--muted); }
+.setup-hero { font-size: 4.5rem; line-height: 1; }
+
+.setup-preview { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin: 0.25rem 0; padding: 0; }
+.setup-preview li {
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-size: 2rem;
+  width: 7.5rem; padding: 0.8rem 0.5rem; border-radius: var(--radius); background: var(--bg);
+}
+.setup-preview li span { font-size: 0.9rem; font-weight: 700; color: var(--muted); }
+
+.btn.big { min-height: var(--touch); padding: 0 2rem; font-size: 1.15rem; }
+.setup-actions { display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; margin-top: 0.5rem; }
+.setup-actions.single { justify-content: center; }
+.setup-actions .btn.primary { min-width: 11rem; }
+
+.field.big input[type="text"] { min-height: var(--touch); font-size: 1.35rem; padding: 0 1.1rem; }
+.field.big > span { font-size: 1.05rem; }
+.big-swatches .swatch-dot { width: 58px; height: 58px; }
+.big-swatches .swatches { gap: 0.75rem; }
+.big-pics .pic-dot { width: 60px; height: 60px; font-size: 2rem; }
+
+/* Passcode: the big keypad, first time then "again". */
+.pin-fields { display: flex; flex-direction: column; gap: 0.75rem; width: 100%; max-width: 18rem; }
+.pin-steps .pin-fields .field:nth-child(2) { display: none; }
+.pin-steps.again .pin-fields .field:nth-child(1) { display: none; }
+.pin-steps.again .pin-fields .field:nth-child(2) { display: flex; }
+.pin-steps .pin-again-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pin-steps #pin-submit { display: none; }
+.pin-steps .setup-actions { justify-content: center; }
+.pin-message:empty { display: none; }
+#setup-keys { grid-template-columns: repeat(3, 84px); }
+#setup-keys .key { width: 84px; height: 84px; }
+
+/* Kids added so far. */
+.setup-kids { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.setup-kid {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+  width: 9rem; padding: 1rem 0.5rem 0.8rem; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--member-color) 12%, white);
+}
+.setup-kid-name { font-weight: 800; font-size: 1.1rem; }
+.setup-kid-sub { font-size: 0.85rem; color: var(--muted); }
+.setup-kid form { position: absolute; top: 0.2rem; right: 0.2rem; margin: 0; }
+.setup-kid-remove {
+  width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent;
+  color: var(--muted); font-size: 1.5rem; cursor: pointer;
+}
+.setup-add { display: flex; flex-direction: column; gap: 1.1rem; padding: 1.25rem; border-radius: var(--radius); background: var(--bg); }
+.birthday-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.birthday-row select {
+  font: inherit; font-size: 1.1rem; min-height: var(--touch); padding: 0 0.8rem;
+  border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink);
+}
+.birthday-row select[name="month"] { min-width: 10rem; }
+.add-kid { align-self: flex-start; }
+
+/* Routine steps to start with: big tick tiles. */
+.routine-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.25rem; }
+.routine-col { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.routine-col legend { font-weight: 800; font-size: 1.2rem; margin-bottom: 0.6rem; }
+.routine-pick input { position: absolute; opacity: 0; }
+.routine-pick-inner {
+  display: flex; align-items: center; gap: 0.75rem; min-height: var(--touch); padding: 0.4rem 1rem 0.4rem 0.5rem;
+  border: 2px solid var(--line); border-radius: 18px; background: #fff; font-weight: 700; font-size: 1.1rem; cursor: pointer;
+}
+.routine-pick-icon {
+  width: 48px; height: 48px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 1.8rem; border-radius: 14px; background: var(--bg); filter: grayscale(1); opacity: 0.55;
+}
+.routine-pick input:checked + .routine-pick-inner { border-color: var(--accent); background: var(--accent-soft); }
+.routine-pick input:checked + .routine-pick-inner .routine-pick-icon { filter: none; opacity: 1; background: #fff; }
+.routine-pick input:focus-visible + .routine-pick-inner { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Weather: find the town, then pick it. */
+.setup-search { display: flex; gap: 0.75rem; }
+.setup-search input {
+  flex: 1; min-width: 0; font: inherit; font-size: 1.3rem; min-height: var(--touch); padding: 0 1.1rem;
+  border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink);
+}
+.setup-places { display: flex; flex-direction: column; gap: 1.1rem; }
+.place-pick { display: block; cursor: pointer; }
+.place-pick input { position: absolute; opacity: 0; }
+.place-pick span {
+  display: flex; align-items: center; min-height: 56px; padding: 0.3rem 1rem; margin-bottom: 0.5rem;
+  border: 2px solid var(--line); border-radius: 16px; font-weight: 700;
+}
+.place-pick input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
+
+/* All set. */
+.setup-family { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
+.setup-family-one { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-weight: 800; }
+.setup-summary { list-style: none; margin: 0; padding: 0; font-size: 1.1rem; font-weight: 600; }
+.setup-summary li + li { margin-top: 0.25rem; }
+
+/* The on-screen keyboard (js/osk.js). */
+.osk {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: none;
+  padding: 0.6rem 0.5rem calc(0.6rem + env(safe-area-inset-bottom));
+  background: #e9e2d6; box-shadow: 0 -4px 18px rgb(90 70 40 / 0.15);
+  flex-direction: column; gap: 0.5rem; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+body.osk-open .osk { display: flex; }
+/* Room to scroll the page up above the keyboard, without moving anything when it opens. */
+body.osk-open::after { content: ""; display: block; height: 20rem; }
+.osk-row { display: flex; justify-content: center; gap: 0.45rem; }
+.osk-key {
+  flex: 0 1 4.6rem; height: 3.6rem; min-width: 0; border: 0; border-radius: 12px;
+  background: #fff; color: var(--ink); font: inherit; font-size: 1.45rem; font-weight: 700;
+  box-shadow: 0 2px 0 rgb(90 70 40 / 0.18); cursor: pointer;
+}
+.osk-key:active { background: var(--accent-soft); transform: translateY(1px); }
+.osk-shift, .osk-back, .osk-symbols, .osk-letters { flex-basis: 6.5rem; background: #d9d0c1; font-size: 1.2rem; }
+.osk-shift.on { background: var(--accent); color: #fff; }
+.osk-space { flex: 0 1 24rem; font-size: 1rem; color: var(--muted); }
+.osk-enter { flex-basis: 8rem; background: var(--accent); color: #fff; font-size: 1.1rem; }
+
+@media (max-width: 600px) {
+  .setup-actions .btn.primary { min-width: 0; }
+  .btn.big { padding: 0 1.25rem; }
+  .osk-key { height: 3rem; font-size: 1.2rem; }
+  .osk-row { gap: 0.3rem; }
+}
+.setup-more > summary { list-style: none; align-self: flex-start; width: fit-content; }
+.setup-more > summary::-webkit-details-marker { display: none; }
+.setup-more[open] > summary { display: none; }
+@media (max-height: 820px) {
+  .setup-top { padding-top: 0.75rem; }
+  .setup-main { padding-top: 0.25rem; }
+  .setup-card { gap: 0.9rem; }
+  #passcode-form .avatar.lg { display: none; }
+  #setup-keys { gap: 0.6rem; }
+  #setup-keys .key { width: 76px; height: 76px; }
+  #setup-keys { grid-template-columns: repeat(3, 76px); }
+}
+.place-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0 0.6rem; }
+.setup-card .who-inner.pad { min-height: var(--touch); padding: 0 1.6rem; font-size: 1.2rem; }

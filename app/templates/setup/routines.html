@@ -1,0 +1,25 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<form method="post" action="/setup/routines" class="setup-card wide">
+  <h1>Mornings and bedtimes</h1>
+  <p class="setup-lede">Pick the steps {{ kids|map(attribute="name")|join(", ") }} tick off each day. Pictures help kids who can't read yet.</p>
+  <div class="routine-picks">
+    {% for label, when, items in [("☀️ Morning", "until noon", morning), ("🌙 Bedtime", "from 5 PM", bedtime)] %}
+    <fieldset class="routine-col">
+      <legend>{{ label }} <span class="optional">{{ when }}</span></legend>
+      {% for s in items %}
+      <label class="routine-pick">
+        <input type="checkbox" name="steps" value="{{ s.key }}" {% if s.on %}checked{% endif %}>
+        <span class="routine-pick-inner"><span class="routine-pick-icon" aria-hidden="true">{{ s.icon }}</span>{{ s.title }}{% if s.school %} <span class="optional">(school days)</span>{% endif %}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+  </div>
+  <p class="setup-note">You can add your own steps and change the times later, under Parents → Routines.</p>
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/kids">Back</a>
+    <button class="btn primary big" type="submit">Next</button>
+  </div>
+</form>
+{% endblock %}

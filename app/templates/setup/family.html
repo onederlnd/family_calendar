@@ -1,0 +1,18 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<form method="post" action="/setup/family" class="setup-card">
+  <h1>What's your family called?</h1>
+  <p class="setup-lede">It goes at the top of the screen.</p>
+  <label class="field big">
+    <span class="visually-hidden">Family name</span>
+    <input type="text" name="household_name" value="{{ values.household_name or '' }}" maxlength="100"
+           placeholder="The Smith Family" autocomplete="off" data-caps="words" required autofocus>
+    {% if errors.household_name %}<p class="field-error">{{ errors.household_name }}</p>{% endif %}
+  </label>
+  <p class="setup-note">🕑 It's <strong>{{ clock.strftime("%I:%M %p").lstrip("0") }}</strong> here ({{ clock.strftime("%Z") }}, {{ household.timezone.replace("_", " ") }}). If that's wrong, it can be fixed later in the settings file.</p>
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup">Back</a>
+    <button class="btn primary big" type="submit">Next</button>
+  </div>
+</form>
+{% endblock %}

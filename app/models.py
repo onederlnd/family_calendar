@@ -99,6 +99,8 @@ class Household(Base):
     jar_goal: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
     jar_reward: Mapped[str] = mapped_column(String(60), default="A family treat", server_default="A family treat")
     jar_base: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # False while the first-run setup steps (app/routes/setup.py) are under way.
+    setup_done: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 
