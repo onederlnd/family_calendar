@@ -2,15 +2,18 @@
 refresh itself."""
 
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import FileResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.agenda import sunday_of, week_of, week_title
-from app.deps import get_db, is_wall, redirect, render
+from app.deps import get_db, is_https, is_wall, redirect, render
+from app.school import days_off_between
 from app.security import DEVICE_COOKIE
 from app.services import active_members, get_household
 from app.today import today_board
@@ -37,7 +40,9 @@ def today_page(request: Request, kiosk: int | None = None, start: str | None = N
     if kiosk:
         # The Pi's browser opens /?kiosk=1 once; from then on this browser is "the wall":
         # short parent-portal timeout, night mode, no mouse pointer.
-        response.set_cookie(DEVICE_COOKIE, "wall", max_age=TEN_YEARS, httponly=True, samesite="strict")
+        response.set_cookie(
+            DEVICE_COOKIE, "wall", max_age=TEN_YEARS, httponly=True, samesite="strict", secure=is_https(request)
+        )
     elif kiosk == 0:
         # /?kiosk=0 turns a browser back into an ordinary one.
         response.delete_cookie(DEVICE_COOKIE)
@@ -57,13 +62,22 @@ def week_page(request: Request, start: str | None = None, db: Session = Depends(
         first = this_sunday
     on_this_week = first == this_sunday
     here = "/week" if on_this_week else f"/week?start={first.isoformat()}"
+    members = active_members(db)
+    off = days_off_between(db, first, first + timedelta(days=6))
+    no_school = {}  # {day: "Sam, Kim"}: kids with no school that day
+    for n in range(7):
+        day = first + timedelta(days=n)
+        names = [m.name for m in members if day in off.get(m.id, {})]
+        if names:
+            no_school[day] = ", ".join(names)
     return render(
         request,
         "wall.html",
         {
             "household": household,
-            "members": active_members(db),
+            "members": members,
             "days": week_of(first, tz, db),
+            "no_school": no_school,
             "week_title": week_title(first),
             "prev_start": (first - timedelta(days=7)).isoformat(),
             "next_start": (first + timedelta(days=7)).isoformat(),
@@ -79,6 +93,19 @@ def week_page(request: Request, start: str | None = None, db: Session = Depends(
 def data_version(db: Session = Depends(get_db)):
     """The wall polls this and reloads when the number changes."""
     return {"version": get_household(db).data_version}
+
+
+SERVICE_WORKER = Path(__file__).resolve().parent.parent / "static" / "sw.js"
+
+
+@router.get("/sw.js", include_in_schema=False)
+def service_worker():
+    """Served from the site's root (not /static/) so it may look after every page."""
+    return FileResponse(
+        SERVICE_WORKER,
+        media_type="text/javascript",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+    )
 
 
 @router.get("/healthz")

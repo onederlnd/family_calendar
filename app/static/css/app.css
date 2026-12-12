@@ -37,6 +37,7 @@ body {
 body.wall {
   display: grid;
   grid-template-rows: auto auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr); /* never wider than the screen, whatever is inside */
   gap: 0.9rem;
   padding: 1.25rem 1.5rem;
   user-select: none;
@@ -44,6 +45,8 @@ body.wall {
   touch-action: manipulation;
   overflow: hidden;
 }
+/* Today with no "Everyone" row: the cards take that row's height too. */
+body.wall.no-today-bar { grid-template-rows: auto 1fr auto; }
 
 h1, h2, h3 { font-weight: 800; }
 
@@ -139,7 +142,8 @@ h1, h2, h3 { font-weight: 800; }
 
 .nav-btn {
   min-height: var(--touch);
-  min-width: 9rem;
+  min-width: min(9rem, calc((100vw - 3rem - 5 * 0.75rem) / 6)); /* six buttons always fit */
+  flex: 0 1 9rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -349,6 +353,7 @@ body.portal { min-height: 100%; }
 .ev-time { font-size: 0.78rem; font-weight: 700; opacity: 0.8; }
 .ev-title { font-weight: 700; overflow-wrap: anywhere; }
 .ev-birthday { background: #ffe3ec; color: #8a2850; border-left-color: #f08fb0; }
+.ev-noschool { background: #eaf3de; color: #27500a; border-left-color: #97c459; }
 .ev-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-top: 0.15rem; }
 .dot {
   width: 0.7rem; height: 0.7rem; border-radius: 50%;
@@ -512,6 +517,10 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; 
 
 .badge { background: #fde7c7; color: #92400e; font-size: 0.85rem; padding: 0.15rem 0.6rem; border-radius: 999px; vertical-align: 2px; }
 .hint-line.block { display: block; font-weight: 400; }
+.school-sub { font-size: 1rem; margin: 1rem 0 0.4rem; }
+.school-days { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.school-days .hint-line { margin-left: 0.4rem; }
+.school-cal > form[data-confirm] { margin-top: 0.5rem; }
 .money-tag { font-weight: 700; color: var(--accent); }
 .balance { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.15rem; }
 .balance.big { font-size: 1.8rem; margin-left: auto; color: var(--accent); }
@@ -790,6 +799,15 @@ html.kiosk body { -webkit-touch-callout: none; }
 
 .portal-hello { font-size: 2rem; margin: 0.25rem 0 1rem !important; }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+/* Portal home: "Hi Alex" with a round + (add an event) on the right. */
+.hello-row { flex-wrap: nowrap; margin-bottom: 1rem; }
+.hello-row .portal-hello { margin: 0.25rem 0 !important; }
+.add-round {
+  flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: #fff; font-size: 2.2rem; font-weight: 700; line-height: 1;
+  text-decoration: none; box-shadow: var(--soft-shadow);
+}
+.add-round:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 /* "Needs you": everything waiting on a parent, handled right here. */
 .needs { background: #fff1d6; border-radius: var(--radius); padding: 1rem 1.1rem; margin-bottom: 1.25rem; }
@@ -813,24 +831,25 @@ html.kiosk body { -webkit-touch-callout: none; }
 }
 
 /* Big section tiles with a live one-line summary. */
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .tile, .link-card {
   background: var(--surface); border-radius: var(--radius); box-shadow: var(--soft-shadow);
   color: var(--ink); text-decoration: none;
 }
-.tile { display: flex; flex-direction: column; gap: 0.2rem; padding: 1rem 1.05rem; min-height: 7.5rem; }
+.tile { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.75rem 0.85rem; min-height: 6rem; }
 .tile:active, .link-card:active { background: var(--accent-soft); }
 .tile.warn { box-shadow: inset 0 0 0 2px #f0b65a, var(--soft-shadow); }
-.tile-icon { font-size: 1.7rem; line-height: 1; margin-bottom: 0.35rem; }
-.tile-name { font-weight: 800; font-size: 1.1rem; }
-.tile-line { color: var(--muted); font-size: 0.88rem; font-weight: 600; line-height: 1.3; }
+.tile-icon { font-size: 1.45rem; line-height: 1; margin-bottom: 0.25rem; }
+.tile-name { font-weight: 800; font-size: 1rem; }
+.tile-line { color: var(--muted); font-size: 0.82rem; font-weight: 600; line-height: 1.3; }
 .link-card { display: flex; align-items: center; gap: 0.9rem; padding: 1rem 1.1rem; margin-bottom: 0.75rem; }
 .link-card .tile-icon { margin: 0; }
 .link-card-text { flex: 1; display: flex; flex-direction: column; }
 
 @media (max-width: 700px) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
-  .tile { min-height: 6.5rem; padding: 0.85rem; }
+  .tile { min-height: 5.5rem; padding: 0.7rem; }
   .portal-hello { font-size: 1.6rem; }
   .need-row .btn { flex: 1; }
 }
@@ -944,8 +963,22 @@ html.kiosk body { -webkit-touch-callout: none; }
   display: flex; flex-direction: column; gap: 0.55rem; min-height: 0; overflow: hidden;
   border: 3px solid color-mix(in srgb, var(--member-color) 35%, transparent);
 }
-.sticker-head { display: flex; align-items: center; gap: 0.6rem; color: var(--ink); text-decoration: none; }
-.sticker-name { font-size: 1.35rem; font-weight: 800; }
+.sticker-top { flex: none; display: flex; align-items: center; gap: 0.4rem; }
+.sticker-head { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; color: var(--ink); text-decoration: none; }
+.sticker-name { font-size: 1.35rem; font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A kid with no pet yet: a small egg by the name opens the pet picker. */
+.pet-egg-btn {
+  flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%;
+  background: #fff; font-size: 1.4rem; text-decoration: none;
+  border: 2px dashed color-mix(in srgb, var(--member-color) 45%, transparent);
+}
+/* The name, and under it on one line: which home, and "No school today". */
+.sticker-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sticker-sub {
+  font-size: 0.78rem; font-weight: 700; color: var(--muted);
+  line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.no-school { color: #3b6d11; }
 .sticker-body { flex: 1 1 0; min-height: 2.8rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.45rem; }
 .sticker-ev {
   background: #fff; border-radius: 16px; padding: 0.5rem 0.75rem; color: var(--ink); text-decoration: none;
@@ -991,7 +1024,7 @@ html.kiosk body { -webkit-touch-callout: none; }
 .fridge .day-head, .fridge .day.today .day-head { background: transparent; padding-top: 0.9rem; }
 .fridge .day-num { color: var(--ink); font-size: 1.7rem; }
 .fridge .day-body { overflow-y: auto; }
-.fridge .ev:not(.ev-allday):not(.ev-birthday) { background: rgba(255, 255, 255, 0.75); }
+.fridge .ev:not(.ev-allday):not(.ev-birthday):not(.ev-noschool) { background: rgba(255, 255, 255, 0.75); }
 .fridge .empty { color: rgba(58, 51, 41, 0.55); }
 
 @media (max-width: 700px), (max-height: 500px) {
@@ -1024,21 +1057,23 @@ html.kiosk body { -webkit-touch-callout: none; }
 .pet-bar > span { display: block; height: 100%; background: var(--member-color); border-radius: 99px; }
 .pet-bar.big { height: 14px; width: min(22rem, 100%); }
 
-.stars-today { margin-left: auto; background: #fff; border-radius: 99px; padding: 0.2rem 0.65rem; font-weight: 800; font-size: 0.85rem; white-space: nowrap; }
+.stars-today { flex: none; margin-left: auto; background: #fff; border-radius: 99px; padding: 0.2rem 0.65rem; font-weight: 800; font-size: 0.85rem; white-space: nowrap; }
 .pet-panel {
   display: flex; align-items: center; gap: 0.5rem; background: #fff; border-radius: 18px; padding: 0.3rem 0.6rem 0.3rem 0.3rem;
   color: var(--ink); text-decoration: none;
 }
 .pet-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.pet-name { font-weight: 800; }
+.pet-name { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The pet's progress bar, with today's stars at its end. */
+.pet-progress { display: flex; align-items: center; gap: 0.4rem; }
+.pet-progress .pet-bar { flex: 1; margin-top: 0; }
+.pet-progress .stars-today { background: color-mix(in srgb, var(--member-color) 14%, #fff); font-size: 0.78rem; padding: 0.05rem 0.45rem; }
 .pet-level { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
 .pet-next { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin-top: 0.15rem; }
-.pet-pick { border: 2px dashed color-mix(in srgb, var(--member-color) 45%, transparent); }
-.pet-egg { font-size: 2.4rem; width: 72px; text-align: center; }
 .pet-pic { flex: none; display: block; overflow: visible; }
 
 .chore-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; flex: 0 1 auto; min-height: 2.8rem; overflow-y: auto; }
-.sticker-head, .pet-panel, .sticker-foot { flex: none; }
+.pet-panel, .sticker-foot { flex: none; }
 .chore-pills form { display: contents; }
 .chore-pill {
   font: inherit; font-weight: 700; font-size: 0.9rem; border: 0; background: #fff; color: var(--ink);
@@ -1140,8 +1175,13 @@ html.kiosk body { -webkit-touch-callout: none; }
   .sticker { container-type: size; }
 }
 .sticker .avatar.lg { --size: clamp(1.9rem, 20cqh, 4rem); }
+/* Narrow cards (a smaller tablet, side by side): a smaller avatar and egg leave room for the name. */
+@container (max-width: 14rem) {
+  .sticker .avatar.lg { --size: clamp(1.9rem, min(20cqh, 20cqw), 4rem); }
+  .pet-egg-btn { width: 2.1rem; height: 2.1rem; font-size: 1.1rem; }
+  .sticker-name { font-size: 1.2rem; }
+}
 .sticker .pet-pic { width: clamp(1.6rem, 17cqh, 3.6rem); height: auto; }
-.sticker .pet-egg { width: clamp(1.6rem, 17cqh, 3.6rem); font-size: clamp(1rem, 9cqh, 2rem); }
 @container (max-height: 14rem) {
   .sticker-head { gap: 0.5rem; }
   .sticker-name { font-size: 1.15rem; }
@@ -1150,7 +1190,6 @@ html.kiosk body { -webkit-touch-callout: none; }
   .sticker-body { min-height: 1.6rem; gap: 0.3rem; }
   .sticker-ev { padding: 0.35rem 0.6rem; border-radius: 12px; }
   .chore-pill { min-height: 1.8rem; padding: 0.2rem 0.6rem; font-size: 0.85rem; }
-  .pet-pick .pet-next { display: none; }
   .chore-pills { min-height: 0; }
   .sticker-free, .sticker-note { margin: 0; }
 }
@@ -1192,6 +1231,12 @@ html.kiosk body { -webkit-touch-callout: none; }
   }
   .sticker-board.swipe > .sticker { scroll-snap-align: start; }
 }
+/* A tablet or phone on the wall standing upright: cards two across, in rows, instead of
+   four thin columns. More than four people: two and a bit across, swiping sideways. */
+@media (min-width: 701px) and (min-height: 501px) and (orientation: portrait) {
+  .sticker-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sticker-board.swipe { grid-template-columns: none; grid-auto-columns: calc((100% - 1.5 * 0.9rem) / 2.3); }
+}
 .chores-done { font-size: 0.85rem; font-weight: 800; color: #3b6d11; white-space: nowrap; }
 /* With chores or a routine below, "Free day!" is the first thing to give way. */
 @media (min-width: 701px) and (min-height: 501px) {
@@ -1232,6 +1277,42 @@ html.kiosk body { -webkit-touch-callout: none; }
 .day-sec .chore-pills { min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .day-sec.is-open .chore-pill:not(.is-done) { background: color-mix(in srgb, var(--member-color) 14%, #fff); }
 .routine-steps form, .day-sec form { display: contents; }
+
+/* Today card: chores as a short tap-to-check list, apart from the routine pictures. */
+.today-chores { flex: none; display: flex; flex-direction: column; gap: 0.3rem; }
+.today-chores form { display: contents; }
+.today-chores-head { display: flex; font-size: 0.85rem; font-weight: 800; color: var(--muted); padding: 0 0.3rem; }
+.today-chores-count { margin-left: auto; font-weight: 700; }
+.job {
+  display: flex; align-items: center; gap: 0.55rem; width: 100%; min-height: 44px;
+  border: 0; border-radius: 16px; background: #fff; color: var(--ink); cursor: pointer;
+  padding: 0.25rem 0.7rem 0.25rem 0.3rem; font: inherit; font-weight: 700; text-align: left;
+}
+.job-check {
+  flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  border: 3px solid color-mix(in srgb, var(--member-color) 60%, #fff); font-size: 0.9rem; font-weight: 800;
+}
+.job-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.job-reward { flex: none; color: #854f0b; font-weight: 800; font-size: 0.85rem; white-space: nowrap; }
+.job.is-waiting .job-check { background: #fff3c4; border-color: #f0d27a; }
+.job.is-waiting .job-name, .job.is-waiting .job-reward { color: var(--muted); }
+.job.is-approved { cursor: default; }
+.job.is-approved .job-check { background: #c0dd97; border-color: #c0dd97; color: #27500a; }
+.job.is-approved .job-name { color: var(--muted); }
+
+/* A routine step with a picture: a small round button, about the size of a word pill.
+   Done steps fade the picture and get a little check badge. */
+.chore-pill.icon-pill, .step.icon-pill {
+  position: relative; justify-content: center; min-width: 40px; min-height: 40px;
+  padding: 0 0.45rem; font-size: 1.35rem; line-height: 1;
+}
+.icon-pill.is-done > span { opacity: 0.45; }
+.icon-pill.is-done::after {
+  content: "\2713"; position: absolute; top: -4px; right: -4px;
+  width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #27500a;
+  font-size: 0.7rem; font-weight: 800; display: grid; place-items: center; box-shadow: var(--soft-shadow);
+}
+.step-icon { font-size: 1.2rem; }
 @media (min-width: 701px) and (min-height: 501px) {
   .sticker:has(.day-sec) .sticker-body { min-height: 0; }
   .sticker .day-sec .chore-pills { flex: 0 1 auto; max-height: none; }

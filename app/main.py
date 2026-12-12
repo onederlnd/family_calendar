@@ -21,7 +21,10 @@ from app.db import make_engine, make_session_factory
 from app.deps import PortalLocked, redirect
 from app.google.runner import SyncRunner
 from app.migrate import upgrade_database
-from app.routes import chores, events, google, house, lists, money, pets, portal, profile, routines, sitter, system, wall
+from app.routes import (
+    chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, sitter, system, wall,
+)
+from app.school import SchoolRunner
 from app.services import ensure_household
 from app.updater import Updater
 from app.weather import WeatherService
@@ -67,14 +70,17 @@ def create_app(
     google_transport: httpx2.BaseTransport | None = None,
     updater: Updater | None = None,
     weather_transport: httpx2.BaseTransport | None = None,
+    school_transport: httpx2.BaseTransport | None = None,
 ) -> FastAPI:
-    """google_transport, updater and weather_transport let tests stand in a fake Google,
-    a fake GitHub copy and a fake weather service."""
+    """google_transport, updater, weather_transport and school_transport let tests stand in
+    a fake Google, a fake GitHub copy, a fake weather service and fake school calendars."""
     settings = settings or get_settings()
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
     google_http = httpx2.Client(transport=google_transport) if google_transport else httpx2.Client()
     weather_http = httpx2.Client(transport=weather_transport) if weather_transport else httpx2.Client()
+    school_http = httpx2.Client(transport=school_transport) if school_transport else httpx2.Client()
+    school_runner = SchoolRunner(session_factory, school_http)
     sync_runner = SyncRunner(settings, session_factory, google_http)
     backup_runner = BackupRunner(settings)
 
@@ -85,11 +91,14 @@ def create_app(
             ensure_household(db, settings)
         sync_runner.start()
         backup_runner.start()
+        school_runner.start()
         yield
+        await school_runner.stop()
         await backup_runner.stop()
         await sync_runner.stop()
         google_http.close()
         weather_http.close()
+        school_http.close()
         engine.dispose()
 
     app = FastAPI(title="Family Calendar", lifespan=lifespan)
@@ -121,6 +130,7 @@ def create_app(
     app.state.sync = sync_runner
     app.state.updater = updater or Updater(PROJECT_ROOT)
     app.state.weather = WeatherService(weather_http)
+    app.state.school_http = school_http
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
     @app.exception_handler(StarletteHTTPException)
@@ -162,6 +172,8 @@ def create_app(
     app.include_router(house.router)
     app.include_router(sitter.router)
     app.include_router(pets.router)
+    app.include_router(homes.router)
+    app.include_router(school.router)
     return app
 
 

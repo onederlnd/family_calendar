@@ -15,6 +15,7 @@
     <div>
       <h1 class="profile-name">{{ member.name }}</h1>
       {% if show_money %}<span class="profile-balance">{{ balance | money }} saved</span>{% endif %}
+      {% if home_line or school_line %}<span class="sticker-sub">{{ home_line or "" }}{% if home_line and school_line %} · {% endif %}{% if school_line %}<span class="no-school">{{ school_line }}</span>{% endif %}</span>{% endif %}
     </div>
   </div>
   <div class="actions">

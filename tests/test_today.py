@@ -4,6 +4,8 @@ import sqlite3
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from app.models import PETS
+
 GREEN, BLUE, PINK = "#2f6f5e", "#2563eb", "#db2777"
 CODE = "246810"
 TZ = ZoneInfo("America/New_York")
@@ -19,8 +21,12 @@ def times(settings, morning_until, bedtime_from):
         conn.execute("UPDATE household SET morning_until = ?, bedtime_from = ?", (morning_until, bedtime_from))
 
 
+def morning(settings):
+    times(settings, "23:59", "23:59")  # morning all day: Morning is open
+
+
 def daytime(settings):
-    times(settings, "00:00", "24:00")  # never morning, never bedtime: Daytime is open
+    times(settings, "00:00", "24:00")  # never morning, never bedtime: both routines fold
 
 
 def bedtime(settings):
@@ -79,40 +85,66 @@ def test_kid_card_has_chores_to_tap_and_stars_today(client, settings):
     add_chores(client, "Make bed", "Feed cat", "Set table")
     client.post("/chores/1/done")
     sam = card(client.get("/").text, "Sam")
-    assert "&#10003; Make bed" in sam  # done
+    flat = " ".join(sam.split())
+    assert 'aria-label="Undo Make bed"' in flat and "Waiting" in flat  # done, waiting for a parent
     assert sam.count('data-stars="1"') == 2 and "+1&#11088;" in sam  # two left to tap, a star each
     assert "&#11088; 1 today" in sam
-    assert 'href="/pets/2"' in sam and "Pick a pet!" in sam
+    # No pet yet: a small egg by the name, not a big panel, and the stars beside it
+    egg = sam.split('class="pet-egg-btn"')[1]
+    assert 'href="/pets/2"' in egg and 'aria-label="Pick a pet for Sam"' in egg
+    assert egg.index("&#11088; 1 today") < egg.index("sticker-body") and "pet-panel" not in sam
     alex = card(client.get("/").text, "Alex")
-    assert "pet-panel" not in alex and "today</span>" not in alex  # parents' cards stay simple
+    assert "pet-egg-btn" not in alex and "today</span>" not in alex  # parents' cards stay simple
 
 
-def test_finished_chores_fold_into_one_line(client, settings):
+def test_kid_with_a_pet_has_the_stars_in_the_pet_panel(client, settings):
+    setup(client)
+    daytime(settings)
+    add_chores(client, "Make bed", "Feed cat")
+    client.post("/chores/1/done")
+    client.post("/pets/2", data={"kind": next(iter(PETS))})
+    sam = card(client.get("/").text, "Sam")
+    panel = sam.split('class="pet-panel"')[1].split("</a>")[0]
+    assert "&#11088; 1 today" in panel and "Level 1" in panel and "pet-egg-btn" not in sam
+
+
+def test_finished_chores_leave_the_card(client, settings):
     setup(client)
     daytime(settings)
     add_chores(client, "Make bed", "Feed cat")
     client.post("/chores/1/done")
     sam = card(client.get("/").text, "Sam")
-    assert "1 of 2" in sam and "day-sec is-open" in sam
+    assert "1 of 2" in sam and 'class="today-chores"' in sam
     client.post("/chores/2/done")
     sam = card(client.get("/").text, "Sam")
-    assert "&#10003; all done" in sam and "chore-pills" not in sam and "Make bed" not in sam
+    assert "today-chores" not in sam and "Chores" not in sam and "Make bed" not in sam
 
 
-def test_daytime_and_bedtime_sections(client, settings):
+def parts(sam):
+    """A card's chores list, Morning section and Bedtime section."""
+    chores = sam.split('class="today-chores"')[1].split('class="day-sec')[0] if 'class="today-chores"' in sam else ""
+    rest = sam.split("Morning</span>")[1] if "Morning</span>" in sam else sam
+    morning, night = rest.split("Bedtime</span>")
+    return chores, morning, night
+
+
+def test_chores_list_and_morning_and_bedtime_sections(client, settings):
     setup(client)
     add_chores(client, "Feed cat")
     client.post("/portal/routines/new", data={"title": "Brush teeth", "periods": "morning", "member_ids": "2"})
     client.post("/portal/routines/new", data={"title": "Pajamas", "periods": "bedtime", "member_ids": "2"})
+    morning(settings)
+    chores, day, night = parts(card(client.get("/").text, "Sam"))
+    assert "Feed cat" in chores and "0 of 1" in chores  # chores have their own list
+    assert "Brush teeth" in day and "Feed cat" not in day  # the morning box is routine only
+    assert "Pajamas" not in night  # bedtime waits as one line
     daytime(settings)
-    sam = card(client.get("/").text, "Sam")
-    day, night = sam.split("Bedtime</span>")
-    assert "Feed cat" in day and "Brush teeth" in day and "0 of 2" in day  # chores and morning steps
-    assert "Pajamas" not in night and "0 of 1" in night  # bedtime waits as one line
+    chores, day, night = parts(card(client.get("/").text, "Sam"))
+    assert "Feed cat" in chores
+    assert "Brush teeth" not in day and "Pajamas" not in night  # afternoon: both routines folded
     bedtime(settings)
-    sam = card(client.get("/").text, "Sam")
-    day, night = sam.split("Bedtime</span>")
-    assert "Feed cat" not in day and "Pajamas" in night
+    chores, day, night = parts(card(client.get("/").text, "Sam"))
+    assert "Feed cat" in chores and "Pajamas" in night
     # Ticking a bedtime step from the card counts it.
     client.post("/routines/2/toggle", data={"member_id": "2", "period": "bedtime", "next": "/"})
     assert "&#10003; all done" in card(client.get("/").text, "Sam").split("Bedtime</span>")[1]
@@ -266,3 +298,11 @@ def test_hiding_people_from_today_and_chores(client):
     # A save without the ticks (an older page) doesn't hide anyone.
     client.post("/portal/members/2", data={"name": "Sam", "color": BLUE})
     assert "Sam's day" in client.get("/").text
+
+
+def test_add_event_lives_in_the_parent_portal(client):
+    setup(client)
+    html = client.get("/").text
+    assert "+ Add event" not in html and "/events/new" not in html
+    assert "no-today-bar" in html  # nothing for everyone today, so the cards get that row too
+    assert 'href="/events/new?next=/portal"' in client.get("/portal").text

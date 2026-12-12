@@ -1,0 +1,249 @@
+"""School days off, read from each school's iCal (.ics) link.
+
+A day is "no school" when an event on it has words like "No school", "Winter break" or
+"Teacher work day" (NO_SCHOOL_WORDS). Weekends never count. The days are kept in the
+database, so the wall never waits on the school's server and keeps working when it's down.
+Repeating events (RRULE) are read only at their first date.
+"""
+
+import asyncio
+import logging
+import re
+import threading
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import httpx2
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Member, SchoolCalendar, SchoolDayOff
+from app.services import bump_version, get_household
+from app.timeutil import utcnow
+
+log = logging.getLogger(__name__)
+
+# Words in an event's name that mean the kids are off. Matched as whole words, any case.
+NO_SCHOOL_WORDS = [
+    "no school", "holiday", "holidays", "break", "recess", "closed", "closure",
+    "teacher work day", "teacher workday", "teacher work days", "professional development",
+    "pd day", "in-service", "inservice", "staff development", "snow day", "conference", "conferences",
+    # Holidays schools close for, whose names don't say "holiday"
+    "labor day", "martin luther king", "memorial day", "presidents day", "president's day",
+    "presidents' day", "thanksgiving", "good friday", "veterans day", "juneteenth", "independence day",
+    "new year's day", "christmas", "mlk", "columbus day", "indigenous peoples", "indigenous peoples'",
+]
+# School days that a calendar marks, never days off, whatever else their names say.
+SCHOOL_DAY_WORDS = ["first day of school", "last day of school", "half day", "early release"]
+_WORDS = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in NO_SCHOOL_WORDS) + r")\b", re.IGNORECASE)
+_SCHOOL_DAY = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in SCHOOL_DAY_WORDS) + r")\b", re.IGNORECASE)
+
+KEEP_BEFORE_DAYS = 7  # days off kept from the past week
+KEEP_AHEAD_DAYS = 400  # and up to about a school year ahead
+MAX_DAYS_PER_EVENT = 60  # a longer "event" is probably "school year", not a break
+REFRESH_SECONDS = 6 * 3600  # read every calendar four times a day
+FETCH_TIMEOUT = 15
+MAX_BYTES = 5_000_000
+
+
+def means_no_school(summary: str) -> bool:
+    return bool(_WORDS.search(summary or "")) and not _SCHOOL_DAY.search(summary or "")
+
+
+# ---------- Reading .ics ----------
+
+
+def _unfold(text: str) -> list[str]:
+    """iCal wraps long lines with a leading space on the next one."""
+    lines: list[str] = []
+    for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if raw[:1] in (" ", "\t") and lines:
+            lines[-1] += raw[1:]
+        elif raw:
+            lines.append(raw)
+    return lines
+
+
+def _unescape(value: str) -> str:
+    return re.sub(r"\\([\\;,nN])", lambda m: "\n" if m.group(1) in "nN" else m.group(1), value).strip()
+
+
+def _when(params: str, value: str, tz: ZoneInfo) -> tuple[date, bool]:
+    """(local date, is_all_day) for a DTSTART/DTEND value."""
+    value = value.strip()
+    if "VALUE=DATE" in params.upper() and "VALUE=DATE-TIME" not in params.upper() or len(value) == 8:
+        return datetime.strptime(value[:8], "%Y%m%d").date(), True
+    stamp = datetime.strptime(value[:15], "%Y%m%dT%H%M%S")
+    if value.endswith("Z"):
+        return stamp.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz).date(), False
+    m = re.search(r"TZID=([^;:]+)", params)
+    if m:
+        try:
+            return stamp.replace(tzinfo=ZoneInfo(m.group(1).strip('"'))).astimezone(tz).date(), False
+        except (KeyError, ValueError):
+            pass
+    return stamp.date(), False  # floating time: already local
+
+
+def _end_is_midnight(value: str) -> bool:
+    return len(value.strip()) >= 15 and value.strip()[9:15] == "000000"
+
+
+def parse_ics(text: str, tz: ZoneInfo) -> list[tuple[date, str]]:
+    """Every (day, summary) an event covers. All-day events end the day before DTEND;
+    a timed one covers its start date through its end date."""
+    out: list[tuple[date, str]] = []
+    event: dict | None = None
+    for line in _unfold(text):
+        name, _, value = line.partition(":")
+        key, _, params = name.partition(";")
+        key = key.upper()
+        if key == "BEGIN" and value.strip().upper() == "VEVENT":
+            event = {}
+        elif key == "END" and value.strip().upper() == "VEVENT" and event is not None:
+            out.extend(_days_of(event, tz))
+            event = None
+        elif event is not None and key in ("SUMMARY", "DTSTART", "DTEND"):
+            event[key] = (params, value)
+    return out
+
+
+def _days_of(event: dict, tz: ZoneInfo) -> list[tuple[date, str]]:
+    if "DTSTART" not in event:
+        return []
+    summary = _unescape(event.get("SUMMARY", ("", ""))[1])
+    try:
+        first, all_day = _when(*event["DTSTART"], tz)
+        if "DTEND" in event:
+            last, _ = _when(*event["DTEND"], tz)
+            if all_day or _end_is_midnight(event["DTEND"][1]):
+                last -= timedelta(days=1)  # the end is exclusive
+        else:
+            last = first
+    except ValueError:
+        return []
+    last = max(first, last)
+    if (last - first).days >= MAX_DAYS_PER_EVENT:
+        return []
+    return [(first + timedelta(days=n), summary) for n in range((last - first).days + 1)]
+
+
+def days_off(text: str, tz: ZoneInfo) -> dict[date, str]:
+    """{weekday: why} for the days a calendar says there's no school."""
+    out: dict[date, str] = {}
+    for day, summary in parse_ics(text, tz):
+        if day.weekday() < 5 and means_no_school(summary):
+            out.setdefault(day, summary[:120])
+    return out
+
+
+# ---------- Loading and keeping ----------
+
+
+def fetch(http: httpx2.Client, url: str) -> str:
+    url = url.strip()
+    if url.lower().startswith("webcal://"):
+        url = "https://" + url[len("webcal://"):]
+    resp = http.get(url, timeout=FETCH_TIMEOUT, follow_redirects=True)
+    resp.raise_for_status()
+    if len(resp.content) > MAX_BYTES:
+        raise ValueError("calendar too big")
+    text = resp.text
+    if "BEGIN:VCALENDAR" not in text.upper():
+        raise ValueError("not an iCal calendar")
+    return text
+
+
+def refresh(db: Session, http: httpx2.Client, cal: SchoolCalendar, tz: ZoneInfo, today: date) -> bool:
+    """Read one calendar again and keep its days off. On failure keep the old days and
+    mark it, so the portal can say so. Caller commits. Returns whether it loaded."""
+    try:
+        found = days_off(fetch(http, cal.url), tz)
+    except (httpx2.HTTPError, ValueError, UnicodeDecodeError) as e:
+        log.info("School calendar %s didn't load: %s", cal.id, e)
+        cal.failed = True
+        return False
+    lo, hi = today - timedelta(days=KEEP_BEFORE_DAYS), today + timedelta(days=KEEP_AHEAD_DAYS)
+    keep = {d: why for d, why in found.items() if lo <= d <= hi}
+    if {(o.day, o.reason) for o in cal.days_off} != set(keep.items()):
+        cal.days_off = [SchoolDayOff(day=d, reason=why) for d, why in sorted(keep.items())]
+        bump_version(db)  # the wall shows the change
+    cal.fetched_at = utcnow()
+    cal.failed = False
+    return True
+
+
+def refresh_all(db: Session, http: httpx2.Client) -> None:
+    household = get_household(db)
+    if household is None:
+        return
+    tz = ZoneInfo(household.timezone)
+    today = datetime.now(tz).date()
+    for cal in db.scalars(select(SchoolCalendar)):
+        refresh(db, http, cal, tz, today)
+    db.commit()
+
+
+def days_off_between(db: Session, first: date, last: date) -> dict[int, dict[date, str]]:
+    """{member_id: {day: why}} for kids with no school on days from first to last."""
+    rows = db.execute(
+        select(SchoolDayOff, SchoolCalendar).join(SchoolCalendar).where(SchoolDayOff.day.between(first, last))
+    ).all()
+    out: dict[int, dict[date, str]] = {}
+    for off, cal in rows:
+        for m in cal.members:
+            out.setdefault(m.id, {}).setdefault(off.day, off.reason)
+    return out
+
+
+def school_kids(db: Session) -> set[int]:
+    """Everyone on a school calendar."""
+    return {m.id for cal in db.scalars(select(SchoolCalendar)) for m in cal.members}
+
+
+def is_school_day(day: date, member: Member, off: dict[int, dict[date, str]]) -> bool:
+    return day.weekday() < 5 and day not in off.get(member.id, {})
+
+
+def card_line(member_id: int, today: date, off: dict[int, dict[date, str]]) -> str | None:
+    """"No school today" / "No school tomorrow" for a kid's Today card."""
+    mine = off.get(member_id, {})
+    if today in mine:
+        return "No school today"
+    if today + timedelta(days=1) in mine:
+        return "No school tomorrow"
+    return None
+
+
+class SchoolRunner:
+    """Reads every school calendar a few times a day, in the background."""
+
+    def __init__(self, session_factory, http: httpx2.Client):
+        self.session_factory = session_factory
+        self.http = http
+        self._lock = threading.Lock()
+        self._task: asyncio.Task | None = None
+
+    def refresh_now(self) -> None:
+        with self._lock, self.session_factory() as db:
+            refresh_all(db, self.http)
+
+    def start(self) -> None:
+        self._task = asyncio.create_task(self._run())
+
+    async def stop(self) -> None:
+        if self._task:
+            self._task.cancel()
+            try:
+                await self._task
+            except asyncio.CancelledError:
+                pass
+
+    async def _run(self) -> None:
+        await asyncio.sleep(30)  # let the app finish starting
+        while True:
+            try:
+                await asyncio.to_thread(self.refresh_now)
+            except Exception:  # never let one bad read stop the next ones
+                log.exception("School calendars failed to refresh")
+            await asyncio.sleep(REFRESH_SECONDS)

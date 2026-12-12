@@ -73,6 +73,29 @@
     );
   }
 
+  // --- Routine step form: the picture follows the step's name ("Brush teeth" picks the
+  // toothbrush) until a parent taps one by hand. Same rule as suggest_icon in app/routines.py.
+  const iconPicker = document.querySelector("[data-icon-picker]");
+  if (iconPicker) {
+    const auto = iconPicker.querySelector('input[name="icon_auto"]');
+    const title = iconPicker.closest("form").querySelector('input[name="title"]');
+    const radios = [...iconPicker.querySelectorAll('input[name="icon"]')];
+    const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const suggest = (text) => {
+      text = text.toLowerCase();
+      let best = radios.find((r) => r.value === ""), bestLen = 0;
+      radios.forEach((r) => (r.dataset.words || "").split("|").forEach((w) => {
+        if (w && w.length > bestLen && new RegExp("\\b" + escape(w) + "\\b").test(text)) { best = r; bestLen = w.length; }
+      }));
+      return best;
+    };
+    radios.forEach((r) => r.addEventListener("change", () => (auto.value = "0")));
+    title.addEventListener("input", () => {
+      if (auto.value === "1") suggest(title.value).checked = true;
+    });
+    if (auto.value === "1" && title.value) suggest(title.value).checked = true;
+  }
+
   // --- Event form: hide the time fields for all-day events.
   const allDay = document.getElementById("all-day");
   if (allDay) {

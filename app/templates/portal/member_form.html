@@ -7,6 +7,7 @@
 {% block portal %}
 <a class="back" href="/portal/family">&lsaquo; Family</a>
 <h1>{% if is_new %}Add {{ "parent" if is_parent_role else "kid" }}{% else %}{{ member.name }}{% endif %}</h1>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
 <form method="post" action="{{ '/portal/members/new' if is_new else '/portal/members/' ~ member.id }}" class="card form">
   {% if is_new %}<input type="hidden" name="role" value="{{ values.role }}">{% endif %}
@@ -53,6 +54,57 @@
     <a class="btn ghost" href="/portal/family">Cancel</a>
   </div>
 </form>
+
+{% if home is defined and home %}
+<form method="post" action="/portal/members/{{ member.id }}/homes" class="card form" id="homes">
+  <h2>Two homes</h2>
+  <label class="check"><input type="checkbox" name="enabled" value="1" {% if home.enabled %}checked{% endif %}> {{ member.name }} lives in two homes</label>
+  {% if home_now %}<p class="hint">Right now: {{ home_now }}.</p>{% endif %}
+  <div class="field-row">
+    <label class="field">
+      <span>First home</span>
+      <input type="text" name="home1" value="{{ home.home1 }}" maxlength="20" required>
+      {% if home_errors.home1 %}<p class="field-error">{{ home_errors.home1 }}</p>{% endif %}
+    </label>
+    <label class="field">
+      <span>Second home</span>
+      <input type="text" name="home2" value="{{ home.home2 }}" maxlength="20" required>
+      {% if home_errors.home2 %}<p class="field-error">{{ home_errors.home2 }}</p>{% endif %}
+    </label>
+  </div>
+  <fieldset class="field">
+    <legend>How they switch</legend>
+    <div class="who-picker">
+      {% for key, label in patterns.items() %}
+      <label class="who-chip"><input type="radio" name="pattern" value="{{ key }}" {% if key == home.pattern %}checked{% endif %}>
+        <span class="who-inner pad">{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    {% if home_errors.pattern %}<p class="field-error">{{ home_errors.pattern }}</p>
+    {% else %}<p class="hint">Week on, week off: a week at each. 2-2-3: two days, two days, three days, flipping each week. Every other weekend: Friday to Sunday at the second home. Custom: the dates you list below.</p>{% endif %}
+  </fieldset>
+  <div class="field-row">
+    <label class="field">
+      <span>Starting</span>
+      <input type="date" name="start" value="{{ home.start }}" class="date-input" required>
+      {% if home_errors.start %}<p class="field-error">{{ home_errors.start }}</p>
+      {% else %}<p class="hint">A day the pattern begins at the first home. For every other weekend, a Friday they go to the second home.</p>{% endif %}
+    </label>
+    <label class="field">
+      <span>Handoff time</span>
+      <input class="time-input" type="time" name="handoff" value="{{ home.handoff }}" required>
+      {% if home_errors.handoff %}<p class="field-error">{{ home_errors.handoff }}</p>{% endif %}
+    </label>
+  </div>
+  <label class="field">
+    <span>Custom dates at the second home <span class="optional">(for Custom dates)</span></span>
+    <textarea name="custom" rows="3" maxlength="2000" placeholder="2026-12-20 to 2026-12-27">{{ home.custom }}</textarea>
+    {% if home_errors.custom %}<p class="field-error">{{ home_errors.custom }}</p>
+    {% else %}<p class="hint">One stay per line. They go at the handoff time on the first date and come back at the handoff time on the last.</p>{% endif %}
+  </label>
+  <div class="actions"><button class="btn primary" type="submit">Save two homes</button></div>
+</form>
+{% endif %}
 
 {% if not is_new and member.id != parent.id %}
 <form method="post" action="/portal/members/{{ member.id }}/remove" class="danger-zone"

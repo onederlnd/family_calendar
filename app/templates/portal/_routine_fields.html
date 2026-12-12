@@ -1,10 +1,29 @@
 {% from "_macros.html" import avatar %}
-{% macro routine_fields(values, errors, members) -%}
+{% macro routine_fields(values, errors, members, icons) -%}
 <label class="field">
   <span>Step</span>
   <input type="text" name="title" value="{{ values.title }}" maxlength="60" placeholder="Brush teeth" required>
   {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
 </label>
+
+<fieldset class="field" data-icon-picker>
+  <legend>Picture</legend>
+  <input type="hidden" name="icon_auto" value="{{ values.icon_auto }}">
+  <div class="pics">
+    {% for icon, label, words in icons %}
+    <label class="pic-choice">
+      <input type="radio" name="icon" value="{{ icon }}" data-words="{{ words | join('|') }}" {% if icon == values.icon %}checked{% endif %}>
+      <span class="pic-dot">{{ icon }}</span><span class="visually-hidden">{{ label }}</span>
+    </label>
+    {% endfor %}
+    <label class="pic-choice">
+      <input type="radio" name="icon" value="" {% if not values.icon %}checked{% endif %}>
+      <span class="pic-dot initial-dot">Aa</span><span class="visually-hidden">No picture, just the words</span>
+    </label>
+  </div>
+  {% if errors.icon %}<p class="field-error">{{ errors.icon }}</p>
+  {% else %}<p class="hint">Kids see this picture on the wall instead of the words. It's picked from the step's name until you tap one. Aa shows the words.</p>{% endif %}
+</fieldset>
 
 <fieldset class="field">
   <legend>When</legend>
@@ -16,6 +35,8 @@
   </div>
   {% if errors.period %}<p class="field-error">{{ errors.period }}</p>
   {% else %}<p class="hint">Tick both for things done twice a day, like brushing teeth. Each gets ticked off separately.</p>{% endif %}
+  <label class="check"><input type="checkbox" name="school_days_only" value="1" {% if values.school_days_only %}checked{% endif %}> School days only (mornings)</label>
+  <p class="hint">For steps like "Pack backpack": skipped on weekends and on days off from the school calendar (Parents → School).</p>
 </fieldset>
 
 <fieldset class="field">

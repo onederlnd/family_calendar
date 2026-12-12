@@ -1,5 +1,6 @@
-"""The wall's Today board: one card per person with their events, then a Daytime section
-(chores and morning routine) and a Bedtime section (bedtime routine) to tap. With stars on,
+"""The wall's Today board: one card per person with their events, then their chores as a
+tap-to-check list, then a Morning section and a Bedtime section holding the routine steps.
+Under a kid's name: which home they're at (two-home schedules) and "No school today/tomorrow". With stars on,
 each kid's card also has their pet, today's stars and a streak. With nothing on today, a card
 peeks at the person's next event this week."""
 
@@ -11,8 +12,10 @@ from app import stars as st
 from app.agenda import events_between, is_for, is_for_everyone, items_for_day
 from app.birthdays import is_birthday
 from app.chores import chores_for_day
+from app.homes import lines_for
 from app.models import APPROVED, BEDTIME, DONE, MORNING, Household, Member
 from app.routines import current_period, routines_for
+from app.school import card_line, days_off_between
 
 PEEK_DAYS = 7  # how far ahead "Nothing planned" looks for the next thing
 
@@ -32,6 +35,8 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
     kids = [m for m in members if not m.is_parent]
     totals = st.totals(db) if game else {}
     today_stars = st.earned_today(db, now) if game else {}
+    homes = lines_for(db, members, now)
+    off = days_off_between(db, today, today + timedelta(days=1))
 
     cards = []
     for m in members:
@@ -47,11 +52,14 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
             "chores_left": len(mine) - done,
             "birthday": is_birthday(m, today),
             "game": game and not m.is_parent,
+            "home": homes.get(m.id),  # "At Mom's · Dad picks up Fri 5 PM"
+            "school": card_line(m.id, today, off),  # "No school today"
         }
         day_routine, night_routine = morning.get(m.id), bedtime.get(m.id)
-        card["day"] = _section(len(mine), done, day_routine)
+        card["day"] = _section(0, 0, day_routine)  # routines only; chores have their own list
         card["night"] = _section(0, 0, night_routine)
-        card["open"] = "night" if period == BEDTIME else "day"
+        # In the afternoon neither routine is open: both sections fold to one line.
+        card["open"] = {MORNING: "day", BEDTIME: "night"}.get(period)
         if not card["items"]:
             card["next"] = _next_up(m, ahead_days, today)
         if card["game"]:

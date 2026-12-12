@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.backup import backup_dir, list_backups
 from app.house import upcoming
 from app.chores import balances, fmt_money, pending_approvals
-from app.models import Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep
+from app.models import Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep, SchoolCalendar, SchoolDayOff
 from app.services import active_members, get_household
 from app.stars import jar
 from app.timeutil import utcnow
@@ -86,6 +86,17 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
     else:
         house_line = "Trash night, Wi-Fi, babysitter"
 
+    schools = list(db.scalars(select(SchoolCalendar)))
+    next_off = db.scalar(select(func.min(SchoolDayOff.day)).where(SchoolDayOff.day >= local_today))
+    if not schools:
+        school_line = "Days off from the school calendar"
+    elif any(c.failed for c in schools):
+        school_line = "Couldn't load the school calendar"
+    elif next_off:
+        school_line = f"No school {'today' if next_off == local_today else next_off.strftime('%a %b ') + str(next_off.day)}"
+    else:
+        school_line = plural(len(schools), "school calendar")
+
     screen = [
         f"Weather for {household.weather_place.split(',')[0]}" if household.weather_place else "Weather off",
         "night mode on" if household.night_enabled else "night mode off",
@@ -98,6 +109,7 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
          "line": plural(chores, "chore") + (f" · {approvals} to approve" if approvals else "")},
         {"href": "/portal/routines", "icon": "🌅", "name": "Routines",
          "line": plural(steps, "step") if steps else "Morning and bedtime checklists"},
+        {"href": "/portal/school", "icon": "🏫", "name": "School", "line": school_line},
         {"href": "/portal/money", "icon": "🪙", "name": "Money",
          "line": f"{fmt_money(owed)} saved up in total" if owed else "Balances, payouts, goals"},
         {"href": "/portal/google", "icon": "📅", "name": "Calendars", "line": calendars,

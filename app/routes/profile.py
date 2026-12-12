@@ -1,6 +1,6 @@
 """A family member's own page: just their calendar, chores and money."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -10,9 +10,11 @@ from sqlalchemy.orm import Session
 from app.agenda import agenda_for
 from app.chores import balance, chores_for_day, pending_approvals
 from app.deps import get_db, is_wall, render
+from app.homes import lines_for
 from app.models import SavingsGoal
 from app.routines import current_period, routines_for
 from app.routes.chores import WALL_RETURN_SECONDS
+from app.school import card_line, days_off_between
 from app.services import active_members, get_active_member, get_household
 
 router = APIRouter()
@@ -50,6 +52,8 @@ def profile(request: Request, member_id: int, db: Session = Depends(get_db)):
             "open_jobs": open_jobs,
             "balance": money,
             "goal": goal,
+            "home_line": lines_for(db, [member], now).get(member.id),
+            "school_line": card_line(member.id, today, days_off_between(db, today, today + timedelta(days=1))),
             "show_money": not member.is_parent or money != 0 or goal is not None,
             "to_approve": len(pending_approvals(db)) if member.is_parent else 0,
             "today": today,

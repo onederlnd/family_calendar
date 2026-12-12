@@ -48,8 +48,9 @@
 </div>
 {%- endmacro %}
 
-{# Today's morning or bedtime steps for one person, as tap-to-tick pills. #}
-{% macro routine_block(r, member, back, stars=False) -%}
+{# Today's morning or bedtime steps for one person, as tap-to-tick pills. A step with a
+   picture shows just the picture, unless words=True (the babysitter's page). #}
+{% macro routine_block(r, member, back, stars=False, words=False) -%}
 <div class="routine" style="--member-color: {{ member.color }}">
   <div class="routine-label">
     <span aria-hidden="true">{{ "&#127749;" | safe if r.period == "morning" else "&#127769;" | safe }}</span>
@@ -61,8 +62,13 @@
       <input type="hidden" name="member_id" value="{{ member.id }}">
       <input type="hidden" name="period" value="{{ r.period }}">
       <input type="hidden" name="next" value="{{ back }}">
+      {% if step.icon and not words %}
+      <button class="step icon-pill{% if done %} is-done{% endif %}" type="submit" aria-pressed="{{ 'true' if done else 'false' }}"
+              aria-label="{{ step.title }}" title="{{ step.title }}"><span aria-hidden="true">{{ step.icon }}</span></button>
+      {% else %}
       <button class="step{% if done %} is-done{% endif %}" type="submit" aria-pressed="{{ 'true' if done else 'false' }}">
-        {% if done %}<span aria-hidden="true">&#10003;</span>{% endif %}{{ step.title }}</button>
+        {% if done %}<span aria-hidden="true">&#10003;</span>{% endif %}{% if step.icon %}<span aria-hidden="true">{{ step.icon }}</span> {% endif %}{{ step.title }}</button>
+      {% endif %}
     </form>
     {% endfor %}
   </div>

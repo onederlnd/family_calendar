@@ -146,6 +146,8 @@ def test_tonight_note(client, settings):
 def test_sitter_can_tick_bedtime_routine(client, settings):
     setup(client)
     client.post("/portal/routines/new", data={"title": "Brush teeth", "periods": "bedtime", "member_ids": "2"})
+    # Bedtime all day (and no morning), so the test doesn't depend on the clock.
+    run(settings, "UPDATE household SET morning_from = '00:00', morning_until = '00:00', bedtime_from = '00:00'")
     add_sitter(client)
     client.post("/portal/lock")
     client.post("/sitter/unlock/1", data={"passcode": "1357"})

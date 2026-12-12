@@ -1,0 +1,80 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}School{% endblock %}
+
+{% block portal %}
+<a class="back" href="/portal">&lsaquo; Parents</a>
+<h1>School</h1>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+{% for c in calendars %}
+{% set cal = c.cal %}
+<section class="card school-cal">
+  <div class="card-head">
+    <h2>{{ cal.name }}</h2>
+    <form method="post" action="/portal/school/{{ cal.id }}/refresh"><button class="btn" type="submit">Read again</button></form>
+  </div>
+  {% if cal.failed %}
+  <p class="field-error">Couldn't load the school calendar. Check the link, or try again later.{% if cal.fetched_at %} The wall keeps the days off it read before.{% endif %}</p>
+  {% elif cal.fetched_at %}
+  <p class="hint-line">Read {{ cal.fetched_at | localtime }}. It's read again a few times a day.</p>
+  {% endif %}
+
+  <h3 class="school-sub">No school in the next two weeks</h3>
+  {% if c.days %}
+  <ul class="school-days">
+    {% for o in c.days %}
+    <li><strong>{{ o.day.strftime('%a %b') }} {{ o.day.day }}</strong> <span class="hint-line">{{ o.reason }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint-line">None found.{% if c.later %} The next one: {{ c.later.day.strftime('%a %b') }} {{ c.later.day.day }}, {{ c.later.reason }}.{% endif %}</p>
+  {% endif %}
+
+  <form method="post" action="/portal/school/{{ cal.id }}/kids" class="form">
+    <fieldset class="field">
+      <legend>Who goes here</legend>
+      <div class="who-picker">
+        {% for m in kids %}
+        <label class="who-chip"><input type="checkbox" name="member_ids" value="{{ m.id }}" {% if m.id|string in c.ids %}checked{% endif %}>
+          <span class="who-inner" style="--member-color: {{ m.color }}">{{ avatar(m, "sm") }}{{ m.name }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="actions">
+      <button class="btn" type="submit">Save kids</button>
+    </div>
+  </form>
+  <form method="post" action="/portal/school/{{ cal.id }}/remove" data-confirm="Remove {{ cal.name }}'s calendar?">
+    <button class="btn ghost" type="submit">Remove</button>
+  </form>
+</section>
+{% endfor %}
+
+<form method="post" action="/portal/school/new" class="card form">
+  <h2>{{ "Add another school" if calendars else "Add a school calendar" }}</h2>
+  {% if not calendars %}<p class="hint-line">The wall says "No school today" (and the day before, "No school tomorrow") on each kid's card, and marks those days on the Week. Morning steps marked "School days only" skip those days too.</p>{% endif %}
+  <label class="field">
+    <span>School</span>
+    <input type="text" name="name" value="{{ values.name }}" maxlength="60" placeholder="Maple Elementary" required>
+    {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+  </label>
+  <label class="field">
+    <span>Calendar link (iCal)</span>
+    <input type="url" name="url" value="{{ values.url }}" maxlength="500" placeholder="https://… .ics" required>
+    {% if errors.url %}<p class="field-error">{{ errors.url }}</p>
+    {% else %}<p class="hint">On the school's website, look for "Subscribe", "iCal" or "Add to calendar" and copy the link. Days whose events say things like "No school", "Break", "Holiday" or "Teacher work day" count as days off.</p>{% endif %}
+  </label>
+  <fieldset class="field">
+    <legend>Who goes here</legend>
+    <div class="who-picker">
+      {% for m in kids %}
+      <label class="who-chip"><input type="checkbox" name="member_ids" value="{{ m.id }}" {% if m.id|string in values.member_ids %}checked{% endif %}>
+        <span class="who-inner" style="--member-color: {{ m.color }}">{{ avatar(m, "sm") }}{{ m.name }}</span></label>
+      {% endfor %}
+    </div>
+    {% if errors.member_ids %}<p class="field-error">{{ errors.member_ids }}</p>{% endif %}
+  </fieldset>
+  <div class="actions"><button class="btn primary" type="submit">Add school calendar</button></div>
+</form>
+{% endblock %}

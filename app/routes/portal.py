@@ -6,9 +6,13 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.deps import get_db, is_wall, redirect, render, require_parent
+from app.deps import get_db, is_https, is_wall, redirect, render, require_parent
 from app.portal_home import needs_you, tiles
-from app.models import AVATAR_CHOICES, AVATAR_IMAGES, AVATARS, COLOR_VALUES, COLORS, KID, PARENT, Member
+from app.homes import where
+from app.models import (
+    AVATAR_CHOICES, AVATAR_IMAGES, AVATARS, COLOR_VALUES, COLORS, HOME_PATTERNS, KID, PARENT, WEEK_ON_OFF, HomePlan,
+    Member,
+)
 from app.security import (
     SESSION_COOKIE,
     PasscodeError,
@@ -35,6 +39,7 @@ NOTICES = {
     "added": ("Member added.", "ok"),
     "saved": ("Changes saved.", "ok"),
     "removed": ("Member removed.", "ok"),
+    "homes_saved": ("Two-home schedule saved.", "ok"),
     "cant_remove_self": ("You can't remove yourself. Ask another parent to do it.", "error"),
     "last_parent": ("There must always be at least one parent.", "error"),
 }
@@ -45,7 +50,7 @@ def _login(request: Request, db: Session, member: Member, url: str):
     idle = settings.portal_idle_minutes_wall if is_wall(request) else settings.portal_idle_minutes_other
     token = start_session(db, member, idle)
     response = redirect(url)
-    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="strict")
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="strict", secure=is_https(request))
     return response
 
 
@@ -309,29 +314,51 @@ def _member_or_404(db: Session, member_id: int) -> Member:
     return member
 
 
-@router.get("/portal/members/{member_id}")
-def member_edit_form(
-    request: Request, member_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
-):
-    member = _member_or_404(db, member_id)
+def member_page(request: Request, db: Session, parent: Member, member: Member, *, values: dict | None = None,
+                errors: dict | None = None, home: dict | None = None, home_errors: dict | None = None,
+                notice: tuple | None = None, status_code: int = 200):
+    """A member's edit page. Kids' pages also have the two-homes form (app.routes.homes)."""
+    if values is None:
+        values = {
+            "name": member.name, "color": member.color, "role": member.role, "avatar": member.avatar or "",
+            "birthday": member.birthday.isoformat() if member.birthday else "",
+            "pet_name": pet_name(member),
+            "show_today": member.show_today, "show_chores": member.show_chores, "show_chip": member.show_chip,
+        }
+    extra = {}
+    if not member.is_parent:
+        now = datetime.now(ZoneInfo(get_household(db).timezone))
+        extra = {"home": home or home_values(db.get(HomePlan, member.id), now.date()),
+                 "home_errors": home_errors or {}, "patterns": HOME_PATTERNS,
+                 "home_now": home_line(db.get(HomePlan, member.id), now)}
     return render(
         request,
         "portal/member_form.html",
-        _portal_context(
-            request,
-            parent,
-            member=member,
-            values={
-                "name": member.name, "color": member.color, "role": member.role, "avatar": member.avatar or "",
-                "birthday": member.birthday.isoformat() if member.birthday else "",
-                "pet_name": pet_name(member),
-                "show_today": member.show_today, "show_chores": member.show_chores, "show_chip": member.show_chip,
-            },
-            errors={},
-            colors=COLORS,
-            avatars=AVATARS, avatar_images=AVATAR_IMAGES,
-        ),
+        _portal_context(request, parent, member=member, values=values, errors=errors or {}, colors=COLORS,
+                        avatars=AVATARS, avatar_images=AVATAR_IMAGES, notice=notice, **extra),
+        status_code=status_code,
     )
+
+
+def home_values(plan: HomePlan | None, today: date) -> dict:
+    if plan is None:
+        return {"enabled": False, "home1": "Mom's", "home2": "Dad's", "pattern": WEEK_ON_OFF,
+                "start": today.isoformat(), "handoff": "17:00", "custom": ""}
+    return {"enabled": plan.enabled, "home1": plan.home1, "home2": plan.home2, "pattern": plan.pattern,
+            "start": plan.start.isoformat(), "handoff": plan.handoff, "custom": plan.custom or ""}
+
+
+def home_line(plan: HomePlan | None, now: datetime) -> str | None:
+    w = where(plan, now)
+    return w.line(now) if w else None
+
+
+@router.get("/portal/members/{member_id}")
+def member_edit_form(
+    request: Request, member_id: int, notice: str | None = None, parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
+):
+    return member_page(request, db, parent, _member_or_404(db, member_id), notice=NOTICES.get(notice or ""))
 
 
 @router.post("/portal/members/{member_id}")
@@ -366,12 +393,7 @@ def member_update(
         except PasscodeError as e:
             errors["passcode"] = str(e)
     if errors:
-        return render(
-            request,
-            "portal/member_form.html",
-            _portal_context(request, parent, member=member, values=values, errors=errors, colors=COLORS, avatars=AVATARS, avatar_images=AVATAR_IMAGES),
-            status_code=400,
-        )
+        return member_page(request, db, parent, member, values=values, errors=errors, status_code=400)
 
     member.name = values["name"]
     member.color = values["color"]

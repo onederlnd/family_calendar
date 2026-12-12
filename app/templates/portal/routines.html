@@ -17,7 +17,8 @@
     {% for s in steps %}
     <li>
       <span class="avatar-stack">{% for m in s.members[:3] %}{{ avatar(m, "sm") }}{% endfor %}</span>
-      <span class="member-name">{{ s.title }}<span class="hint-line block">{{ s.members | map(attribute="name") | join(", ") }}{% if s.period == "both" %} · morning and bedtime{% endif %}</span></span>
+      {% if s.icon %}<span class="step-icon" aria-hidden="true">{{ s.icon }}</span>{% endif %}
+      <span class="member-name">{{ s.title }}<span class="hint-line block">{{ s.members | map(attribute="name") | join(", ") }}{% if s.period == "both" %} · morning and bedtime{% endif %}{% if s.school_days_only and period == "morning" %} · school days only{% endif %}</span></span>
       <a class="btn" href="/portal/routines/{{ s.id }}">Edit</a>
     </li>
     {% endfor %}
@@ -30,13 +31,18 @@
 
 <form method="post" action="/portal/routines/new" class="card form">
   <h2>Add a step</h2>
-  {{ routine_fields(values, errors, members) }}
+  {{ routine_fields(values, errors, members, icons) }}
   <div class="actions"><button class="btn primary" type="submit">Add step</button></div>
 </form>
 
 <form method="post" action="/portal/routines/times" class="card form">
   <h2>When they show</h2>
   <div class="field-row">
+    <label class="field">
+      <span>Morning steps show from</span>
+      <input class="time-input" type="time" name="morning_from" value="{{ times.morning_from }}" required>
+      {% if time_errors.morning_from %}<p class="field-error">{{ time_errors.morning_from }}</p>{% endif %}
+    </label>
     <label class="field">
       <span>Morning steps show until</span>
       <input class="time-input" type="time" name="morning_until" value="{{ times.morning_until }}" required>
@@ -48,7 +54,7 @@
       {% if time_errors.bedtime_from %}<p class="field-error">{{ time_errors.bedtime_from }}</p>{% endif %}
     </label>
   </div>
-  <p class="hint">In between, the Chores screen shows only chores.</p>
+  <p class="hint">Outside these times, the routine boxes fold to one line and the Chores screen shows only chores.</p>
   <div class="actions"><button class="btn" type="submit">Save times</button></div>
 </form>
 {% endblock %}

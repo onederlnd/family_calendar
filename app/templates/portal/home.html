@@ -3,7 +3,10 @@
 {% block title %}Parent portal{% endblock %}
 
 {% block portal %}
-<h1 class="portal-hello">Hi {{ parent.name }}</h1>
+<div class="page-head hello-row">
+  <h1 class="portal-hello">Hi {{ parent.name }}</h1>
+  <a class="add-round" href="/events/new?next=/portal" aria-label="Add event" title="Add event">+</a>
+</div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
 {% set count = needs.approvals | length + needs.reconnect | length + (1 if needs.jar else 0) %}

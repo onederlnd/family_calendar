@@ -63,10 +63,11 @@
         <div class="kid-care-head">
           {{ avatar(k) }}
           <span class="kid-care-text"><strong>{{ k.name }}</strong>
-            {% if k.bedtime %}<span class="bedtime">&#127769; bed at {{ k.bedtime | hhmm }}</span>{% endif %}</span>
+            {% if k.bedtime %}<span class="bedtime">&#127769; bed at {{ k.bedtime | hhmm }}</span>{% endif %}
+            {% if homes[k.id] or school[k.id] %}<span class="sticker-sub">{{ homes[k.id] or "" }}{% if homes[k.id] and school[k.id] %} · {% endif %}{% if school[k.id] %}<span class="no-school">{{ school[k.id] }}</span>{% endif %}</span>{% endif %}</span>
         </div>
         {% if k.care_notes %}<p class="care-notes">{{ k.care_notes }}</p>{% endif %}
-        {% if routines.get(k.id) %}{{ routine_block(routines[k.id], k, "/sitter") }}{% endif %}
+        {% if routines.get(k.id) %}{{ routine_block(routines[k.id], k, "/sitter", words=True) }}{% endif %}
       </div>
       {% else %}
       <p class="empty-note">No kids added yet.</p>

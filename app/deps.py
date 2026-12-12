@@ -19,6 +19,12 @@ def render(request: Request, name: str, context: dict, status_code: int = 200):
     return request.app.state.templates.TemplateResponse(request, name, context, status_code=status_code)
 
 
+def is_https(request: Request) -> bool:
+    """True when the browser reached the app over https, such as through `tailscale serve`
+    (uvicorn reads the proxy's X-Forwarded-Proto header). Cookies set then are https-only."""
+    return request.url.scheme == "https"
+
+
 def redirect(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 

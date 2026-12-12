@@ -137,3 +137,36 @@ def test_first_family_jar_starts_empty(tmp_path):
         # Sam's 2 chores and 2 routine ticks count; the parent's don't, nor the undone chore.
         assert conn.execute("SELECT jar_base, jar_goal, stars_on FROM household").fetchone() == (4, 100, 1)
         assert conn.execute("SELECT stars FROM chore").fetchone() == (1,)
+
+
+def test_existing_routine_steps_get_pictures(tmp_path):
+    db = tmp_path / "old.db"
+    url = f"sqlite:///{db}"
+    command.upgrade(alembic_config(url), "d0177151b7a9")  # before routine step pictures
+    with sqlite3.connect(db) as conn:
+        conn.executescript("""
+        INSERT INTO household (id,name,timezone,created_at,data_version) VALUES (1,'F','UTC','2026-01-01',0);
+        INSERT INTO routine_step (id,household_id,title,period,sort_order,created_at)
+          VALUES (1,1,'Brush teeth','both',0,'2026-01-01'), (2,1,'Practice violin','morning',1,'2026-01-01');
+        """)
+
+    upgrade_database(url)
+
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT title, icon FROM routine_step ORDER BY id").fetchall() == [
+            ("Brush teeth", "🪥"), ("Practice violin", "")]
+
+
+def test_existing_household_gets_a_midnight_morning_start(tmp_path):
+    db = tmp_path / "old.db"
+    url = f"sqlite:///{db}"
+    command.upgrade(alembic_config(url), "b3e9c41d7a52")  # before the morning start time
+    with sqlite3.connect(db) as conn:
+        conn.execute("INSERT INTO household (id,name,timezone,created_at,data_version,morning_until,bedtime_from) "
+                     "VALUES (1,'F','UTC','2026-01-01',0,'09:00','19:00')")
+
+    upgrade_database(url)
+
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT morning_from, morning_until, bedtime_from FROM household").fetchall() == [
+            ("00:00", "09:00", "19:00")]

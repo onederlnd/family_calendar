@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2f6f5e">
+  <title>Can't reach the calendar</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f4ef; color: #2b2b2b;
+           font-family: system-ui, sans-serif; text-align: center; padding: 1.5rem; box-sizing: border-box; }
+    .box { max-width: 26rem; }
+    .icon { font-size: 3.5rem; }
+    h1 { font-size: 1.5rem; margin: 0.5rem 0; }
+    p { color: #6b6b6b; line-height: 1.45; }
+    button { font: inherit; font-weight: 700; border: 0; border-radius: 99px; padding: 0.8rem 1.6rem;
+             background: #2f6f5e; color: #fff; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="icon" aria-hidden="true">📅</div>
+    <h1>Can't reach the calendar</h1>
+    <p>This device can't reach the family calendar right now. Check that it's on the home Wi-Fi
+       (or Tailscale), and that the computer running the calendar is on.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </div>
+  <script>
+    // Come back by itself as soon as the calendar answers again.
+    setInterval(() => fetch("/healthz", { cache: "no-store" }).then((r) => r.ok && location.reload()).catch(() => {}), 15000);
+  </script>
+</body>
+</html>

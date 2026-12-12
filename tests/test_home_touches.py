@@ -115,14 +115,25 @@ def add_step(client, title, periods=("morning",), who=("2", "3")):
                        follow_redirects=False)
 
 
-def all_day_morning(client):
-    """Make "morning" last all day so the test doesn't depend on the clock."""
-    client.post("/portal/routines/times", data={"morning_until": "23:58", "bedtime_from": "23:59"})
+def set_times(settings, morning_from, morning_until, bedtime_from):
+    """Pin the routine times straight in the database, so tests don't depend on the clock
+    (the form won't take "24:00" or an empty morning)."""
+    with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
+        conn.execute("UPDATE household SET morning_from = ?, morning_until = ?, bedtime_from = ?",
+                     (morning_from, morning_until, bedtime_from))
+
+
+def all_day_morning(settings):
+    set_times(settings, "00:00", "24:00", "24:00")  # morning every minute of the day
+
+
+def all_day_bedtime(settings):
+    set_times(settings, "00:00", "00:00", "00:00")  # no morning; bedtime every minute of the day
 
 
 def test_routine_steps_show_and_tick(client, settings):
     setup(client)
-    all_day_morning(client)
+    all_day_morning(settings)
     assert add_step(client, "Brush teeth").status_code == 303
     add_step(client, "Pack bag", who=("2",))
     add_step(client, "Pajamas", periods=("bedtime",))
@@ -139,6 +150,25 @@ def test_routine_steps_show_and_tick(client, settings):
     assert rows(settings, "SELECT COUNT(*) FROM routine_check") == [(0,)]
 
 
+def test_morning_shows_only_from_its_start_time(client, settings):
+    from types import SimpleNamespace
+
+    from app.routines import current_period
+
+    h = SimpleNamespace(morning_from="05:00", morning_until="12:00", bedtime_from="17:00")
+    at = lambda hhmm: current_period(h, datetime.fromisoformat(f"2026-12-12T{hhmm}"))  # noqa: E731
+    assert [at(t) for t in ("00:30", "04:59", "05:00", "11:59", "12:00", "16:59", "17:00", "23:59")] == [
+        None, None, "morning", "morning", None, None, "bedtime", "bedtime"]
+
+    # On the wall: a morning step stays hidden until the morning starts.
+    setup(client)
+    add_step(client, "Pack bag", who=("2",))
+    all_day_morning(settings)
+    assert "Pack bag" in client.get("/chores").text
+    set_times(settings, "24:00", "24:00", "24:00")  # a morning that starts after every time of day
+    assert "Pack bag" not in client.get("/chores").text
+
+
 def test_a_step_can_be_morning_and_bedtime(client, settings):
     setup(client)
     assert add_step(client, "Brush teeth", periods=("morning", "bedtime"), who=("2",)).status_code == 303
@@ -149,12 +179,11 @@ def test_a_step_can_be_morning_and_bedtime(client, settings):
     assert 'value="morning" checked' in form and 'value="bedtime" checked' in form
 
     # Ticked separately: brushing in the morning doesn't tick bedtime.
-    all_day_morning(client)
+    all_day_morning(settings)
     client.post("/routines/1/toggle", data={"member_id": "2", "period": "morning"})
     assert "Morning · all done!" in client.get("/chores").text
-    client.post("/portal/routines/times", data={"morning_until": "00:00", "bedtime_from": "00:01"})
-    if datetime.now(TZ).strftime("%H:%M") >= "00:01":
-        assert "Bedtime · 0 of 1" in client.get("/chores").text
+    all_day_bedtime(settings)
+    assert "Bedtime · 0 of 1" in client.get("/chores").text
     client.post("/routines/1/toggle", data={"member_id": "2", "period": "bedtime"})
     assert sorted(r[0] for r in rows(settings, "SELECT period FROM routine_check")) == ["bedtime", "morning"]
 
@@ -175,7 +204,7 @@ def test_only_people_on_the_step_can_tick_it(client, settings):
 
 def test_routines_start_fresh_each_day(client, settings):
     setup(client)
-    all_day_morning(client)
+    all_day_morning(settings)
     add_step(client, "Brush teeth", who=("2",))
     with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
         conn.execute("INSERT INTO routine_check (step_id, member_id, day, period) VALUES (1, 2, '2020-01-01', 'morning')")
@@ -184,7 +213,7 @@ def test_routines_start_fresh_each_day(client, settings):
 
 def test_parents_with_routines_get_a_column(client, settings):
     setup(client)
-    all_day_morning(client)
+    all_day_morning(settings)
     assert "Alex" not in client.get("/chores").text.split("chore-board")[1]
     add_step(client, "Take vitamins", who=("1",))
     assert "Take vitamins" in client.get("/chores").text.split("chore-board")[1]
@@ -197,6 +226,12 @@ def test_routine_settings(client, settings):
     assert "Pick morning, bedtime or both" in resp.text
     resp = client.post("/portal/routines/times", data={"morning_until": "18:00", "bedtime_from": "17:00"})
     assert resp.status_code == 400 and "after the morning ends" in resp.text
+    resp = client.post("/portal/routines/times",
+                       data={"morning_from": "09:00", "morning_until": "08:00", "bedtime_from": "17:00"})
+    assert resp.status_code == 400 and "Morning has to end after it starts." in resp.text
+    client.post("/portal/routines/times", data={"morning_from": "05:00", "morning_until": "12:00", "bedtime_from": "17:00"})
+    assert rows(settings, "SELECT morning_from, morning_until, bedtime_from FROM household") == [("05:00", "12:00", "17:00")]
+    assert 'name="morning_from" value="05:00"' in client.get("/portal/routines").text
 
     add_step(client, "Brush teeth")
     client.post("/portal/routines/1", data={"title": "Brush teeth well", "periods": "bedtime", "member_ids": ["3"]})
@@ -328,3 +363,53 @@ def test_drawn_husky_picture(client, settings):
     # Only pictures that exist can be picked.
     resp = client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "avatar": "img:../../secrets"})
     assert resp.status_code == 400
+
+
+# ---------- Routine step pictures ----------
+
+def test_a_picture_is_picked_from_the_step_name():
+    from app.routines import suggest_icon
+    assert suggest_icon("Brush teeth") == "🪥"
+    assert suggest_icon("Put on PJs") == "🩳"
+    assert suggest_icon("Make bed") == "🛏️"  # the longer match beats "bed"
+    assert suggest_icon("Go to bed") == "🌙"
+    assert suggest_icon("Bedtime story") == "📖"  # "bed" only matches the whole word
+    assert suggest_icon("Practice violin") == ""
+
+
+def test_steps_get_a_picture_and_show_it_on_the_wall(client, settings):
+    setup(client)
+    all_day_morning(settings)
+    add_step(client, "Brush teeth")  # no picture sent: picked from the name
+    client.post("/portal/routines/new", data={"title": "Pack bag", "periods": "morning", "member_ids": "2",
+                                              "icon": "📖", "icon_auto": "0"})  # picked by hand
+    client.post("/portal/routines/new", data={"title": "Floss", "periods": "morning", "member_ids": "2",
+                                              "icon": "", "icon_auto": "0"})  # words only
+    assert rows(settings, "SELECT title, icon FROM routine_step ORDER BY id") == [
+        ("Brush teeth", "🪥"), ("Pack bag", "📖"), ("Floss", "")]
+
+    html = " ".join(client.get("/chores").text.split())
+    assert 'icon-pill" type="submit" aria-pressed="false" aria-label="Brush teeth" title="Brush teeth"><span aria-hidden="true">🪥</span>' in html
+    assert "Floss</button>" in html and 'aria-label="Floss"' not in html  # no picture, so the words
+
+    portal = client.get("/portal/routines").text
+    assert 'class="step-icon" aria-hidden="true">🪥' in portal
+    form = " ".join(client.get("/portal/routines/2").text.split())
+    assert 'value="📖" data-words' in form and 'name="icon_auto" value="0"' in form
+    assert 'value="📖" data-words="read|reading|book|story" checked' in form
+
+
+def test_editing_a_step_keeps_or_changes_its_picture(client, settings):
+    setup(client)
+    add_step(client, "Brush teeth")
+    client.post("/portal/routines/1", data={"title": "Brush teeth well", "periods": "morning", "member_ids": "2",
+                                            "icon": "🪥", "icon_auto": "0"})
+    assert rows(settings, "SELECT icon FROM routine_step") == [("🪥",)]
+    client.post("/portal/routines/1", data={"title": "Brush teeth", "periods": "morning", "member_ids": "2",
+                                            "icon": "🛁", "icon_auto": "0"})
+    assert rows(settings, "SELECT icon FROM routine_step") == [("🛁",)]
+
+    resp = client.post("/portal/routines/1", data={"title": "Brush teeth", "periods": "morning", "member_ids": "2",
+                                                   "icon": "<b>", "icon_auto": "0"})
+    assert resp.status_code == 400 and "Pick a picture from the list." in resp.text
+    assert rows(settings, "SELECT icon FROM routine_step") == [("🛁",)]

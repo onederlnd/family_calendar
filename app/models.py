@@ -72,7 +72,8 @@ class Household(Base):
     weather_lat: Mapped[float | None] = mapped_column(Float, default=None)
     weather_lon: Mapped[float | None] = mapped_column(Float, default=None)
     weather_units: Mapped[str] = mapped_column(String(1), default="F", server_default="F")
-    # Routines: morning ones show until morning_until; bedtime ones from bedtime_from.
+    # Routines: morning ones show from morning_from until morning_until; bedtime ones from bedtime_from.
+    morning_from: Mapped[str] = mapped_column(String(5), default="00:00", server_default="00:00")
     morning_until: Mapped[str] = mapped_column(String(5), default="12:00", server_default="12:00")
     bedtime_from: Mapped[str] = mapped_column(String(5), default="17:00", server_default="17:00")
     # Trash night: the wall's reminder shows from this time the evening before a pickup.
@@ -414,6 +415,10 @@ class RoutineStep(Base):
     household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(60))
     period: Mapped[str] = mapped_column(String(10))  # MORNING, BEDTIME or BOTH
+    # A picture shown on the wall instead of the words (see app.routines.ROUTINE_ICONS); "" = words.
+    icon: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    # Only on school days: hidden on weekends and on a kid's days off (app.school).
+    school_days_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -499,3 +504,74 @@ class SitterSession(Base):
 
     sitter: Mapped[Sitter] = relationship(lazy="joined")
 
+
+
+# Two-home schedules (shared custody): see app.homes for what the patterns mean.
+WEEK_ON_OFF = "week"
+TWO_TWO_THREE = "223"
+ALT_WEEKENDS = "weekends"
+CUSTOM_DATES = "custom"
+HOME_PATTERNS = {
+    WEEK_ON_OFF: "Week on, week off",
+    TWO_TWO_THREE: "2-2-3",
+    ALT_WEEKENDS: "Every other weekend",
+    CUSTOM_DATES: "Custom dates",
+}
+
+
+class HomePlan(Base):
+    """A kid who lives in two homes: which pattern, from when, and the handoff time.
+    `custom` holds the date ranges at the second home, one per line ("2026-12-20 to 2026-12-27")."""
+
+    __tablename__ = "home_plan"
+
+    member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    home1: Mapped[str] = mapped_column(String(20), default="Mom's")
+    home2: Mapped[str] = mapped_column(String(20), default="Dad's")
+    pattern: Mapped[str] = mapped_column(String(10), default=WEEK_ON_OFF)
+    start: Mapped[date] = mapped_column(Date)
+    handoff: Mapped[str] = mapped_column(String(5), default="17:00")
+    custom: Mapped[str] = mapped_column(Text, default="")
+
+    member: Mapped[Member] = relationship()
+
+
+school_calendar_member = Table(
+    "school_calendar_member",
+    Base.metadata,
+    Column("calendar_id", ForeignKey("school_calendar.id", ondelete="CASCADE"), primary_key=True),
+    Column("member_id", ForeignKey("member.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class SchoolCalendar(Base):
+    """A school's calendar (an iCal link), for the kids who go there. Days off are read
+    from it a few times a day and kept in school_day_off."""
+
+    __tablename__ = "school_calendar"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    url: Mapped[str] = mapped_column(String(500))
+    fetched_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)  # last good load
+    failed: Mapped[bool] = mapped_column(Boolean, default=False)  # the last try didn't load
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    members: Mapped[list[Member]] = relationship(
+        secondary=school_calendar_member, order_by=lambda: (Member.sort_order, Member.id), lazy="selectin"
+    )
+    days_off: Mapped[list["SchoolDayOff"]] = relationship(
+        cascade="all, delete-orphan", order_by=lambda: SchoolDayOff.day, passive_deletes=True
+    )
+
+
+class SchoolDayOff(Base):
+    """A weekday with no school, and the calendar's words for why ("Winter break")."""
+
+    __tablename__ = "school_day_off"
+
+    calendar_id: Mapped[int] = mapped_column(ForeignKey("school_calendar.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    reason: Mapped[str] = mapped_column(String(120), default="")

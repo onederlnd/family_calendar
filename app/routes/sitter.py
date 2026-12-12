@@ -9,10 +9,12 @@ from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy.orm import Session
 
 from app.agenda import events_between, items_for_day
-from app.deps import get_db, is_wall, redirect, render
+from app.deps import get_db, is_https, is_wall, redirect, render
+from app.homes import lines_for
 from app.house import contacts
 from app.models import BEDTIME, Sitter
 from app.routines import current_period, routines_for
+from app.school import card_line, days_off_between
 from app.security import SESSION_COOKIE, check_passcode, get_active_session
 from app.services import active_members, get_household
 from app.sitters import SITTER_COOKIE, end_sitter_session, get_sitter_session, start_sitter_session, tonight_note, usable_sitters
@@ -44,6 +46,7 @@ def sitter_page(request: Request, db: Session = Depends(get_db)):
     kids = [m for m in members if not m.is_parent]
     period = current_period(h, now) or BEDTIME
     routines = routines_for(db, period, today, kids)
+    off = days_off_between(db, today, today + timedelta(days=1))
     events = items_for_day(events_between(db, today, today + timedelta(days=1), tz), today, tz)
     return render(
         request,
@@ -55,6 +58,8 @@ def sitter_page(request: Request, db: Session = Depends(get_db)):
             "note": tonight_note(h, utcnow()),
             "contacts": contacts(db),
             "kids": kids,
+            "homes": lines_for(db, kids, now),
+            "school": {k.id: card_line(k.id, today, off) for k in kids},
             "routines": routines,
             "events": events,
             "idle_seconds": idle * 60 if session else 0,
@@ -104,7 +109,9 @@ def sitter_unlock(request: Request, sitter_id: int, passcode: str = Form(""), db
         settings = request.app.state.settings
         idle = settings.portal_idle_minutes_wall if is_wall(request) else settings.portal_idle_minutes_other
         response = redirect("/sitter")
-        response.set_cookie(SITTER_COOKIE, start_sitter_session(db, sitter, idle), httponly=True, samesite="strict")
+        response.set_cookie(
+            SITTER_COOKIE, start_sitter_session(db, sitter, idle), httponly=True, samesite="strict", secure=is_https(request)
+        )
         return response
     if result.locked_seconds:
         wait = result.locked_seconds
