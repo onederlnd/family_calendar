@@ -4,6 +4,7 @@ from datetime import date, datetime
 
 from sqlalchemy import Boolean, Column, Date, Float, ForeignKey, Integer, String, Table, Text, UniqueConstraint
 from sqlalchemy import false as sa_false
+from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -122,6 +123,9 @@ class Member(Base):
     # A kid's pet, which grows with their stars: one of PETS, or None until they pick one.
     pet_kind: Mapped[str | None] = mapped_column(String(10), default=None)
     pet_name: Mapped[str | None] = mapped_column(String(20), default=None)
+    # Where they appear on the wall. Hiding (say, a parent from Chores) changes nothing else.
+    show_today: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
+    show_chores: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
     # Removed members are deactivated rather than deleted, so their chore and
     # money history (later steps) stays intact.
     active: Mapped[bool] = mapped_column(Boolean, default=True)

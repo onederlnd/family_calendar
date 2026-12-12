@@ -193,3 +193,24 @@ def test_week_is_its_own_page_and_returns_to_today_on_the_wall(client):
     client.get("/?kiosk=1")
     week = client.get("/week").text
     assert 'data-idle-seconds="180" data-idle-href="/"' in week  # the wall drifts back to Today
+
+
+def test_hiding_people_from_today_and_chores(client):
+    setup(client)
+    add_chores(client, "Make bed")
+    page = client.get("/portal/members/1").text
+    assert 'name="show_today" value="1" checked' in page and 'name="show_chores" value="1" checked' in page
+    client.post("/portal/members/1", data={"name": "Alex", "color": GREEN, "show_on_form": "1", "show_today": "1"})
+    assert "hidden from Chores" in client.get("/portal/family").text
+    chores = client.get("/chores").text
+    assert 'class="chore-col-head" href="/people/1"' not in chores
+    assert 'class="chore-col-head" href="/people/2"' in chores
+    assert "Alex's day" in client.get("/").text
+
+    client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "show_on_form": "1", "show_chores": "1"})
+    html = client.get("/").text
+    assert "Sam's day" not in html and "Kim's day" in html
+    assert "Make bed" in client.get("/chores").text  # still on Chores
+    # A save without the ticks (an older page) doesn't hide anyone.
+    client.post("/portal/members/2", data={"name": "Sam", "color": BLUE})
+    assert "Sam's day" in client.get("/").text

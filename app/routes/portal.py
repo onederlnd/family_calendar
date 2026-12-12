@@ -68,11 +68,20 @@ def _clean_member_fields(name: str, color: str, avatar: str = "", birthday: str 
     return values, errors
 
 
+def _show_on(form_had_it: str, today: str, chores: str) -> dict:
+    """The "Show on the wall" ticks. A form without them (older pages, scripts) shows everyone."""
+    if not form_had_it:
+        return {"show_today": True, "show_chores": True}
+    return {"show_today": bool(today), "show_chores": bool(chores)}
+
+
 def _member_extras(values: dict) -> dict:
     """The optional fields, ready to save."""
     return {
         "avatar": values["avatar"] or None,
         "birthday": date.fromisoformat(values["birthday"]) if values["birthday"] else None,
+        "show_today": values["show_today"],
+        "show_chores": values["show_chores"],
     }
 
 
@@ -236,7 +245,7 @@ def member_new_form(request: Request, role: str = KID, parent: Member = Depends(
         request,
         "portal/member_form.html",
         _portal_context(
-            request, parent, member=None, values={"role": role, "color": COLORS[0][0]}, errors={}, colors=COLORS,
+            request, parent, member=None, values={"role": role, "color": COLORS[0][0], "show_today": True, "show_chores": True}, errors={}, colors=COLORS,
             avatars=AVATARS, avatar_images=AVATAR_IMAGES,
         ),
     )
@@ -250,12 +259,16 @@ def member_create(
     color: str = Form(""),
     avatar: str = Form(""),
     birthday: str = Form(""),
+    show_today: str = Form(""),
+    show_chores: str = Form(""),
+    show_on_form: str = Form(""),
     passcode: str = Form(""),
     passcode_confirm: str = Form(""),
     parent: Member = Depends(require_parent),
     db: Session = Depends(get_db),
 ):
     values, errors = _clean_member_fields(name, color, avatar, birthday)
+    values.update(_show_on(show_on_form, show_today, show_chores))
     values["role"] = PARENT if role == PARENT else KID
     code = None
     if values["role"] == PARENT:
@@ -310,6 +323,7 @@ def member_edit_form(
                 "name": member.name, "color": member.color, "role": member.role, "avatar": member.avatar or "",
                 "birthday": member.birthday.isoformat() if member.birthday else "",
                 "pet_name": pet_name(member),
+                "show_today": member.show_today, "show_chores": member.show_chores,
             },
             errors={},
             colors=COLORS,
@@ -327,6 +341,9 @@ def member_update(
     avatar: str = Form(""),
     birthday: str = Form(""),
     pet_name_text: str = Form("", alias="pet_name"),
+    show_today: str = Form(""),
+    show_chores: str = Form(""),
+    show_on_form: str = Form(""),
     passcode: str = Form(""),
     passcode_confirm: str = Form(""),
     parent: Member = Depends(require_parent),
@@ -335,6 +352,7 @@ def member_update(
     member = _member_or_404(db, member_id)
     values, errors = _clean_member_fields(name, color, avatar, birthday)
     values["role"] = member.role
+    values.update(_show_on(show_on_form, show_today, show_chores))
     values["pet_name"] = pet_name_text.strip()
     if len(values["pet_name"]) > 20:
         errors["pet_name"] = "Up to 20 characters."

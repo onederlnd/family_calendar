@@ -1190,3 +1190,4 @@ html.kiosk body { -webkit-touch-callout: none; }
 @media (min-width: 701px) and (min-height: 501px) {
   .sticker:has(.chore-pills, .sticker-foot) .sticker-body { min-height: 0; }
 }
+.show-on .check { display: flex; }

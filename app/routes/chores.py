@@ -24,8 +24,9 @@ def chores_page(request: Request, db: Session = Depends(get_db)):
     now = datetime.now(ZoneInfo(household.timezone))
     today = now.date()
     members = active_members(db)
-    routines = routines_for(db, current_period(household, now), today, members)
-    columns, open_jobs = board(db, today, members, also=set(routines))
+    shown = [m for m in members if m.show_chores]
+    routines = routines_for(db, current_period(household, now), today, shown)
+    columns, open_jobs = board(db, today, shown, also=set(routines))
     goals = {g.member_id: g for g in db.scalars(select(SavingsGoal))}
     return render(
         request,
@@ -33,7 +34,7 @@ def chores_page(request: Request, db: Session = Depends(get_db)):
         {
             "household": household,
             "members": members,
-            "kids": [m for m in members if not m.is_parent],
+            "kids": [m for m in shown if not m.is_parent],
             "columns": columns,
             "open_jobs": open_jobs,
             "goals": goals,

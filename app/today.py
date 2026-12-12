@@ -27,6 +27,8 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
 
     cards = []
     for m in members:
+        if not m.show_today:
+            continue
         mine = [c for c in chores if c.member_id == m.id and c.day <= today]
         done = sum(1 for c in mine if c.status in (DONE, APPROVED))
         card = {
