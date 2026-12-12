@@ -27,7 +27,7 @@
 </div>
 
 {% set wide = cards | selectattr("game") | list | length %}
-<main class="sticker-board{% if cards | length > 4 %} two-rows{% endif %}"
+<main class="sticker-board{% if cards | length > 4 %} swipe{% endif %}"
       {% if wide and cards | length <= 4 %}style="--cols: {% for c in cards %}minmax(0, {{ '1.35fr' if c.game else '1fr' }}) {% endfor %}"{% endif %}>
   {% for c in cards %}
   {% set m = c.member %}
