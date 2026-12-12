@@ -1185,3 +1185,8 @@ html.kiosk body { -webkit-touch-callout: none; }
 @media (min-width: 701px) and (min-height: 501px) {
   .sticker-board { grid-auto-rows: minmax(10.5rem, 1fr); overflow-y: auto; scrollbar-width: thin; }
 }
+.chores-done { font-size: 0.85rem; font-weight: 800; color: #3b6d11; white-space: nowrap; }
+/* With chores or a routine below, "Free day!" is the first thing to give way. */
+@media (min-width: 701px) and (min-height: 501px) {
+  .sticker:has(.chore-pills, .sticker-foot) .sticker-body { min-height: 0; }
+}

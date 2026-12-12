@@ -72,6 +72,16 @@ def test_kid_card_has_chores_to_tap_and_stars_today(client):
     assert "pet-panel" not in alex and "today</span>" not in alex  # parents' cards stay simple
 
 
+def test_finished_chores_fold_into_one_line(client):
+    setup(client)
+    add_chores(client, "Make bed", "Feed cat")
+    client.post("/chores/1/done")
+    assert "All chores done" not in card(client.get("/").text, "Sam")
+    client.post("/chores/2/done")
+    sam = card(client.get("/").text, "Sam")
+    assert "All chores done!" in sam and "chore-pills" not in sam and "Make bed" not in sam
+
+
 def test_picking_a_pet_and_growing_it(client):
     setup(client)
     assert "Pick your pet, Sam!" in client.get("/pets/2").text

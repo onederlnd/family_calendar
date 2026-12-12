@@ -91,7 +91,9 @@
       {% endfor %}
     </div>
     {% if c.game %}
-    {% if c.chores %}
+    {% set chores_left = c.chores | selectattr("status", "equalto", "todo") | list %}
+    {% set all_done = c.chores and not chores_left %}
+    {% if c.chores and not all_done %}
     <div class="chore-pills">
       {% for inst in c.chores %}
       {% if inst.status == "todo" %}
@@ -105,8 +107,9 @@
       {% endfor %}
     </div>
     {% endif %}
-    {% if c.streak or c.routine %}
+    {% if all_done or c.streak or c.routine %}
     <a class="sticker-foot" href="/people/{{ m.id }}">
+      {% if all_done %}<span class="chores-done">&#10003; All chores done!</span>{% endif %}
       {% if c.streak %}<span class="streak">&#128293; {{ c.streak[1] }}-{{ "night bedtime" if c.streak[0] == "bedtime" else "morning" }} streak</span>{% endif %}
       {% if c.routine %}<span class="sticker-routine">{{ "&#127749;" | safe if c.routine.period == "morning" else "&#127769;" | safe }} {{ c.routine.done }} of {{ c.routine.total }}</span>{% endif %}
     </a>
