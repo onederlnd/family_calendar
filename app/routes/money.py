@@ -90,6 +90,8 @@ def stars_save(
     request: Request,
     stars_on: str = Form(""),
     star_sound: str = Form(""),
+    shop_closed_bedtime: str = Form(""),
+    shop_closed_school_mornings: str = Form(""),
     jar_goal: str = Form(""),
     jar_reward: str = Form(""),
     parent: Member = Depends(require_parent),
@@ -112,6 +114,8 @@ def stars_save(
         ), status_code=400)
     household.stars_on = bool(stars_on)
     household.star_sound = bool(star_sound)
+    household.shop_closed_bedtime = bool(shop_closed_bedtime)
+    household.shop_closed_school_mornings = bool(shop_closed_school_mornings)
     household.jar_goal = goal
     household.jar_reward = reward
     bump_version(db)

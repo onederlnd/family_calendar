@@ -1,6 +1,11 @@
 // A big-key on-screen keyboard for touch screens with nothing plugged in (the wall).
 // On by default on the wall screen (html.kiosk); the ⌨ button turns it on or off anywhere else,
 // remembered in this browser. While it's on, the device's own keyboard is kept out of the way.
+//
+// Fail-safe: the device's keyboard is only held back (inputmode="none") once ours has shown it
+// works here: its styles loaded and a first draw succeeded. If ours ever fails to appear when a
+// box is tapped, it turns itself off for this page and gives the box back to the device keyboard.
+// If this file never runs at all, nothing holds the device keyboard back.
 (function () {
   const STORE = "fc-osk";
   const toggle = document.getElementById("osk-toggle");
@@ -11,7 +16,10 @@
   let shift = false;
   let symbols = false;
 
-  const fields = () => document.querySelectorAll('input[type="text"], input[type="search"], input:not([type])');
+  let working = false; // set once our keyboard has proved it can draw and show
+  const SELECTOR = 'input[type="text"], input[type="search"], input[type="url"], input:not([type])';
+  const fields = () => document.querySelectorAll(SELECTOR);
+  const isField = (el) => !!(el && el.matches && el.matches(SELECTOR) && !el.disabled && !el.readOnly);
 
   const ROWS = {
     letters: [
@@ -103,13 +111,47 @@
   });
 
   function open(field) {
-    target = field;
-    symbols = false;
-    autoShift();
-    draw();
-    document.body.classList.add("osk-open");
+    if (!working) return;
+    try {
+      target = field;
+      symbols = false;
+      autoShift();
+      draw();
+      document.body.classList.add("osk-open");
+      if (!board.querySelector(".osk-key") || board.getBoundingClientRect().height < 40) throw new Error("not shown");
+    } catch (err) {
+      giveUp(field);
+      return;
+    }
     // Keep the field in sight above the keyboard.
     setTimeout(() => field.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+  }
+
+  // Ours didn't show: hand every box back to the device keyboard, and reopen this one so it shows.
+  function giveUp(field) {
+    working = false;
+    document.body.classList.remove("osk-open");
+    target = null;
+    restore();
+    if (toggle) toggle.hidden = true;
+    if (field) { field.blur(); field.focus(); }
+  }
+
+  // Put back whatever inputmode a box had before (decimal, numeric...), or none at all.
+  function restore() {
+    fields().forEach((f) => {
+      if (!("oskSaved" in f.dataset)) return;
+      if (f.dataset.oskSaved) f.setAttribute("inputmode", f.dataset.oskSaved);
+      else f.removeAttribute("inputmode");
+      delete f.dataset.oskSaved;
+    });
+  }
+
+  function hold() {
+    fields().forEach((f) => {
+      if (!("oskSaved" in f.dataset)) f.dataset.oskSaved = f.getAttribute("inputmode") || "";
+      f.setAttribute("inputmode", "none");
+    });
   }
 
   function close() {
@@ -119,25 +161,40 @@
   }
 
   document.addEventListener("focusin", (e) => {
-    if (enabled && e.target.matches && [...fields()].includes(e.target)) open(e.target);
+    if (enabled && isField(e.target)) open(e.target);
   });
   document.addEventListener("pointerdown", (e) => {
     if (target && !board.contains(e.target) && e.target !== target) close();
   });
   // Tapping a field that already has focus (the page's first box, say) opens it too.
   document.addEventListener("click", (e) => {
-    if (enabled && e.target !== target && [...fields()].includes(e.target)) open(e.target);
+    if (enabled && e.target !== target && isField(e.target)) open(e.target);
   });
 
+  // Does our keyboard work here? Its stylesheet must be in (it sits fixed at the bottom) and a
+  // draw must produce keys.
+  function selfTest() {
+    try {
+      draw();
+      return getComputedStyle(board).position === "fixed" && board.querySelectorAll(".osk-key").length > 20;
+    } catch (err) {
+      return false;
+    }
+  }
+
   function apply() {
-    // inputmode=none keeps a tablet's own keyboard from popping up on top of ours.
-    fields().forEach((f) => {
-      if (enabled) f.setAttribute("inputmode", "none");
-      else f.removeAttribute("inputmode");
-    });
-    if (toggle) toggle.setAttribute("aria-pressed", String(enabled));
-    if (!enabled) close();
-    else if (document.activeElement && [...fields()].includes(document.activeElement)) open(document.activeElement);
+    // inputmode=none keeps a tablet's own keyboard from popping up on top of ours, but only
+    // while ours is on and has proved it works.
+    if (enabled && working) hold();
+    else restore();
+    if (toggle) toggle.setAttribute("aria-pressed", String(enabled && working));
+    if (!enabled || !working) { close(); return; }
+    const box = isField(document.activeElement) ? document.activeElement : document.querySelector("[autofocus]");
+    // A box the page focuses by itself (autofocus) gets our keyboard straight away.
+    if (isField(box)) {
+      if (document.activeElement !== box) box.focus({ preventScroll: true });
+      if (target !== box) open(box);
+    }
   }
 
   if (toggle) {
@@ -147,5 +204,9 @@
       apply();
     });
   }
+  working = selfTest();
+  if (!working && toggle) toggle.hidden = true;
   apply();
+  // Autofocus can land after this script runs; catch it once the page has settled.
+  if (document.readyState !== "complete") window.addEventListener("load", () => enabled && working && apply(), { once: true });
 })();

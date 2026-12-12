@@ -1,0 +1,32 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<form method="post" action="/setup/more/school" class="setup-card">
+  <h1>🏫 School days off</h1>
+  <p class="setup-lede">Paste the school's calendar link. On days off, school-day routine steps hide themselves.</p>
+  <label class="field big">
+    <span>School name</span>
+    <input type="text" name="name" value="{{ values.name }}" maxlength="60" placeholder="Maple Elementary" data-caps="words" required>
+    {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+  </label>
+  <label class="field big">
+    <span>Calendar link</span>
+    <input type="url" name="url" value="{{ values.url }}" maxlength="500" placeholder="https://…/calendar.ics" autocomplete="off" required>
+    {% if errors.url %}<p class="field-error">{{ errors.url }}</p>
+    {% else %}<p class="hint">On the school's website, look for "Subscribe", "iCal" or "Add to calendar". It ends in .ics or starts with webcal://</p>{% endif %}
+  </label>
+  <fieldset class="field big">
+    <legend>Who goes there?</legend>
+    <div class="who-picker">
+      {% for k in kids %}
+      <label class="who-chip"><input type="checkbox" name="member_ids" value="{{ k.id }}" {% if k.id|string in values.member_ids %}checked{% endif %}>
+        <span class="who-inner pad">{{ k.name }}</span></label>
+      {% endfor %}
+    </div>
+    {% if errors.member_ids %}<p class="field-error">{{ errors.member_ids }}</p>{% endif %}
+  </fieldset>
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/more">Skip</a>
+    <button class="btn primary big" type="submit">Save</button>
+  </div>
+</form>
+{% endblock %}

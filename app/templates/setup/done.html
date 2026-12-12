@@ -13,10 +13,13 @@
     <li>{{ kids|length }} {{ "kid" if kids|length == 1 else "kids" }}{% if steps_count %} with {{ steps_count }} routine steps{% endif %}</li>
     <li>{% if household.weather_place %}Weather for {{ household.weather_place }}{% else %}No weather (add it any time){% endif %}</li>
   </ul>
-  <p class="setup-note">More in the <strong>Parents</strong> menu, whenever you like: another parent, chores and stars, school days off, two homes, Google calendars, a babysitter code.</p>
+  <p class="setup-note">That's the basics. Want to set up more now? School days off, two homes, chores, stars, another parent. Or do it any time from <strong>Parents</strong>.</p>
   <div class="setup-actions">
     <a class="btn ghost big" href="/setup/weather">Back</a>
-    <button class="btn primary big" type="submit">Show the wall</button>
+    <span class="setup-choice">
+      <button class="btn big" type="submit" name="more" value="1">Set up more</button>
+      <button class="btn primary big" type="submit">Go to the wall</button>
+    </span>
   </div>
 </form>
 {% endblock %}

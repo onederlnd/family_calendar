@@ -1,18 +1,23 @@
 {% extends "setup/_layout.html" %}
 {% from "_macros.html" import color_picker %}
 {% block setup %}
-<form method="post" action="/setup/you" class="setup-card">
+<form method="post" action="{{ '/setup/more/parent' if more else '/setup/you' }}" class="setup-card">
+  {% if more %}
+  <h1>Who's the other parent?</h1>
+  <p class="setup-lede">They get their own passcode for the Parents menu.</p>
+  {% else %}
   <h1>Who are you?</h1>
   <p class="setup-lede">You'll be the first parent. Parents set things up and approve chores.</p>
+  {% endif %}
   <label class="field big">
-    <span>Your name</span>
+    <span>{{ "Their name" if more else "Your name" }}</span>
     <input type="text" name="name" value="{{ values.name or '' }}" maxlength="40" placeholder="First name"
            autocomplete="off" data-caps="words" required autofocus>
     {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
   </label>
   <div class="big-swatches">{{ color_picker(colors, values.color, errors.color) }}</div>
   <div class="setup-actions">
-    <a class="btn ghost big" href="/setup/family">Back</a>
+    <a class="btn ghost big" href="{{ '/setup/more' if more else '/setup/family' }}">Back</a>
     <button class="btn primary big" type="submit">Next</button>
   </div>
 </form>

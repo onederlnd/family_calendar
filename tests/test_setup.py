@@ -165,3 +165,18 @@ def test_weather_step(weather_client, settings):
 def test_setup_pages_bring_the_keyboard(client):
     page = client.get("/setup/family").text
     assert "js/osk.js" in page and 'id="osk-toggle"' in page and 'data-caps="words"' in page
+
+
+def test_the_device_keyboard_is_never_held_back_by_the_page():
+    """Only osk.js may set inputmode="none", and only once its keyboard proved it works, so a
+    broken or missing keyboard leaves the device's own one usable."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "app"
+    for page in (root / "templates").rglob("*.html"):
+        text = page.read_text()
+        assert 'inputmode="none"' not in text and not re.search(r"\sreadonly[\s>=]", text), page
+    osk = (root / "static" / "js" / "osk.js").read_text()
+    assert "working = selfTest()" in osk and "if (enabled && working) hold();" in osk
+    assert "giveUp(field)" in osk and "[autofocus]" in osk

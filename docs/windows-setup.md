@@ -30,6 +30,25 @@ On the home Wi-Fi, other devices can now open `http://<PC's name>:8000`, or the 
 address such as `http://192.168.1.50:8000` (in PowerShell, `ipconfig` shows it as
 "IPv4 Address"). Giving the PC a fixed address in your router keeps that link working.
 
+### Start it by itself (no window to keep open)
+
+Once it works, have Windows start the calendar whenever you sign in, in the background:
+
+```
+scripts\windows-autostart.cmd
+```
+
+Close the `dev.cmd` window first (or let the script stop it). The calendar starts right away,
+and again by itself after a restart, or a few seconds after it ever stops. To keep it running
+after a restart without anyone signing in, set Windows to sign in by itself
+(search "netplwiz", or Settings → Accounts → Sign-in options).
+
+- `scripts\windows-autostart.cmd status`: is it on, and is it running?
+- `scripts\windows-autostart.cmd restart`: restart it, such as after an update.
+- `scripts\windows-autostart.cmd remove`: turn it off and stop it; then `dev.cmd` works as before.
+
+What it's doing is in `data\logs\calendar.log`.
+
 ## 3. A secure link with Tailscale (to install it as an app)
 
 Phones and tablets only *install* the calendar as an app (and keep the wall's screen on
@@ -72,7 +91,8 @@ plain (Settings → System → About → Rename this PC) rather than after a per
   from a phone or the wall tablet.
 - **The PC must stay on** (and not go to sleep: Settings → System → Power → Sleep:
   Never when plugged in) for the calendar to work.
-- **Updates:** Parents → App → Updates. After an update, close the `dev.cmd` window and
-  start it again.
+- **Updates:** Parents → App → Updates. After an update, run
+  `scripts\windows-autostart.cmd restart` (or, without it, close the `dev.cmd` window and
+  start it again).
 - **Backups** are in the `data\backups` folder. Copy one somewhere safe now and then, and
   keep copies of `data\secret.key` and `.env` too.

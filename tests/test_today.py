@@ -172,7 +172,7 @@ def test_picking_a_pet_and_growing_it(client):
     sam = card(client.get("/").text, "Sam")
     assert "Level 2" in sam and "&rarr; a ball" in sam
     page = client.get("/pets/2").text
-    assert "Biscuit" in page and "10 &#11088; earned" in page
+    assert "Biscuit" in page and "Level 2" in page and "pet-room" in page  # the room and shop (rewards: stars)
     client.post("/pets/2", data={"kind": "fish"})  # switching keeps the stars, takes the new pet's name
     assert "Bubbles" in card(client.get("/").text, "Sam") and "Level 2" in card(client.get("/").text, "Sam")
     client.post("/chores/1/undo")  # undoing a chore takes its stars back

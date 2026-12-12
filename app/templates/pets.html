@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
-{% from "_pets.html" import pet_picture %}
+{% from "_pets.html" import pet_picture, pet_plain, anchor_style %}
 {% block title %}{{ member.name }}'s pet · {{ household.name }}{% endblock %}
-{% block body_class %}wall{% endblock %}
+{% block body_class %}wall{% if room and not picking %} pet-home-page{% endif %}{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}" style="--member-color: {{ member.color }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
 
 {% block content %}
@@ -10,6 +10,7 @@
 
 <div class="today-bar">
   <h1 class="pet-title">{% if pet.kind and not picking %}{{ member.name }}'s {{ pets[pet.kind][0] | lower }}{% else %}Pick your pet, {{ member.name }}!{% endif %}</h1>
+  {% if room and not picking %}<span class="star-wallet" id="wallet" title="Stars to spend">&#11088; {{ room.balance }}</span>{% endif %}
   <a class="btn" href="/">&times; Done</a>
 </div>
 
@@ -26,6 +27,8 @@
     {% endfor %}
   </section>
   <p class="pet-hint">Your pet grows and gets new things as you earn stars. {% if pet.kind %}Your stars stay the same if you switch.{% endif %}</p>
+  {% elif room %}
+  {% include "_pet_room.html" %}
   {% else %}
   <section class="pet-stage">
     {{ pet_picture(pet.kind, pet.level, member.color, 300, pet.name ~ ", level " ~ pet.level) }}
@@ -60,4 +63,5 @@
 {{ wall_nav('today', members) }}
 {% endblock %}
 
-{% block scripts %}{{ wall_scripts() }}{% endblock %}
+{% block scripts %}{{ wall_scripts() }}
+{% if room and not picking %}<script src="{{ static_url('js/petroom.js') }}"></script>{% endif %}{% endblock %}

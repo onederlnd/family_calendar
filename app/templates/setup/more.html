@@ -1,0 +1,23 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<div class="setup-card wide">
+  <h1>Set up more</h1>
+  <p class="setup-lede">Pick anything you'd like now. Each one takes a minute, and you can skip any of them.</p>
+  <div class="more-tiles">
+    {% for t in tiles %}
+    {% set off = t.key in ("chores",) and not kids %}
+    <a class="more-tile{% if t.done %} done{% endif %}{% if off %} off{% endif %}" href="{{ '#' if off else '/setup/more/' ~ t.key }}"{% if off %} aria-disabled="true"{% endif %}>
+      <span class="more-tile-icon" aria-hidden="true">{{ t.icon }}</span>
+      <span class="more-tile-name">{{ t.name }}</span>
+      <span class="more-tile-line">{% if off %}Add a kid first{% else %}{{ t.line }}{% endif %}</span>
+      {% if t.done %}<span class="more-tile-check" aria-label="Done">✓</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  <p class="setup-note">Everything here is also in <strong>Parents</strong>, any time.</p>
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/portal">Parents menu</a>
+    <form method="post" action="/setup/done"><button class="btn primary big" type="submit">Go to the wall</button></form>
+  </div>
+</div>
+{% endblock %}

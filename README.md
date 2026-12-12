@@ -226,8 +226,17 @@ and a passcode on the big keypad), your kids one at a time (color, picture, birt
 morning and bedtime steps to tick, and your town for the weather. Each step saves as it
 goes, so a power cut part way through picks up where it stopped (after the passcode).
 On the wall screen (`/?kiosk=1`) a big-key on-screen keyboard comes up for typing; the ⌨
-button turns it on or off on any other screen. Everything else (another parent, chores,
-school, two homes, Google) is in the parent portal afterwards.
+button turns it on or off on any other screen. If that keyboard can't load or show, boxes fall
+back to the device's own keyboard.
+
+The last step, **All set**, offers **Go to the wall** or **Set up more** (`/setup/more`): a
+page of optional extras in the same big style, each a short step that comes back when saved
+or skipped, with a tick once done: school days off (the school's calendar link), two homes
+(who, the pattern, the next switch and handoff time; homes named like "Dad's" show who
+picks up), starter chores (tick common ones, stars only or a little money each), stars and
+pets (on or off, who earns them, the family jar), and another parent with their own passcode.
+It stays open from the Parents menu later. Everything else (Google, lists, the house) is in
+the parent portal.
 
 The portal's home page starts with **Needs you**: finished chores to approve (right there)
 and anything that needs fixing, like a Google account to sign in again. Below are big tiles

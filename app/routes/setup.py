@@ -336,11 +336,16 @@ def done_page(request: Request, parent: Member = Depends(require_parent), db: Se
 
 
 @router.post("/setup/done")
-def finish(request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
-    """Setup is over: lock the portal (the wall is for everyone) and show the wall."""
+def finish(request: Request, more: str = Form(""), parent: Member = Depends(require_parent),
+           db: Session = Depends(get_db)):
+    """The basics are done. Either go on to the optional extras (still unlocked), or lock the
+    portal (the wall is for everyone) and show the wall."""
     household = get_household(db)
     household.setup_done = True
     bump_version(db)
+    if more:
+        db.commit()
+        return redirect("/setup/more")
     end_session(db, request.cookies.get(SESSION_COOKIE))
     db.commit()
     response = redirect("/")

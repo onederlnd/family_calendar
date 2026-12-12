@@ -101,6 +101,12 @@ class Household(Base):
     jar_base: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # False while the first-run setup steps (app/routes/setup.py) are under way.
     setup_done: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    # The optional "Set up more" steps finished so far, comma-separated ("school,chores").
+    setup_extras: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    # The pet shop (app/pet_shop.py) closes from bedtime until morning, and on school mornings
+    # if a parent wants. The room and playing stay open.
+    shop_closed_bedtime: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
+    shop_closed_school_mornings: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 
@@ -126,6 +132,12 @@ class Member(Base):
     # A kid's pet, which grows with their stars: one of PETS, or None until they pick one.
     pet_kind: Mapped[str | None] = mapped_column(String(10), default=None)
     pet_name: Mapped[str | None] = mapped_column(String(20), default=None)
+    # What a kid's stars are for: the pet room and shop (stars), money only (money), or both.
+    rewards: Mapped[str] = mapped_column(String(6), default="stars", server_default="stars")
+    # What the pet is wearing and the room's wallpaper: item ids from app/pet_shop.py, or None.
+    pet_wall: Mapped[str | None] = mapped_column(String(20), default=None)
+    pet_hat: Mapped[str | None] = mapped_column(String(20), default=None)
+    pet_neck: Mapped[str | None] = mapped_column(String(20), default=None)
     # Where they appear on the wall. Hiding (say, a parent from Chores) changes nothing else.
     show_today: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
     show_chores: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
@@ -363,6 +375,27 @@ class LedgerEntry(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     recorded_by: Mapped[Member | None] = relationship(foreign_keys=[recorded_by_id])
+
+
+REWARDS = {"stars": "Stars", "money": "Money", "both": "Both"}
+
+
+class PetItem(Base):
+    """Something a kid bought for their pet with stars. Room things have a spot in the room
+    (x and y in percent) while placed. What it cost is kept, so spent stars add up even if a
+    price changes later."""
+
+    __tablename__ = "pet_item"
+    __table_args__ = (UniqueConstraint("member_id", "item", name="uq_pet_item_member_item"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"), index=True)
+    item: Mapped[str] = mapped_column(String(20))
+    price: Mapped[int] = mapped_column(Integer)
+    placed: Mapped[bool] = mapped_column(Boolean, default=False)
+    x: Mapped[float] = mapped_column(Float, default=40.0)
+    y: Mapped[float] = mapped_column(Float, default=70.0)
+    bought_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class SavingsGoal(Base):

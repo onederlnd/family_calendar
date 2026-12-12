@@ -1,0 +1,115 @@
+{# A kid's pet room: the room to play in on the left, the shop and their things on the right.
+   Works without JavaScript (forms); petroom.js adds dragging, playing and tab switching. #}
+<div class="pet-home" id="pet-home" data-member="{{ member.id }}" data-kind="{{ pet.kind }}" data-name="{{ pet.name }}"
+     data-has-bed="{{ 1 if room.has_bed else 0 }}">
+  <section class="pet-room-side">
+    <div class="pet-levelbar">
+      <b>Level {{ pet.level }}</b>
+      <span class="pet-bar big"><span style="width: {{ pet.pct }}%"></span></span>
+      <small>{{ pet.to_next }} more &#11088; to level {{ pet.level + 1 }}</small>
+    </div>
+    <div class="pet-room" id="pet-room">
+      <div class="pet-wall {% if room.worn.wall %}wall-{{ room.worn.wall.id }}{% endif %}"></div>
+      <div class="pet-floor"></div>
+      {% for p in room.placed %}
+      <span class="room-thing{% if p.item.price >= 15 %} big{% endif %}" data-item="{{ p.item.id }}" style="left: {{ p.x }}%; top: {{ p.y }}%"
+            role="img" aria-label="{{ p.item.name }}">{{ p.item.pic }}</span>
+      {% endfor %}
+      {% set pet_and_toys %}
+      <div class="room-pet pet-is-{{ pet.kind }}" id="room-pet">
+        <span class="room-pet-body">
+          {{ pet_plain(pet.kind, member.color, pet.name) }}
+          {% if room.worn.hat %}<span class="pet-wear hat" style="{{ anchor_style(pet.kind, 'hat') }}">{{ room.worn.hat.pic }}</span>{% endif %}
+          {% if room.worn.neck %}<span class="pet-wear neck" style="{{ anchor_style(pet.kind, 'neck') }}">{{ room.worn.neck.pic }}</span>{% endif %}
+        </span>
+        <span class="pet-say" id="pet-say"></span>
+      </div>
+      <span class="room-fx" id="fx-ball" aria-hidden="true">{{ room.play.toy }}</span>
+      <span class="room-fx" id="fx-treat" aria-hidden="true">{{ room.play.snack }}</span>
+      {% endset %}
+      {% if room.tank %}
+      {# A fish lives in its tank: it swims only in here. #}
+      <div class="fish-tank" id="pet-space" role="img" aria-label="{{ pet.name }}'s fish tank">
+        <span class="tank-water"></span>
+        <span class="tank-weed" aria-hidden="true">🌿</span><span class="tank-shell" aria-hidden="true">🐚</span>
+        {{ pet_and_toys }}
+      </div>
+      {% else %}
+      {{ pet_and_toys }}
+      {% endif %}
+      <span class="room-hand" id="room-hand" aria-hidden="true">✋</span>
+      <span class="pet-mood" id="pet-mood">{{ pet.name }} is 😊 happy</span>
+      <div class="pet-actions" id="pet-actions" hidden>
+        {% for act in ("come", "fetch", "treat", "nap") %}
+        <button type="button" data-act="{{ act }}">{{ room.play[act][0] }} {{ room.play[act][1] }}</button>
+        {% endfor %}
+      </div>
+      <span class="pet-room-hint" id="room-hint" hidden>{% if room.tank %}Rub the glass for bubbles · tap the water to call {{ pet.name }} · drag things to move them{% else %}Rub {{ pet.name }} with your finger · tap the floor to call · drag things to move them{% endif %}</span>
+    </div>
+  </section>
+
+  <section class="pet-shop-side">
+    <nav class="pet-tabs" aria-label="Pet room">
+      {% for key, label in [("shop", "🛍️ Shop"), ("room", "🏠 My room"), ("dress", "🎩 Dress up")] %}
+      <a href="?tab={{ key }}" data-tab="{{ key }}" aria-current="{{ 'page' if tab == key else 'false' }}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="pet-panel-box" data-panel="shop" {% if tab != "shop" %}hidden{% endif %}>
+      {% if room.closed %}
+      <div class="shop-closed">
+        <span aria-hidden="true">{{ "🌙" if room.closed.why == "bedtime" else "🎒" }}</span>
+        <b>The shop is closed {{ "for bedtime" if room.closed.why == "bedtime" else "on school mornings" }}</b>
+        <small>It opens again at {{ room.closed.opens }}. Your room is still here to play in!</small>
+      </div>
+      {% else %}
+      {% for kinds, title in [(["room"], "For the room"), (["wall"], "Wallpaper"), (["hat", "neck"], "For " ~ pet.name ~ " to wear")] %}
+      <h3 class="shop-sect">{{ title }}</h3>
+      <div class="shop-grid">
+        {% for t in room.tiles if t.item.kind in kinds %}
+        {% if not t.fits %}
+        <div class="shop-tile locked"><span class="e">{{ t.item.pic }}</span><span class="n">{{ t.item.name }}</span><span class="p">Not for fish</span></div>
+        {% elif t.own %}
+        <div class="shop-tile own"><span class="e">{{ t.item.pic }}</span><span class="n">{{ t.item.name }}</span><span class="p">✓ Yours</span></div>
+        {% elif t.locked %}
+        <div class="shop-tile locked"><span class="e">{{ t.item.pic }}</span><span class="n">{{ t.item.name }}</span><span class="p">🔒 Level {{ t.item.level }}</span></div>
+        {% elif t.short %}
+        <div class="shop-tile short"><span class="e">{{ t.item.pic }}</span><span class="n">{{ t.item.name }}</span><span class="p">{{ t.short }} more ⭐</span></div>
+        {% else %}
+        <form method="post" action="/pets/{{ member.id }}/buy">
+          <button class="shop-tile buy" type="submit" name="item" value="{{ t.item.id }}">
+            <span class="e">{{ t.item.pic }}</span><span class="n">{{ t.item.name }}</span><span class="p">⭐ {{ t.item.price }}</span>
+          </button>
+        </form>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+      {% endif %}
+    </div>
+
+    {% for key, kinds, hint in [("room", ["room", "wall"], "Tap to put it in the room or take it out"), ("dress", ["hat", "neck"], "Tap to put it on or take it off")] %}
+    <div class="pet-panel-box" data-panel="{{ key }}" {% if tab != key %}hidden{% endif %}>
+      {% set mine = room.tiles | selectattr("own") | selectattr("fits") | selectattr("item.kind", "in", kinds) | list %}
+      {% if mine %}
+      <h3 class="shop-sect">{{ hint }}</h3>
+      <div class="shop-grid">
+        {% for t in mine %}
+        <form method="post" action="/pets/{{ member.id }}/use">
+          <input type="hidden" name="tab" value="{{ key }}">
+          <button class="shop-tile{% if t.on %} on{% endif %}" type="submit" name="item" value="{{ t.item.id }}" aria-pressed="{{ 'true' if t.on else 'false' }}">
+            <span class="e">{{ t.item.pic }}</span><span class="n">{{ t.item.name }}</span><span class="p">{{ "✓ On" if t.on else "Tap to use" }}</span>
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="shop-empty">Nothing here yet. Visit the shop!</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <p class="pet-hint small">Stars you spend don't change {{ pet.name }}'s level. <a href="/pets/{{ member.id }}?picking=1">Pick a different pet</a></p>
+  </section>
+  <div class="pet-toast{% if got or error %} show{% endif %}" id="pet-toast" role="status">{% if got %}{{ got.pic }} Yours!{% elif error %}{{ error }}{% endif %}</div>
+</div>

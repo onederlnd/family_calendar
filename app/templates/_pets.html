@@ -45,12 +45,12 @@
   <circle cx="40" cy="45" r="16" fill="#f3e9dc" stroke="#d9cdb8" stroke-width="1.5"/>
   <circle cx="33" cy="43" r="2.5" fill="#3a3329"/><circle cx="47" cy="43" r="2.5" fill="#3a3329"/>
   <circle cx="29" cy="49" r="3" fill="#f4c0d1" opacity="0.8"/><circle cx="51" cy="49" r="3" fill="#f4c0d1" opacity="0.8"/>
-  <ellipse cx="40" cy="48" rx="2.2" ry="1.6" fill="#d4537e"/>
+  <ellipse class="pet-nose" cx="40" cy="48" rx="2.2" ry="1.6" fill="#d4537e"/>
   <path d="M38 51 h4" stroke="#3a3329" stroke-width="1.2" stroke-linecap="round"/>
 {% elif kind == "dragon" %}
   <path class="pet-tail" d="M74 66 q16 2 16 -14" fill="none" stroke="#6fae5a" stroke-width="7" stroke-linecap="round"/>
   <path d="M88 52 l4 -6 l1 8z" fill="#ef9f27"/>
-  <path d="M56 54 l6 -22 l12 18z" fill="#97c459" stroke="#6fae5a" stroke-width="1.5"/>
+  <path class="pet-wing" d="M56 54 l6 -22 l12 18z" fill="#97c459" stroke="#6fae5a" stroke-width="1.5"/>
   <ellipse cx="58" cy="66" rx="21" ry="13" fill="#6fae5a"/>
   <ellipse cx="54" cy="69" rx="12" ry="8" fill="#c0dd97"/>
   <ellipse cx="46" cy="77" rx="6" ry="3.4" fill="#4c8a3c"/><ellipse cx="68" cy="77" rx="6" ry="3.4" fill="#4c8a3c"/>
@@ -126,4 +126,18 @@
   <path class="sparkle" d="M{{ sx }} {{ sy - 5 }} l1.5 3.5 l3.5 1.5 l-3.5 1.5 l-1.5 3.5 l-1.5 -3.5 l-3.5 -1.5 l3.5 -1.5z" fill="#ef9f27"/>
   {% endfor %}
 </svg>
+{%- endmacro %}
+
+
+{# The pet alone, for its room: no level extras (the kid dresses it up instead). Hat and neck
+   things sit at the pet's ANCHORS, given here in percent of the picture. #}
+{% macro pet_plain(kind, color, label="") -%}
+{% set a = ANCHORS.get(kind, ANCHORS["puppy"]) %}
+<svg class="pet-pic pet-{{ kind }}" viewBox="0 0 100 90" role="img" aria-label="{{ label }}" style="--member-color: {{ color }}">
+  {{ pet_body(kind) }}
+</svg>
+{%- endmacro %}
+
+{% macro anchor_style(kind, spot) -%}
+{% set x, y = ANCHORS.get(kind, ANCHORS["puppy"])[spot] %}left: {{ x }}%; top: {{ (y / 90 * 100) | round(1) }}%
 {%- endmacro %}

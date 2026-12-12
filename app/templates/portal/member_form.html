@@ -36,6 +36,19 @@
   </label>
   {% endif %}
 
+  {% if member and not member.is_parent %}
+  <fieldset class="field">
+    <legend>Rewards</legend>
+    <div class="who-picker">
+      {% for key, label in rewards.items() %}
+      <label class="who-chip"><input type="radio" name="rewards" value="{{ key }}" {% if key == values.rewards %}checked{% endif %}>
+        <span class="who-inner pad">{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <p class="hint">Stars: {{ values.name or "they" }} spend stars on their pet's room and clothes, on the pet page. Money: chore money only (Parents → Money). Both: the two together. Spending stars never lowers the pet's level.</p>
+  </fieldset>
+  {% endif %}
+
   <fieldset class="field show-on">
     <legend>Show on the wall</legend>
     <input type="hidden" name="show_on_form" value="1">

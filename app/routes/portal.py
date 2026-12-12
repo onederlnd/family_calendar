@@ -11,7 +11,7 @@ from app.portal_home import needs_you, tiles
 from app.homes import where
 from app.models import (
     AVATAR_CHOICES, AVATAR_IMAGES, AVATARS, COLOR_VALUES, COLORS, HOME_PATTERNS, KID, PARENT, WEEK_ON_OFF, HomePlan,
-    Member,
+    REWARDS, Member,
 )
 from app.security import (
     SESSION_COOKIE,
@@ -275,6 +275,7 @@ def member_page(request: Request, db: Session, parent: Member, member: Member, *
             "birthday": member.birthday.isoformat() if member.birthday else "",
             "pet_name": pet_name(member),
             "show_today": member.show_today, "show_chores": member.show_chores, "show_chip": member.show_chip,
+            "rewards": member.rewards,
         }
     extra = {}
     if not member.is_parent:
@@ -286,7 +287,7 @@ def member_page(request: Request, db: Session, parent: Member, member: Member, *
         request,
         "portal/member_form.html",
         _portal_context(request, parent, member=member, values=values, errors=errors or {}, colors=COLORS,
-                        avatars=AVATARS, avatar_images=AVATAR_IMAGES, notice=notice, **extra),
+                        avatars=AVATARS, avatar_images=AVATAR_IMAGES, notice=notice, rewards=REWARDS, **extra),
         status_code=status_code,
     )
 
@@ -325,6 +326,7 @@ def member_update(
     show_chores: str = Form(""),
     show_chip: str = Form(""),
     show_on_form: str = Form(""),
+    rewards: str = Form(""),
     passcode: str = Form(""),
     passcode_confirm: str = Form(""),
     parent: Member = Depends(require_parent),
@@ -335,6 +337,7 @@ def member_update(
     values["role"] = member.role
     values.update(_show_on(show_on_form, show_today, show_chores, show_chip))
     values["pet_name"] = pet_name_text.strip()
+    values["rewards"] = rewards if rewards in REWARDS else member.rewards
     if len(values["pet_name"]) > 20:
         errors["pet_name"] = "Up to 20 characters."
     code = None
@@ -350,6 +353,8 @@ def member_update(
     member.color = values["color"]
     for key, value in _member_extras(values).items():
         setattr(member, key, value)
+    if not member.is_parent:
+        member.rewards = values["rewards"]
     if member.pet_kind and values["pet_name"] != pet_name(member):
         member.pet_name = values["pet_name"] or None  # empty: back to the pet's own name
     if code:

@@ -89,6 +89,12 @@
   <form method="post" action="/portal/stars" class="form">
     <label class="check"><input type="checkbox" name="stars_on" value="1" {% if household.stars_on %}checked{% endif %}> Stars and pets on the wall</label>
     <label class="check"><input type="checkbox" name="star_sound" value="1" {% if household.star_sound %}checked{% endif %}> A little chime when a kid earns stars (quiet during night hours)</label>
+    <fieldset class="field">
+      <legend>Close the pet shop</legend>
+      <label class="check"><input type="checkbox" name="shop_closed_bedtime" value="1" {% if household.shop_closed_bedtime %}checked{% endif %}> At bedtime, until morning</label>
+      <label class="check"><input type="checkbox" name="shop_closed_school_mornings" value="1" {% if household.shop_closed_school_mornings %}checked{% endif %}> On school mornings</label>
+      <p class="hint">Bedtime is each kid's own (House → Babysitter; 8 PM if not set), until mornings start (Routines). School mornings are weekdays without a day off, until mornings end. Their room and pet stay open to play with.</p>
+    </fieldset>
     <label class="field">
       <span>Stars to fill the jar</span>
       <input type="number" name="jar_goal" value="{{ sv.jar_goal }}" min="10" max="5000" inputmode="numeric" class="short">

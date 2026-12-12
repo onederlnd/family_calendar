@@ -1,0 +1,32 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<form method="post" action="/setup/more/chores" class="setup-card wide">
+  <h1>🧹 Starter chores</h1>
+  <p class="setup-lede">Tick the jobs {{ kids|map(attribute="name")|join(", ") }} do every day. Each one earns a star.</p>
+  <div class="routine-picks one">
+    <fieldset class="routine-col">
+      <legend>Every day</legend>
+      {% for c in chores %}
+      <label class="routine-pick">
+        <input type="checkbox" name="chores" value="{{ c.key }}" {% if c.have %}checked disabled{% endif %}>
+        <span class="routine-pick-inner"><span class="routine-pick-icon" aria-hidden="true">{{ c.icon }}</span>{{ c.title }}{% if c.have %} <span class="optional">(already added)</span>{% endif %}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+  </div>
+  <fieldset class="field big">
+    <legend>Pay money too?</legend>
+    <div class="who-picker">
+      <label class="who-chip"><input type="radio" name="pay" value="" checked><span class="who-inner pad">Stars only</span></label>
+      {% for m in money %}
+      <label class="who-chip"><input type="radio" name="pay" value="{{ m }}"><span class="who-inner pad">${{ m }} each</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <p class="setup-note">Change days, rewards and who does what under Parents → Chores.</p>
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/more">Skip</a>
+    <button class="btn primary big" type="submit">Save</button>
+  </div>
+</form>
+{% endblock %}

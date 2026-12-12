@@ -1,0 +1,45 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<form method="post" action="/setup/more/stars" class="setup-card">
+  <h1>⭐ Stars and pets</h1>
+  <p class="setup-lede">Done chores and routines earn stars. Stars grow each kid's pet and fill a family jar toward a treat.</p>
+  <fieldset class="field big">
+    <legend>Use stars?</legend>
+    <div class="who-picker">
+      <label class="who-chip"><input type="radio" name="stars_on" value="1" {% if values.stars_on %}checked{% endif %}><span class="who-inner pad">Yes, stars and pets</span></label>
+      <label class="who-chip"><input type="radio" name="stars_on" value="0" {% if not values.stars_on %}checked{% endif %}><span class="who-inner pad">No thanks</span></label>
+    </div>
+  </fieldset>
+  {% if kids %}
+  <fieldset class="field big">
+    <legend>Who earns stars?</legend>
+    <div class="who-picker">
+      {% for k in kids %}
+      <label class="who-chip"><input type="checkbox" name="kid_ids" value="{{ k.id }}" {% if k.id in values.kid_ids %}checked{% endif %}>
+        <span class="who-inner pad">{{ k.name }}</span></label>
+      {% endfor %}
+    </div>
+    <p class="hint">Untick a kid to leave them off the Chores screen, like a baby.</p>
+  </fieldset>
+  {% endif %}
+  <fieldset class="field big">
+    <legend>Stars to fill the family jar</legend>
+    <div class="who-picker">
+      {% for g in goals %}
+      <label class="who-chip"><input type="radio" name="jar_goal" value="{{ g }}" {% if g == values.jar_goal %}checked{% endif %}><span class="who-inner pad">{{ g }}</span></label>
+      {% endfor %}
+    </div>
+    {% if errors.jar_goal %}<p class="field-error">{{ errors.jar_goal }}</p>{% endif %}
+  </fieldset>
+  <label class="field big">
+    <span>When it's full, the family gets…</span>
+    <input type="text" name="jar_reward" value="{{ values.jar_reward }}" maxlength="60" placeholder="Pizza and a movie">
+    {% if errors.jar_reward %}<p class="field-error">{{ errors.jar_reward }}</p>{% endif %}
+  </label>
+  <p class="setup-note">Each kid picks their own pet on the wall, by tapping the egg on their card.</p>
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/more">Skip</a>
+    <button class="btn primary big" type="submit">Save</button>
+  </div>
+</form>
+{% endblock %}
