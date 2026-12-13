@@ -6,7 +6,8 @@ Only the household's chosen place (latitude and longitude) is sent. Results are 
 
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date, datetime
 
 import httpx2
 
@@ -71,6 +72,13 @@ class Reading:
     emoji: str
     is_day: bool
     units: str
+    # The forecast view (tap the weather circle). Empty when the service didn't send them.
+    feels: int | None = None
+    wind: int | None = None
+    sunrise: str = ""
+    sunset: str = ""
+    hours: list[dict] = field(default_factory=list)  # next 12 hours: time, emoji, temp, rain
+    days: list[dict] = field(default_factory=list)  # next 7 days: name, emoji, high, low, rain
 
     def as_json(self) -> dict:
         later = f"Up to {self.high}° today" if self.is_day else f"Down to {self.low}° tonight"
@@ -80,9 +88,68 @@ class Reading:
             "temp": self.temp,
             "emoji": self.emoji,
             "kind": self.kind,
+            "word": self.word,
             "headline": f"{self.temp}° and {self.word}",
             "detail": f"{hint} {later}".strip(),
+            "tip": hint,
+            "high": self.high,
+            "low": self.low,
+            "feels": self.feels,
+            "wind": self.wind,
+            "wind_unit": "mph" if self.units == "F" else "km/h",
+            "sunrise": self.sunrise,
+            "sunset": self.sunset,
+            "hours": self.hours,
+            "days": self.days,
         }
+
+
+def _clock(stamp: str, minutes: bool = True) -> str:
+    """"2026-12-13T15:00" → "3 PM"; with minutes, "7:42 AM"."""
+    t = datetime.fromisoformat(stamp)
+    hour = (t.hour % 12) or 12
+    mins = f":{t.minute:02d}" if minutes and t.minute else ""
+    return f"{hour}{mins} {'AM' if t.hour < 12 else 'PM'}"
+
+
+def _hours(data: dict, now: str) -> list[dict]:
+    hourly = data.get("hourly") or {}
+    times = hourly.get("time") or []
+    this_hour = now[:13]  # "2026-12-13T15"
+    start = next((i for i, t in enumerate(times) if t[:13] >= this_hour), None)
+    if start is None:
+        return []
+    rain = hourly.get("precipitation_probability") or []
+    out = []
+    for i in range(start, min(start + 12, len(times))):
+        _, _, emoji = describe(int(hourly["weather_code"][i]), bool(hourly.get("is_day", [1] * len(times))[i]))
+        out.append({
+            "time": "Now" if i == start else _clock(times[i], minutes=False),
+            "emoji": emoji,
+            "temp": round(hourly["temperature_2m"][i]),
+            "rain": rain[i] if i < len(rain) and rain[i] is not None else None,
+        })
+    return out
+
+
+def _days(daily: dict) -> list[dict]:
+    times = daily.get("time") or []
+    codes = daily.get("weather_code") or []
+    rain = daily.get("precipitation_probability_max") or []
+    out = []
+    for i, day in enumerate(times[:7]):
+        if i >= len(codes):
+            break
+        _, word, emoji = describe(int(codes[i]), True)
+        out.append({
+            "name": "Today" if i == 0 else date.fromisoformat(day).strftime("%a"),
+            "emoji": emoji,
+            "word": word,
+            "high": round(daily["temperature_2m_max"][i]),
+            "low": round(daily["temperature_2m_min"][i]),
+            "rain": rain[i] if i < len(rain) and rain[i] is not None else None,
+        })
+    return out
 
 
 class WeatherService:
@@ -118,11 +185,13 @@ class WeatherService:
             params={
                 "latitude": lat,
                 "longitude": lon,
-                "current": "temperature_2m,weather_code,is_day",
-                "daily": "temperature_2m_max,temperature_2m_min",
+                "current": "temperature_2m,weather_code,is_day,apparent_temperature,wind_speed_10m",
+                "hourly": "temperature_2m,weather_code,precipitation_probability,is_day",
+                "daily": "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset",
                 "temperature_unit": "fahrenheit" if units == "F" else "celsius",
+                "wind_speed_unit": "mph" if units == "F" else "kmh",
                 "timezone": timezone,
-                "forecast_days": 1,
+                "forecast_days": 7,
             },
             timeout=6,
         )
@@ -131,11 +200,22 @@ class WeatherService:
         cur = data["current"]
         is_day = bool(cur.get("is_day", 1))
         kind, word, emoji = describe(int(cur["weather_code"]), is_day)
+        daily = data["daily"]
+        sunrise, sunset = (daily.get("sunrise") or [""])[0], (daily.get("sunset") or [""])[0]
+        hours = _hours(data, cur.get("time") or "")
+        if hours:  # "Now" matches the circle, not the hour's average
+            hours[0].update(emoji=emoji, temp=round(cur["temperature_2m"]))
         return Reading(
             temp=round(cur["temperature_2m"]),
-            high=round(data["daily"]["temperature_2m_max"][0]),
-            low=round(data["daily"]["temperature_2m_min"][0]),
+            high=round(daily["temperature_2m_max"][0]),
+            low=round(daily["temperature_2m_min"][0]),
             kind=kind, word=word, emoji=emoji, is_day=is_day, units=units,
+            feels=round(cur["apparent_temperature"]) if cur.get("apparent_temperature") is not None else None,
+            wind=round(cur["wind_speed_10m"]) if cur.get("wind_speed_10m") is not None else None,
+            sunrise=_clock(sunrise) if sunrise else "",
+            sunset=_clock(sunset) if sunset else "",
+            hours=hours,
+            days=_days(daily),
         )
 
     def search(self, name: str) -> list[dict]:

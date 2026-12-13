@@ -44,13 +44,10 @@
   </div>
   <div class="header-right">
   {% if jar %}{{ family_jar(jar) }}{% endif %}
-  <div class="weather" id="weather" hidden aria-live="polite">
+  <button type="button" class="weather" id="weather" hidden aria-haspopup="dialog" aria-controls="weather-view">
     <span class="weather-icon" id="weather-icon" aria-hidden="true"></span>
-    <span class="weather-text">
-      <span class="weather-head" id="weather-head"></span>
-      <span class="weather-detail" id="weather-detail"></span>
-    </span>
-  </div>
+    <span class="weather-temp" id="weather-temp"></span>
+  </button>
   </div>
   {% if news.today %}
   <div class="birthday-banner" role="status">
@@ -94,6 +91,25 @@
 <script src="{{ static_url('js/clock.js') }}"></script>
 <script src="{{ static_url('js/page.js') }}"></script>
 <script src="{{ static_url('js/refresh.js') }}"></script>
+<div class="wx-view" id="weather-view" role="dialog" aria-modal="true" aria-labelledby="wx-place" hidden>
+  <div class="wx-card">
+    <button type="button" class="wx-close" id="wx-close" aria-label="Close the weather">&times;</button>
+    <div class="wx-now">
+      <span class="wx-now-icon" id="wx-icon" aria-hidden="true"></span>
+      <div>
+        <p class="wx-place" id="wx-place">Weather</p>
+        <p class="wx-temp" id="wx-temp"></p>
+        <p class="wx-word" id="wx-word"></p>
+      </div>
+      <ul class="wx-facts" id="wx-facts"></ul>
+    </div>
+    <p class="wx-tip" id="wx-tip" hidden></p>
+    <h2 class="wx-label">Next hours</h2>
+    <ol class="wx-hours" id="wx-hours"></ol>
+    <h2 class="wx-label">This week</h2>
+    <ol class="wx-days" id="wx-days"></ol>
+  </div>
+</div>
 <script src="{{ static_url('js/weather.js') }}"></script>
 <script src="{{ static_url('js/stars.js') }}"></script>
 {%- endmacro %}

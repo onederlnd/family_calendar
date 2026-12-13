@@ -168,7 +168,9 @@ def weather_now(request: Request, db: Session = Depends(get_db)):
     if h.weather_lat is None or h.weather_lon is None:
         return {"ok": False, "reason": "off"}
     reading = request.app.state.weather.current(h.weather_lat, h.weather_lon, h.weather_units, h.timezone)
-    return reading.as_json() if reading else {"ok": False, "reason": "unavailable"}
+    if not reading:
+        return {"ok": False, "reason": "unavailable"}
+    return {**reading.as_json(), "place": (h.weather_place or "").split(",")[0]}
 
 
 def _weather_page(request, db, parent, *, query="", places=None, error=None, notice=None, status_code=200):

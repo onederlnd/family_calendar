@@ -413,3 +413,58 @@ def test_editing_a_step_keeps_or_changes_its_picture(client, settings):
                                                    "icon": "<b>", "icon_auto": "0"})
     assert resp.status_code == 400 and "Pick a picture from the list." in resp.text
     assert rows(settings, "SELECT icon FROM routine_step") == [("🛁",)]
+
+
+FORECAST = {
+    "current": {"time": "2026-12-13T09:15", "temperature_2m": 48.4, "weather_code": 3, "is_day": 1,
+                "apparent_temperature": 41.2, "wind_speed_10m": 12.8},
+    "hourly": {
+        "time": [f"2026-12-13T{h:02d}:00" for h in range(24)],
+        "temperature_2m": [40 + h * 0.5 for h in range(24)],
+        "weather_code": [61] * 24,
+        "precipitation_probability": [h * 3 for h in range(24)],
+        "is_day": [1 if 8 <= h < 17 else 0 for h in range(24)],
+    },
+    "daily": {
+        "time": [f"2026-12-{d}" for d in range(13, 20)],
+        "temperature_2m_max": [52, 40, 36, 34, 38, 36, 36],
+        "temperature_2m_min": [39, 33, 31, 30, 31, 32, 30],
+        "weather_code": [3, 73, 73, 3, 73, 73, 0],
+        "precipitation_probability_max": [19, 93, 90, 5, 23, 9, 0],
+        "sunrise": ["2026-12-13T07:52"], "sunset": ["2026-12-13T16:59"],
+    },
+}
+
+
+def test_the_forecast_behind_the_weather_circle(weather_client):
+    client, fake = weather_client
+    fake.handle = lambda request: httpx2.Response(200, json=FORECAST)
+    client.app.state.weather.http = httpx2.Client(transport=httpx2.MockTransport(fake.handle))
+    client.post("/portal/weather", data={"place": "Springfield, Illinois, United States|39.8|-89.65", "units": "F"})
+    w = client.get("/api/weather").json()
+    assert w["place"] == "Springfield" and w["temp"] == 48 and w["word"] == "cloudy"
+    assert (w["feels"], w["wind"], w["wind_unit"]) == (41, 13, "mph")
+    assert (w["sunrise"], w["sunset"]) == ("7:52 AM", "4:59 PM")
+    # Twelve hours from now; "Now" shows the current reading, not the hour's
+    assert len(w["hours"]) == 12
+    assert w["hours"][0] == {"time": "Now", "emoji": "☁️", "temp": 48, "rain": 27}
+    assert w["hours"][1]["time"] == "10 AM" and w["hours"][3]["time"] == "12 PM" and w["hours"][-1]["time"] == "8 PM"
+    assert [d["name"] for d in w["days"]] == ["Today", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    assert w["days"][1] == {"name": "Mon", "emoji": "❄️", "word": "snowy", "high": 40, "low": 33, "rain": 93}
+
+
+def test_a_short_forecast_still_shows_the_circle(weather_client):
+    """If the service leaves out the hours and days, the circle still works; the view just has less."""
+    client, _ = weather_client
+    client.post("/portal/weather", data={"place": "Somewhere|10|20", "units": "C"})
+    w = client.get("/api/weather").json()
+    assert w["ok"] and w["temp"] == 34 and w["hours"] == [] and w["days"] == [] and w["wind_unit"] == "km/h"
+
+
+def test_wall_shows_a_weather_circle_that_opens_the_forecast(weather_client):
+    client, _ = weather_client
+    for url in ["/", "/week"]:
+        html = client.get(url).text
+        assert '<button type="button" class="weather" id="weather"' in html
+        assert 'aria-controls="weather-view"' in html
+        assert 'id="weather-view" role="dialog" aria-modal="true"' in html and 'id="wx-close"' in html
