@@ -124,7 +124,7 @@ Google only allows plain `http://` redirect addresses for `localhost`. So:
   `https://family-pi.your-tailnet.ts.net`. Then:
   1. Add `https://family-pi.your-tailnet.ts.net/portal/google/callback` as another
      **Authorized redirect URI** in step 4.
-  2. Set `FC_PUBLIC_URL=https://family-pi.your-tailnet.ts.net` in the Pi's `.env`.
+  2. Set `FC_PUBLIC_URL=https://family-pi.your-tailnet.ts.net` in the Pi's `.env` (`sudo nano /opt/family-calendar/.env`).
   3. Connect accounts while using that address.
 
 ## Troubleshooting

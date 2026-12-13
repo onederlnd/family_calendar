@@ -45,7 +45,7 @@ class CheckResult:
 
 def find_uv() -> str | None:
     return shutil.which("uv") or next(
-        (str(p) for p in [Path.home() / ".local/bin/uv", Path.home() / ".cargo/bin/uv"] if p.exists()), None
+        (str(p) for p in [Path("/usr/local/bin/uv"), Path.home() / ".local/bin/uv", Path.home() / ".cargo/bin/uv"] if p.exists()), None
     )
 
 

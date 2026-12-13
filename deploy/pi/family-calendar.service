@@ -1,4 +1,5 @@
 # systemd service for the Family Calendar server. install.sh fills in the @...@ values
+# (@USER@ is familycal, the app's own limited user)
 # and installs this as /etc/systemd/system/family-calendar.service.
 [Unit]
 Description=Family Calendar
@@ -14,6 +15,27 @@ WorkingDirectory=@APP_DIR@
 ExecStart="@APP_DIR@/.venv/bin/uvicorn" app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
 Restart=always
 RestartSec=3
+# Fences around the app, in case anyone ever breaks into it. @USER@ has no password, no
+# login and no admin rights; on top of that it can't gain new rights, can't see anyone's home
+# folder, and can only write to its own folder (updates and data) and its home (Python).
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=@APP_DIR@ /var/lib/family-calendar
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
 # Settings come from @APP_DIR@/.env (read by the app itself).
 
 [Install]

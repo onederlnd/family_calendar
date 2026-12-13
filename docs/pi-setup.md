@@ -71,6 +71,11 @@ deploy/pi/install.sh
 It asks for your password once, then:
 
 - installs Chromium and the app's Python packages;
+- moves the app to `/opt/family-calendar` and runs it as its own user, **familycal**, which
+  has no password, can't log in and has no admin rights. If anyone ever broke into the app,
+  that's all they'd get, not your account or the rest of the Pi. Your family's data and
+  `.env` move along with it; the old copies stay in `~/family_calendar` with `.moved-` and
+  the date added to their names, until you delete them;
 - sets up the server to start at boot and restart if it ever stops;
 - opens the wall full-screen whenever the Pi starts, and logs in automatically;
 - turns off screen blanking (use the app's **night mode** instead).
@@ -144,7 +149,7 @@ The calendar is built for your home network, not the open internet.
   that passcode for a while, longer each time.
 - The app only answers to this computer's own names and addresses (localhost, its name and
   name.local, number addresses like 192.168.1.50, and Tailscale names). If you reach it by
-  another name, add it to `.env`: `FC_ALLOWED_HOSTS=calendar.example.home`, then restart.
+  another name, add it to `/opt/family-calendar/.env`: `FC_ALLOWED_HOSTS=calendar.example.home`, then restart.
 
 ## Updating
 
@@ -154,8 +159,7 @@ The easy way: **Parents → App → Updates → Check for updates**, then
 Or from a terminal:
 
 ```bash
-cd ~/family_calendar
-deploy/pi/update.sh
+/opt/family-calendar/deploy/pi/update.sh
 ```
 
 It fetches the newest version and restarts. The database is backed up automatically
@@ -164,7 +168,8 @@ before any upgrade. The wall reloads by itself.
 ## Backups
 
 - A copy of the database is made every night around 3 AM (the last 14 are kept), and
-  before every update. They're in `~/family_calendar/data/backups/`.
+  before every update. They're in `/opt/family-calendar/data/backups/`
+  (only the app's own user can open that folder; use `sudo ls` to look).
 - **Parents → App → Backups** lists them, makes one on demand, and lets you
   download one. Now and then, download one and keep it off the Pi (an SD card can fail).
 - Backups don't include `data/secret.key` or `.env`. Keep copies of those somewhere safe
@@ -174,11 +179,11 @@ before any upgrade. The wall reloads by itself.
 **To restore a backup:**
 
 ```bash
-cd ~/family_calendar
+cd /opt/family-calendar
 sudo systemctl stop family-calendar
-cp data/family.db data/family.db.before-restore
-rm -f data/family.db-wal data/family.db-shm
-cp data/backups/family-2026-12-01-030000-nightly.db data/family.db
+sudo -u familycal cp data/family.db data/family.db.before-restore
+sudo -u familycal rm -f data/family.db-wal data/family.db-shm
+sudo -u familycal cp data/backups/family-2026-12-01-030000-nightly.db data/family.db
 sudo systemctl start family-calendar
 ```
 
@@ -189,5 +194,5 @@ sudo systemctl start family-calendar
 | The wall shows "can't connect" | `sudo systemctl restart family-calendar`, then wait a minute |
 | Need to see what happened | `journalctl -u family-calendar -n 100` |
 | Get out of the full-screen wall | Plug in a keyboard and press **Alt+F4**; the wall reopens after a moment. To stop it until the next restart: `pkill -f kiosk.sh` then Alt+F4 |
-| Changed `.env` | `sudo systemctl restart family-calendar` |
+| Change settings | `sudo nano /opt/family-calendar/.env`, then `sudo systemctl restart family-calendar` |
 | A phone can't reach it | Check it's on the same Wi-Fi; try the number address instead of `.local` |

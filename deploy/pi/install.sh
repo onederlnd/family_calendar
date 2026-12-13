@@ -3,9 +3,18 @@
 # Run it from the project folder as your normal user (not with sudo):
 #   cd ~/family_calendar && deploy/pi/install.sh
 # Safe to run again: it only adds what's missing.
+#
+# The calendar runs as its own user, familycal, with no password, no login and no admin
+# rights, from /opt/family-calendar. If anyone ever broke into the app, that's all they'd
+# get: not your account, not sudo, not the rest of the Pi. An older install in your home
+# folder is moved there (its data and settings included), and your login keeps running the
+# full-screen wall.
 set -euo pipefail
 
-APP_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+TARGET=/opt/family-calendar
+APP_USER=familycal
+APP_HOME=/var/lib/family-calendar   # the app user's home: its Python and download cache
+SRC_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 ME="$(id -un)"
 SERVICE=/etc/systemd/system/family-calendar.service
 AUTOSTART="$HOME/.config/labwc/autostart"
@@ -15,43 +24,80 @@ if [[ "$(id -u)" == 0 ]]; then
   echo "Run this as your normal user, not with sudo. It will ask for your password when needed." >&2
   exit 1
 fi
-cd "$APP_DIR"
-echo "==> Setting up Family Calendar in $APP_DIR for user $ME"
+
+if [[ "$SRC_DIR" != "$TARGET" ]]; then
+  if [[ -e "$TARGET/.git" ]]; then
+    echo "==> The app is already in $TARGET; carrying on from there"
+  else
+    STAMP="$(date +%Y%m%d-%H%M%S)"
+    echo "==> Moving the app to $TARGET"
+    sudo systemctl stop family-calendar 2>/dev/null || true
+    sudo mkdir -p "$TARGET"
+    sudo cp -a "$SRC_DIR/." "$TARGET/"
+    sudo rm -rf "$TARGET/.venv"   # rebuilt below for the app's own user
+    # The copy in $TARGET is now the real one. Rename (never delete) the old data and
+    # settings, so nobody edits the wrong file and there's still a copy to go back to.
+    for f in data .env; do
+      if [[ -e "$SRC_DIR/$f" ]]; then
+        mv "$SRC_DIR/$f" "$SRC_DIR/$f.moved-$STAMP"
+        echo "   Kept the old $f as $SRC_DIR/$f.moved-$STAMP (delete it once all is well)"
+      fi
+    done
+  fi
+  exec "$TARGET/deploy/pi/install.sh"
+fi
+
+cd "$TARGET"
+echo "==> Setting up Family Calendar in $TARGET, run by its own user $APP_USER"
 
 echo "==> Installing system packages (Chromium, curl, git)"
 sudo apt-get update -qq
 if apt-cache show chromium >/dev/null 2>&1; then CHROMIUM=chromium; else CHROMIUM=chromium-browser; fi
 sudo apt-get install -y -qq "$CHROMIUM" curl git fonts-noto-color-emoji  # emoji: member pictures and weather
 
-if ! command -v uv >/dev/null 2>&1 && [[ ! -x "$HOME/.local/bin/uv" ]]; then
-  echo "==> Installing uv (Python package manager, from astral.sh)"
-  curl -LsSf https://astral.sh/uv/install.sh | sh
+if [[ ! -x /usr/local/bin/uv ]]; then
+  if ! command -v uv >/dev/null 2>&1 && [[ ! -x "$HOME/.local/bin/uv" ]]; then
+    echo "==> Installing uv (Python package manager, from astral.sh)"
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+  fi
+  # One program file; put it where the app's user can run it too (for updates)
+  sudo install -m 755 "$(command -v uv || echo "$HOME/.local/bin/uv")" /usr/local/bin/uv
 fi
-UV="$(command -v uv || echo "$HOME/.local/bin/uv")"
 
-echo "==> Installing the app's Python packages"
-"$UV" sync --frozen --no-dev
+if ! id "$APP_USER" >/dev/null 2>&1; then
+  echo "==> Creating the user $APP_USER (no password, no login, no admin rights)"
+  sudo useradd --system --user-group --home-dir "$APP_HOME" --create-home \
+    --shell /usr/sbin/nologin --comment "Family Calendar" "$APP_USER"
+fi
 
 if [[ ! -f .env ]]; then
   echo "==> Creating .env from .env.example (edit it to add Google sign-in details)"
-  cp .env.example .env
-  chmod 600 .env
+  sudo cp .env.example .env
 fi
-mkdir -p data && chmod 700 data
+sudo mkdir -p data
+# Everything belongs to the app's user. Code stays readable by others (your login runs the
+# wall from deploy/pi/kiosk.sh); the family's data and settings are for the app alone.
+sudo chown -R "$APP_USER:$APP_USER" "$TARGET"
+sudo chmod 755 "$TARGET"
+sudo chmod 700 data
+sudo chmod 600 .env
+sudo chmod 755 deploy/pi/kiosk.sh deploy/pi/update.sh deploy/pi/install.sh
+
+echo "==> Installing the app's Python packages"
+sudo -u "$APP_USER" -H /usr/local/bin/uv sync --frozen --no-dev
 
 echo "==> Installing the server as a service (starts at boot, restarts if it stops)"
-sed -e "s|@USER@|$ME|g" -e "s|@APP_DIR@|$APP_DIR|g" deploy/pi/family-calendar.service | sudo tee "$SERVICE" >/dev/null
+sed -e "s|@USER@|$APP_USER|g" -e "s|@APP_DIR@|$TARGET|g" deploy/pi/family-calendar.service | sudo tee "$SERVICE" >/dev/null
 sudo systemctl daemon-reload
-sudo systemctl enable --now family-calendar
+sudo systemctl enable family-calendar
 sudo systemctl restart family-calendar
 
-echo "==> Opening the wall full-screen when the Pi starts"
+echo "==> Opening the wall full-screen when $ME logs in"
 mkdir -p "$(dirname "$AUTOSTART")"
 touch "$AUTOSTART"
-if ! grep -qF "$MARK" "$AUTOSTART"; then
-  printf '%s\n"%s" &\n' "$MARK" "$APP_DIR/deploy/pi/kiosk.sh" >> "$AUTOSTART"
-fi
-chmod +x deploy/pi/kiosk.sh deploy/pi/update.sh
+# Drop the line an older install added (it may point at the old folder), then add ours
+sed -i "\|^$MARK\$|,+1d" "$AUTOSTART"
+printf '%s\n"%s" &\n' "$MARK" "$TARGET/deploy/pi/kiosk.sh" >> "$AUTOSTART"
 
 if command -v raspi-config >/dev/null 2>&1; then
   echo "==> Turning off screen blanking (the app's night mode handles nights)"
@@ -94,7 +140,7 @@ fi
 
 echo "==> Checking the server"
 for _ in $(seq 1 60); do
-  if curl -fsS -o /dev/null http://localhost:8000/healthz; then
+  if curl -fsS -o /dev/null http://localhost:8000/healthz 2>/dev/null; then
     IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
     echo
     echo "Done. The server is running."
