@@ -134,6 +134,8 @@ class Member(Base):
     pet_name: Mapped[str | None] = mapped_column(String(20), default=None)
     # What a kid's stars are for: the pet room and shop (stars), money only (money), or both.
     rewards: Mapped[str] = mapped_column(String(6), default="stars", server_default="stars")
+    # A free gift for the pet every Sunday (app/pet_shop.py); a parent can turn it off.
+    pet_gifts: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
     # What the pet is wearing and the room's wallpaper: item ids from app/pet_shop.py, or None.
     pet_wall: Mapped[str | None] = mapped_column(String(20), default=None)
     pet_hat: Mapped[str | None] = mapped_column(String(20), default=None)

@@ -276,6 +276,7 @@ def member_page(request: Request, db: Session, parent: Member, member: Member, *
             "pet_name": pet_name(member),
             "show_today": member.show_today, "show_chores": member.show_chores, "show_chip": member.show_chip,
             "rewards": member.rewards,
+            "pet_gifts": member.pet_gifts,
         }
     extra = {}
     if not member.is_parent:
@@ -327,6 +328,8 @@ def member_update(
     show_chip: str = Form(""),
     show_on_form: str = Form(""),
     rewards: str = Form(""),
+    gifts_form: str = Form(""),
+    pet_gifts: str = Form(""),
     passcode: str = Form(""),
     passcode_confirm: str = Form(""),
     parent: Member = Depends(require_parent),
@@ -338,6 +341,7 @@ def member_update(
     values.update(_show_on(show_on_form, show_today, show_chores, show_chip))
     values["pet_name"] = pet_name_text.strip()
     values["rewards"] = rewards if rewards in REWARDS else member.rewards
+    values["pet_gifts"] = bool(pet_gifts) if gifts_form else member.pet_gifts  # older forms leave it as is
     if len(values["pet_name"]) > 20:
         errors["pet_name"] = "Up to 20 characters."
     code = None
@@ -355,6 +359,7 @@ def member_update(
         setattr(member, key, value)
     if not member.is_parent:
         member.rewards = values["rewards"]
+        member.pet_gifts = values["pet_gifts"]
     if member.pet_kind and values["pet_name"] != pet_name(member):
         member.pet_name = values["pet_name"] or None  # empty: back to the pet's own name
     if code:

@@ -224,3 +224,21 @@ def test_the_gift_week_starts_sunday_morning():
     assert shop.gift_week_start(h, sunday_early) == datetime(2026, 12, 6, 6, 0, tzinfo=TZ)
     assert shop.gift_week_start(h, datetime(2026, 12, 13, 6, 0, tzinfo=TZ)) == datetime(2026, 12, 13, 6, 0, tzinfo=TZ)
     assert shop.gift_week_start(h, datetime(2026, 12, 19, 23, 0, tzinfo=TZ)) == datetime(2026, 12, 13, 6, 0, tzinfo=TZ)
+
+
+def test_parents_can_turn_the_weekly_gift_off(client, settings):
+    kid_with_stars(client, settings)
+    form = client.get("/portal/members/2").text
+    assert 'name="pet_gifts" value="1" checked' in form  # on to start with
+    base = {"name": "Sam", "color": "#2563eb", "rewards": "stars"}
+    client.post("/portal/members/2", data={**base, "gifts_form": "1"})  # box unticked
+    assert sql(settings, "SELECT pet_gifts FROM member WHERE id = 2") == [(0,)]
+    assert 'action="/pets/2/gift"' not in client.get("/pets/2").text
+    assert "A gift is waiting" not in card(client.get("/").text, "Sam")
+    client.post("/pets/2/gift")
+    assert sql(settings, "SELECT item FROM pet_item") == []
+
+    client.post("/portal/members/2", data=base)  # a form without the switch leaves it alone
+    assert sql(settings, "SELECT pet_gifts FROM member WHERE id = 2") == [(0,)]
+    client.post("/portal/members/2", data={**base, "gifts_form": "1", "pet_gifts": "1"})
+    assert 'action="/pets/2/gift"' in client.get("/pets/2").text

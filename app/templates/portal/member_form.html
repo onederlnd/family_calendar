@@ -46,6 +46,9 @@
       {% endfor %}
     </div>
     <p class="hint">Stars: {{ values.name or "they" }} spend stars on their pet's room and clothes, on the pet page. Money: chore money only (Parents → Money). Both: the two together. Spending stars never lowers the pet's level.</p>
+    <input type="hidden" name="gifts_form" value="1">
+    <label class="check"><input type="checkbox" name="pet_gifts" value="1" {% if values.pet_gifts %}checked{% endif %}> &#127873; A free gift for {{ values.name or "their" }}'s pet every Sunday</label>
+    <p class="hint">Something new from the pet shop, wrapped in the pet room, for Stars or Both. It costs no stars.</p>
   </fieldset>
   {% endif %}
 

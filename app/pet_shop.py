@@ -206,7 +206,7 @@ def _gift_choices(db: Session, member: Member, level: int) -> list[Item]:
 
 def gift_waiting(db: Session, household: Household, member: Member, level: int, now: datetime) -> bool:
     """Is there a wrapped gift for this kid's pet? One a week; an unopened one just waits."""
-    if not (shows_room(member) and member.pet_kind):
+    if not (shows_room(member) and member.pet_kind and member.pet_gifts):
         return False
     since = gift_week_start(household, now).astimezone(UTC)
     opened = db.scalar(select(PetItem.id).where(
