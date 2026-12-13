@@ -50,6 +50,14 @@ def test_backup_is_a_full_private_copy(client, settings, parent):
     assert folder == settings_db_dir(settings) / "backups"
 
 
+def test_app_page_shows_the_last_backup(client, settings, parent):
+    # Once crashed on Windows, which can't format a "%-I" time.
+    make_backup(settings.database_url, backup_dir(settings), MANUAL, keep=5)
+    client.post("/portal/unlock", data={"passcode": CODE})
+    html = client.get("/portal/app", headers=HTML).text
+    assert "Last copy" in html and (" AM" in html or " PM" in html)
+
+
 def settings_db_dir(settings):
     from pathlib import Path
     return Path(settings.database_url.removeprefix("sqlite:///")).parent

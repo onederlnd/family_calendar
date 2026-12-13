@@ -18,7 +18,7 @@
   <span class="tile-icon" aria-hidden="true">&#128190;</span>
   <span class="link-card-text">
     <span class="tile-name">Backups</span>
-    <span class="tile-line">{% if latest %}Last copy {{ latest.created.strftime('%b') }} {{ latest.created.day }} at {{ latest.created.strftime('%-I:%M %p') }}{% else %}Copies of your family's data{% endif %}</span>
+    <span class="tile-line">{% if latest %}Last copy {{ latest.created.strftime('%b') }} {{ latest.created.day }} at {{ latest.created | clock }}{% else %}Copies of your family's data{% endif %}</span>
   </span>
   <span class="chev" aria-hidden="true">&rsaquo;</span>
 </a>

@@ -124,6 +124,9 @@ def create_app(
         return f"{(h % 12) or 12}{':%02d' % m if m else ''} {'AM' if h < 12 else 'PM'}"
 
     templates.env.filters["hhmm"] = _hhmm
+    from app.agenda import fmt_time
+
+    templates.env.filters["clock"] = fmt_time  # "8 PM", "8:05 PM" (portable, unlike dash strftime flags, which Windows rejects)
     templates.env.globals["pickup_news"] = _pickup_news
 
     def _lists_open():

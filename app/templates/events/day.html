@@ -2,7 +2,7 @@
 {% from "_event_macros.html" import event_item %}
 {% set back_href = week_link %}
 {% set back_label = "Week" %}
-{% block title %}{{ day.strftime('%A, %B %-d') }}{% endblock %}
+{% block title %}{{ day.strftime('%A, %B') }} {{ day.day }}{% endblock %}
 
 {% block bar_actions %}
 <div class="actions">
@@ -13,7 +13,7 @@
 
 {% block page %}
 <div class="day-title">
-  <h1>{% if is_today %}Today · {% endif %}{{ day.strftime('%A, %B %-d') }}</h1>
+  <h1>{% if is_today %}Today · {% endif %}{{ day.strftime('%A, %B') }} {{ day.day }}</h1>
   <a class="btn primary" href="/events/new?day={{ day.isoformat() }}&next={{ here | urlencode }}">+ Add event</a>
 </div>
 
