@@ -32,6 +32,13 @@
       history.replaceState(null, "", "?tab=" + a.dataset.tab);
     })
   );
+  // A gift was just opened: tap to put the surprise away; a reload shouldn't open it again.
+  const reveal = document.getElementById("gift-reveal");
+  if (reveal) {
+    reveal.addEventListener("click", () => reveal.remove());
+    setTimeout(() => reveal.remove(), 7000);
+    history.replaceState(null, "", "?tab=" + (new URLSearchParams(location.search).get("tab") || "room"));
+  }
   const toast = document.getElementById("pet-toast");
   if (toast.classList.contains("show")) {
     const wallet = document.getElementById("wallet");

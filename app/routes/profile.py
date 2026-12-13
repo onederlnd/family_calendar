@@ -109,6 +109,7 @@ def _kid_page(request: Request, db: Session, household, member, now: datetime):
             "open_jobs": open_jobs,
             "pet": pet,
             "stars_left": shop.balance(pet["stars"], shop.spent(db, member)),
+            "gift": shop.gift_waiting(db, household, member, pet["level"], now),
             "pet_says": kid_day.pet_says(stops, pet["name"]),
             "week": kid_day.week_ahead(db, member, today, tz, off, switch),
             "home_line": lines_for(db, [member], now).get(member.id),

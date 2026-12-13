@@ -54,7 +54,7 @@
     <a class="pet-panel" href="/pets/{{ m.id }}">
       {{ pet_picture(p.kind, p.level, m.color, 72, p.name ~ ", level " ~ p.level) }}
       <span class="pet-info">
-        <span class="pet-name">{{ p.name }} <span class="pet-level">· Level {{ p.level }}</span></span>
+        <span class="pet-name">{{ p.name }} <span class="pet-level">· Level {{ p.level }}</span>{% if c.gift %} <span class="gift-dot" title="A gift is waiting">&#127873;<span class="visually-hidden"> A gift is waiting</span></span>{% endif %}</span>
         <span class="pet-progress"><span class="pet-bar"><span style="width: {{ p.pct }}%"></span></span>{{ stars }}</span>
         <span class="pet-next">{{ p.to_next }} more &#11088; &rarr; {{ p.next_unlock }}</span>
       </span>

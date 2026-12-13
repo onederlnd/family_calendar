@@ -2043,3 +2043,53 @@ body.wall::-webkit-scrollbar, body.wall *::-webkit-scrollbar { display: none; }
 }
 /* Each column scrolls on its own; reaching the end of one doesn't drag the page. */
 .day-body, .sticker-body, .chore-list, .list-side, .list-items, .list-right, .kd-day, .kd-side { overscroll-behavior: contain; }
+
+/* The weekly pet gift: a wrapped box that wiggles in the room until it's opened. */
+.gift-form { position: absolute; right: 5%; bottom: 16%; z-index: 5; margin: 0; }  /* on the floor, clear of the play buttons */
+.gift-box {
+  display: flex; flex-direction: column; align-items: center; gap: 0.1rem;
+  background: none; border: none; padding: 0.2rem; cursor: pointer; font: inherit; touch-action: manipulation;
+}
+.gift-pic { font-size: 3.4rem; line-height: 1; display: block; animation: gift-wiggle 2.4s ease-in-out infinite; transform-origin: 50% 90%; filter: drop-shadow(0 4px 6px rgb(90 60 30 / 0.25)); }
+.gift-tag { background: #e0457b; color: #fff; font-weight: 800; font-size: 0.85rem; border-radius: 999px; padding: 0.1rem 0.6rem; }
+.gift-box:active .gift-pic { transform: scale(0.9); }
+@keyframes gift-wiggle {
+  0%, 60%, 100% { transform: rotate(0); }
+  66% { transform: rotate(-10deg) scale(1.06); }
+  72% { transform: rotate(9deg) scale(1.06); }
+  78% { transform: rotate(-6deg); }
+  84% { transform: rotate(4deg); }
+}
+.gift-dot { display: inline-block; animation: gift-wiggle 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+.kd-gift { color: #c2306a; }
+
+/* Just unwrapped: the box shakes, pops, and the present lands with its name. */
+.gift-reveal {
+  position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.6rem; background: rgb(60 45 25 / 0.35); cursor: pointer;
+  animation: gift-fade 0.6s ease 6s forwards;
+}
+.gift-reveal-box { font-size: 7rem; line-height: 1; grid-area: 1 / 1; animation: gift-pop 1.1s ease-in forwards; }
+.gift-reveal-item { font-size: 7rem; line-height: 1; margin-top: -7rem; opacity: 0; transform: scale(0.2);
+  animation: gift-land 0.6s cubic-bezier(.3,1.6,.5,1) 1s forwards; filter: drop-shadow(0 8px 12px rgb(60 40 20 / 0.3)); }
+.gift-reveal-words {
+  margin: 0; background: var(--surface); border-radius: 22px; box-shadow: var(--soft-shadow);
+  padding: 0.8rem 1.4rem; text-align: center; font-weight: 800; font-size: 1.5rem;
+  opacity: 0; animation: gift-words 0.4s ease 1.3s forwards;
+}
+.gift-reveal-words small { display: block; font-size: 1rem; font-weight: 600; color: var(--muted); margin-top: 0.2rem; }
+@keyframes gift-pop {
+  0% { transform: rotate(0); }
+  15% { transform: rotate(-12deg); } 30% { transform: rotate(12deg); } 45% { transform: rotate(-12deg); } 60% { transform: rotate(10deg) scale(1.1); }
+  85% { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+@keyframes gift-land { to { opacity: 1; transform: scale(1); } }
+@keyframes gift-words { from { opacity: 0; transform: translateY(0.6rem); } to { opacity: 1; transform: none; } }
+@keyframes gift-fade { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .gift-pic, .gift-dot { animation: none; }
+  .gift-reveal-box { display: none; }
+  .gift-reveal-item, .gift-reveal-words { animation: none; opacity: 1; transform: none; margin-top: 0; }
+  .gift-reveal { animation: gift-fade 0.01s linear 6s forwards; }
+}

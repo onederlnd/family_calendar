@@ -161,3 +161,66 @@ def test_a_fish_lives_in_its_tank_and_wears_no_neck_things(client, settings):
     assert 'class="pet-wear hat"' in client.get("/pets/2").text  # hats sit on top
     client.post("/pets/2", data={"kind": "puppy"})
     assert 'class="pet-wear neck"' in client.get("/pets/2").text  # the bow is back on
+
+
+def test_a_free_gift_for_the_pet_every_week(client, settings):
+    kid_with_stars(client, settings)
+    page = client.get("/pets/2").text
+    assert 'action="/pets/2/gift"' in page and "A gift!" in page
+    assert "A gift is waiting" in card(client.get("/").text, "Sam")
+    resp = client.post("/pets/2/gift", follow_redirects=False)
+    got = resp.headers["location"].split("gift=")[1]
+    assert sql(settings, "SELECT item, price FROM pet_item") == [(got, 0)]  # free
+    page = client.get(resp.headers["location"]).text
+    assert 'id="gift-reveal"' in page and "A new gift comes every Sunday" in page
+    assert "&#11088; 10" in page and "Level 2" in page  # no stars spent, same level
+    assert 'action="/pets/2/gift"' not in page and "A gift is waiting" not in card(client.get("/").text, "Sam")
+
+    # One a week: opening again gives nothing more
+    assert client.post("/pets/2/gift", follow_redirects=False).headers["location"] == "/pets/2?tab=room"
+    assert len(sql(settings, "SELECT item FROM pet_item")) == 1
+
+    # Next week there's a new one, something they don't have yet
+    sql(settings, "UPDATE pet_item SET bought_at = datetime(bought_at, '-8 days')")
+    assert 'action="/pets/2/gift"' in client.get("/pets/2").text
+    client.post("/pets/2/gift")
+    items = [i for (i,) in sql(settings, "SELECT item FROM pet_item")]
+    assert len(items) == 2 and len(set(items)) == 2
+
+
+def test_gifts_are_from_the_pets_level_and_not_for_money_kids(client, settings):
+    from app import pet_shop as shop
+
+    kid_with_stars(client, settings)
+    for _ in range(12):
+        sql(settings, "UPDATE pet_item SET bought_at = datetime(bought_at, '-8 days')")
+        client.post("/pets/2/gift")
+    items = [shop.ITEMS[i] for (i,) in sql(settings, "SELECT item FROM pet_item")]
+    assert len(items) == 12 and all(i.level <= 2 for i in items)  # nothing still locked
+
+    client.post("/portal/members/2", data={"name": "Sam", "color": "#2563eb", "rewards": "money"})
+    sql(settings, "UPDATE pet_item SET bought_at = datetime(bought_at, '-8 days')")
+    assert 'action="/pets/2/gift"' not in client.get("/pets/2").text
+    client.post("/pets/2/gift")
+    assert len(sql(settings, "SELECT item FROM pet_item")) == 12
+
+
+def test_no_gift_once_they_have_everything(client, settings):
+    from app import pet_shop as shop
+
+    kid_with_stars(client, settings)
+    for n, item in enumerate(shop.CATALOG):
+        sql(settings, "INSERT INTO pet_item (member_id, item, price, placed, x, y, bought_at) "
+                      "VALUES (2, ?, 1, 0, 10, 10, '2026-01-01 00:00:00')", (item.id,))
+    assert 'action="/pets/2/gift"' not in client.get("/pets/2").text
+
+
+def test_the_gift_week_starts_sunday_morning():
+    from app import pet_shop as shop
+    from app.models import Household
+
+    h = Household(morning_from="06:00")
+    sunday_early = datetime(2026, 12, 13, 5, 0, tzinfo=TZ)  # a Sunday, before mornings start
+    assert shop.gift_week_start(h, sunday_early) == datetime(2026, 12, 6, 6, 0, tzinfo=TZ)
+    assert shop.gift_week_start(h, datetime(2026, 12, 13, 6, 0, tzinfo=TZ)) == datetime(2026, 12, 13, 6, 0, tzinfo=TZ)
+    assert shop.gift_week_start(h, datetime(2026, 12, 19, 23, 0, tzinfo=TZ)) == datetime(2026, 12, 13, 6, 0, tzinfo=TZ)

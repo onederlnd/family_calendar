@@ -101,7 +101,7 @@
       <span class="kd-petwords">
         <strong>{{ pet.name }}</strong>
         <span class="kd-says">&ldquo;{{ pet_says }}&rdquo;</span>
-        <span class="kd-go">Visit my room &rsaquo;</span>
+        {% if gift %}<span class="kd-go kd-gift"><span class="gift-dot" aria-hidden="true">&#127873;</span> A gift is waiting! &rsaquo;</span>{% else %}<span class="kd-go">Visit my room &rsaquo;</span>{% endif %}
       </span>
     </a>
     {% else %}

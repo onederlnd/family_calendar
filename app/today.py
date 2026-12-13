@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app import pet_shop as shop
 from app import stars as st
 from app.agenda import events_between, is_for, is_for_everyone, items_for_day
 from app.birthdays import is_birthday
@@ -64,6 +65,7 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
             card["next"] = _next_up(m, ahead_days, today)
         if card["game"]:
             card["pet"] = st.pet_status(m, totals.get(m.id, 0))
+            card["gift"] = shop.gift_waiting(db, household, m, card["pet"]["level"], now)
             card["stars_today"] = today_stars.get(m.id, 0)
             card["streak"] = st.best_streak(st.streaks(db, m, today))
         cards.append(card)

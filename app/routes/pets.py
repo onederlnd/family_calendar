@@ -52,12 +52,13 @@ def _room(db: Session, member: Member, pet: dict, now: datetime) -> dict:
     return {"balance": left, "tiles": tiles, "placed": placed, "worn": worn,
             "play": shop.PLAY.get(member.pet_kind, shop.PLAY["puppy"]), "tank": member.pet_kind == "fish",
             "closed": shop.closed(db, get_household(db), member, now),
-            "has_bed": any(p["item"].id == "bed" for p in placed)}
+            "has_bed": any(p["item"].id == "bed" for p in placed),
+            "gift": shop.gift_waiting(db, get_household(db), member, pet["level"], now)}
 
 
 @router.get("/pets/{member_id}")
 def pet_page(request: Request, member_id: int, picking: int = 0, tab: str = "shop", got: str = "",
-             error: str = "", db: Session = Depends(get_db)):
+             gift: str = "", error: str = "", db: Session = Depends(get_db)):
     member = _kid_or_404(db, member_id)
     household = get_household(db)
     now = _now(db)
@@ -80,6 +81,7 @@ def pet_page(request: Request, member_id: int, picking: int = 0, tab: str = "sho
             "room": room,
             "tab": tab if tab in TABS else "shop",
             "got": shop.ITEMS.get(got),
+            "unwrapped": shop.ITEMS.get(gift),
             "error": error[:80],
             "idle_seconds": WALL_RETURN_SECONDS if is_wall(request) else 0,
         },
@@ -110,6 +112,20 @@ def buy(member_id: int, item: str = Form(""), db: Session = Depends(get_db)):
     bump_version(db)
     db.commit()
     return redirect(f"/pets/{member.id}?tab=shop&got={item}")
+
+
+@router.post("/pets/{member_id}/gift")
+def open_gift(member_id: int, db: Session = Depends(get_db)):
+    """Unwrap this week's free gift; the page then shows what was inside."""
+    member = _kid_or_404(db, member_id)
+    level = st.level_for(st.totals(db).get(member.id, 0))
+    gift = shop.open_gift(db, get_household(db), member, level, _now(db))
+    if gift is None:
+        return redirect(f"/pets/{member.id}?tab=room")
+    bump_version(db)
+    db.commit()
+    tab = "room" if shop.ITEMS[gift.item].kind in (shop.ROOM, shop.WALL) else "dress"
+    return redirect(f"/pets/{member.id}?tab={tab}&gift={gift.item}")
 
 
 @router.post("/pets/{member_id}/use")

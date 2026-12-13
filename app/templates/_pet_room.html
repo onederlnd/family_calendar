@@ -38,6 +38,13 @@
       {{ pet_and_toys }}
       {% endif %}
       <span class="room-hand" id="room-hand" aria-hidden="true">✋</span>
+      {% if room.gift %}
+      <form method="post" action="/pets/{{ member.id }}/gift" class="gift-form">
+        <button class="gift-box" type="submit" aria-label="Open {{ pet.name }}'s gift for this week">
+          <span class="gift-pic" aria-hidden="true">&#127873;</span><span class="gift-tag">A gift!</span>
+        </button>
+      </form>
+      {% endif %}
       <span class="pet-mood" id="pet-mood">{{ pet.name }} is 😊 happy</span>
       <div class="pet-actions" id="pet-actions" hidden>
         {% for act in ("come", "fetch", "treat", "nap") %}
@@ -111,5 +118,13 @@
 
     <p class="pet-hint small">Stars you spend don't change {{ pet.name }}'s level. <a href="/pets/{{ member.id }}?picking=1">Pick a different pet</a></p>
   </section>
+  {% if unwrapped %}
+  {# Just opened: the box pops and what was inside lands. Tap anywhere (or wait) and it goes. #}
+  <div class="gift-reveal" id="gift-reveal" role="status">
+    <span class="gift-reveal-box" aria-hidden="true">&#127873;</span>
+    <span class="gift-reveal-item" aria-hidden="true">{{ unwrapped.pic }}</span>
+    <p class="gift-reveal-words">A {{ unwrapped.name | lower }} for {{ pet.name }}!<small>{% if unwrapped.kind == "room" %}It's in the room now.{% elif unwrapped.kind == "wall" %}New wallpaper is up!{% else %}{{ pet.name }} is wearing it.{% endif %} A new gift comes every Sunday.</small></p>
+  </div>
+  {% endif %}
   <div class="pet-toast{% if got or error %} show{% endif %}" id="pet-toast" role="status">{% if got %}{{ got.pic }} Yours!{% elif error %}{{ error }}{% endif %}</div>
 </div>

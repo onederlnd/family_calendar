@@ -3,10 +3,14 @@
 Stars earned (app/stars.py) only ever go up and set the pet's level. Spending is counted
 separately (each bought PetItem keeps its price), so buying never lowers a level:
 stars to spend = stars earned - stars spent.
+
+Every week each kid also gets a free gift for their pet: something from the shop they don't
+have yet, kept as a PetItem with price 0 (so it costs no stars and doesn't touch the level).
 """
 
+import random
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, time, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -181,3 +185,44 @@ def worn(member: Member, kind: str, have: dict[str, PetItem]) -> str | None:
     """What's on (only if they still own it, and it fits the pet they have now)."""
     item_id = {WALL: member.pet_wall, HAT: member.pet_hat, NECK: member.pet_neck}[kind]
     return item_id if item_id in have and fits(ITEMS[item_id], member.pet_kind) else None
+
+
+# --- The weekly gift ---------------------------------------------------------------------------
+
+def gift_week_start(household: Household, now: datetime) -> datetime:
+    """When this week's gift arrived: the latest Sunday, once mornings start."""
+    h, m = map(int, (household.morning_from or "00:00").split(":"))
+    sunday = now.date() - timedelta(days=(now.weekday() + 1) % 7)
+    start = datetime.combine(sunday, time(h, m), tzinfo=now.tzinfo)
+    return start if now >= start else start - timedelta(days=7)
+
+
+def _gift_choices(db: Session, member: Member, level: int) -> list[Item]:
+    have = owned(db, member)
+    left = [i for i in CATALOG if i.id not in have and fits(i, member.pet_kind)]
+    unlocked = [i for i in left if i.level <= level]
+    return unlocked or left
+
+
+def gift_waiting(db: Session, household: Household, member: Member, level: int, now: datetime) -> bool:
+    """Is there a wrapped gift for this kid's pet? One a week; an unopened one just waits."""
+    if not (shows_room(member) and member.pet_kind):
+        return False
+    since = gift_week_start(household, now).astimezone(UTC)
+    opened = db.scalar(select(PetItem.id).where(
+        PetItem.member_id == member.id, PetItem.price == 0, PetItem.bought_at >= since).limit(1))
+    return opened is None and bool(_gift_choices(db, member, level))
+
+
+def open_gift(db: Session, household: Household, member: Member, level: int, now: datetime,
+              rng: random.Random | None = None) -> PetItem | None:
+    """Unwrap this week's gift: a random thing they don't have, free. None if there's no gift."""
+    if not gift_waiting(db, household, member, level, now):
+        return None
+    item = (rng or random).choice(_gift_choices(db, member, level))
+    have = owned(db, member)
+    x, y = _spot(item, len(have))
+    gift = PetItem(member_id=member.id, item=item.id, price=0, x=x, y=y, placed=False)
+    db.add(gift)
+    use(member, item.id, gift)  # straight into the room, or on
+    return gift
