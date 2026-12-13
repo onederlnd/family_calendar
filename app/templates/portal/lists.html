@@ -19,6 +19,11 @@
         {% if errors[l.id] %}<p class="field-error">{{ errors[l.id] }}</p>{% endif %}
       </form>
       <div class="actions">
+        <form method="post" action="/portal/lists/{{ l.id }}/sections">
+          <input type="hidden" name="on" value="{{ '0' if l.sections else '1' }}">
+          <button class="btn{% if l.sections %} is-on{% endif %}" type="submit" aria-pressed="{{ 'true' if l.sections else 'false' }}"
+                  title="Group items by aisle: produce, dairy, frozen…">&#128722; Store sections: {{ "on" if l.sections else "off" }}</button>
+        </form>
         <form method="post" action="/portal/lists/{{ l.id }}/move">
           <button class="btn" type="submit" name="direction" value="up" aria-label="Move {{ l.name }} up" {% if loop.first %}disabled{% endif %}>&uarr;</button>
         </form>

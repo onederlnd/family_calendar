@@ -418,6 +418,7 @@ class FamilyList(Base):
     household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(40))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    sections: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())  # sort by store section
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -430,6 +431,25 @@ class ListItem(Base):
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     done_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    section: Mapped[str | None] = mapped_column(String(20), default=None)  # "dairy"; None: not sorted
+    member_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="SET NULL"), default=None, index=True)
+    member: Mapped["Member | None"] = relationship()
+
+
+class ListUsual(Base):
+    """Things added to a list before, for the quick-add chips: how often, and which section."""
+
+    __tablename__ = "list_usual"
+    __table_args__ = (UniqueConstraint("list_id", "key", name="uq_list_usual_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    list_id: Mapped[int] = mapped_column(ForeignKey("family_list.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(120))  # casefolded text
+    text: Mapped[str] = mapped_column(String(120))
+    uses: Mapped[int] = mapped_column(Integer, default=1)
+    section: Mapped[str | None] = mapped_column(String(20), default=None)
+    last_used: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
 
 
 routine_step_member = Table(

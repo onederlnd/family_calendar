@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% from "_chore_macros.html" import chore_card, routine_block %}
+{% from "_pets.html" import pet_plain, anchor_style %}
+{% from "_list_parts.html" import on_my_lists %}
+{% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
+{% block title %}{{ member.name }} · {{ household.name }}{% endblock %}
+{% block body_class %}wall profile kid-day{% endblock %}
+{% block body_attrs %}data-version="{{ household.data_version }}" style="--member-color: {{ member.color }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
+
+{% block content %}
+{{ wall_header(household, members, current=member) }}
+
+<header class="kd-hello">
+  {{ avatar(member, "lg") }}
+  <div class="kd-hi">
+    <h1>Hi {{ member.name }}! It's {{ now.strftime('%A') }}</h1>
+    <span class="kd-sub">{{ now.strftime('%B') }} {{ now.day }}
+      · {% if not stops %}a free day{% elif left %}{{ left }} thing{{ 's' if left != 1 }} left today{% else %}all done today! &#127881;{% endif %}</span>
+  </div>
+  {% if school_line %}<span class="kd-badge off">&#127979; {{ school_line }}</span>{% endif %}
+  {% if home_line %}<span class="kd-badge home">&#127968; {{ home_line }}</span>{% endif %}
+  {% if show_money %}<span class="kd-badge money">{{ balance | money }} saved{% if goal %} · {{ goal.name }}
+    <span class="kd-goalbar"><span style="width: {{ [((balance * 100) // goal.target_cents) if goal.target_cents else 0, 100] | min }}%"></span></span>{% endif %}</span>{% endif %}
+  {% if show_stars %}<a class="kd-badge stars" href="/pets/{{ member.id }}">&#11088; {{ stars_left }} · Level {{ pet.level }}</a>{% endif %}
+  <a class="btn" href="/" aria-label="Back to everyone">&times; Everyone</a>
+</header>
+
+<main class="kd-board">
+  <section class="kd-day" aria-label="{{ member.name }}'s day">
+    <div class="kd-head">
+      <h2>My day</h2>
+      <a class="kd-add" href="/events/new?who={{ member.id }}&next={{ here | urlencode }}">+ Add</a>
+    </div>
+
+    {% if stops %}
+    <ol class="kd-path">
+      {% for s in stops %}
+      <li class="kd-stop kind-{{ s.kind }}{% if s.done %} is-done{% endif %}{% if s.now %} is-now{% endif %}{% if s.next %} is-next{% endif %}">
+        {% if s.now %}<span class="kd-flag">NOW</span>{% elif s.next %}<span class="kd-flag next">NEXT</span>{% endif %}
+        {% if s.kind == "chore" and not s.done %}
+        <form method="post" action="/chores/{{ s.chore.id }}/done"{% if household.stars_on and s.chore.stars %} data-stars="{{ s.chore.stars }}"{% endif %}>
+          <input type="hidden" name="next" value="{{ here }}">
+          <input type="hidden" name="member_id" value="{{ member.id }}">
+          <button class="kd-sticker" type="submit" aria-label="I did it: {{ s.title }}"><span aria-hidden="true">{{ s.icon }}</span></button>
+        </form>
+        {% elif s.href %}
+        <a class="kd-sticker" href="{{ s.href }}?next={{ here | urlencode }}" aria-label="{{ s.title }}"><span aria-hidden="true">{{ s.icon }}</span></a>
+        {% else %}
+        <span class="kd-sticker"><span aria-hidden="true">{{ s.icon }}</span></span>
+        {% endif %}
+        {% if s.done %}<span class="kd-check" aria-label="done">&#10003;</span>{% endif %}
+        {% if s.now or s.next %}
+        <span class="kd-pet" aria-hidden="true">{% if pet.kind %}{{ pet_plain(pet.kind, member.color, "") }}{% else %}&#128062;{% endif %}</span>
+        {% endif %}
+        <strong class="kd-title">{{ s.title }}</strong>
+        <span class="kd-when">{% if s.time %}{{ s.time }}{% endif %}{% if s.time and s.sub %} · {% endif %}{{ s.sub }}{% if s.kind == "chore" and not s.done %}{% if s.sub %} · {% endif %}tap when done{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <div class="kd-free">
+      <span class="kd-free-pic" aria-hidden="true">&#127880;</span>
+      <strong>A free day!</strong>
+      <span>Nothing on the list. Play outside, build something, or visit {{ pet.name if pet.kind else "your pet" }}.</span>
+    </div>
+    {% endif %}
+
+    <div class="kd-below">
+      {% if now_routine %}
+      <div class="kd-card kd-now">
+        <h3>Right now</h3>
+        {{ routine_block(now_routine, member, here, stars=household.stars_on) }}
+      </div>
+      {% endif %}
+      <div class="kd-card kd-next">
+        <h3>Next up</h3>
+        {% if next_up %}
+        <div class="kd-next-row">
+          <span class="kd-next-pic" aria-hidden="true">{{ next_up.stop.icon }}</span>
+          <div>
+            <strong>{{ next_up.stop.title }}</strong>
+            <span class="kd-count" data-at="{{ next_up.at }}">{{ next_up["in"] }}</span>
+            <span class="kd-when">{{ next_up.stop.time }}</span>
+          </div>
+        </div>
+        {% else %}
+        <p class="kd-quiet">Nothing else with a time today.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <aside class="kd-side">
+    {% if pet.kind %}
+    <a class="kd-card kd-petcard" href="/pets/{{ member.id }}">
+      <span class="kd-petpic">
+        {{ pet_plain(pet.kind, member.color, pet.name) }}
+        {% if hat %}<span class="pet-wear hat" style="{{ anchor_style(pet.kind, 'hat') }}">{{ hat.pic }}</span>{% endif %}
+      </span>
+      <span class="kd-petwords">
+        <strong>{{ pet.name }}</strong>
+        <span class="kd-says">&ldquo;{{ pet_says }}&rdquo;</span>
+        <span class="kd-go">Visit my room &rsaquo;</span>
+      </span>
+    </a>
+    {% else %}
+    <a class="kd-card kd-petcard" href="/pets/{{ member.id }}">
+      <span class="kd-petpic big" aria-hidden="true">&#128062;</span>
+      <span class="kd-petwords"><strong>Pick a pet!</strong><span class="kd-go">Choose one &rsaquo;</span></span>
+    </a>
+    {% endif %}
+
+    {% if open_jobs %}
+    <div class="kd-card">
+      <h3>Up for grabs</h3>
+      <div class="chore-list">
+        {% for inst in open_jobs[:2] %}{{ chore_card(inst, [], today, None, claimer=member, back=here, stars=household.stars_on) }}{% endfor %}
+      </div>
+      {% if open_jobs | length > 2 %}<a class="kd-more" href="/chores">+{{ open_jobs | length - 2 }} more jobs</a>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if my_items %}
+    <div class="kd-card kd-mylist">
+      <h3>On the list for me</h3>
+      {{ on_my_lists(my_items[:3], here) }}
+    </div>
+    {% endif %}
+
+    <div class="kd-card kd-week">
+      <div class="kd-head"><h3>Coming up</h3><a class="kd-more" href="/week">Whole week &rsaquo;</a></div>
+      <ol class="kd-days">
+        {% for d in week %}
+        <li class="kd-dayline{% if d.flags %} flagged{% endif %}">
+          <a href="/day/{{ d.date.isoformat() }}" class="kd-dayname">{{ d.name }}</a>
+          <span class="kd-daythings">
+            {% for f in d.flags %}<span class="kd-flagchip {{ f.kind }}">{{ "&#127979;" | safe if f.kind == "off" else "&#127968;" | safe }} {{ f.text }}</span>{% endfor %}
+            {% for t in d.things %}<span class="kd-thing" title="{{ t.time }} {{ t.title }}"><span aria-hidden="true">{{ t.icon }}</span> {{ t.title }}</span>{% endfor %}
+            {% if d.more %}<span class="kd-more">+{{ d.more }}</span>{% endif %}
+            {% if not d.things and not d.flags %}<span class="kd-quiet">&middot;</span>{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+  </aside>
+</main>
+
+{{ wall_nav('', members) }}
+{% endblock %}
+
+{% block scripts %}{{ wall_scripts() }}<script src="{{ static_url('js/kidday.js') }}"></script>{% endblock %}

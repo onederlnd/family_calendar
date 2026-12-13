@@ -154,3 +154,76 @@ def test_no_lists_left(client, settings, parent):
         client.post(f"/portal/lists/{lid}/remove")
     html = client.get("/lists").text
     assert "No lists yet" in html
+
+
+# ---------- Store sections, quick add, who it's for, counts ----------
+
+def test_guessing_store_sections():
+    from app.lists import guess_section
+    assert [guess_section(t) for t in ("2% milk", "Ice cream", "Bananas", "Orange juice", "Peanut butter",
+                                       "Paper towels", "Poster board")] == [
+        "dairy", "frozen", "produce", "drinks", "pantry", "household", "other"]
+
+
+def test_groceries_sort_by_section_and_remember_a_move(client, settings, parent):
+    assert rows(settings, "SELECT name, sections FROM family_list ORDER BY sort_order") == [("Groceries", 1), ("To-do", 0)]
+    for t in ("Milk", "Bananas", "Poster board"):
+        add(client, settings, t)
+    add(client, settings, "Call the dentist", name="To-do")
+    assert rows(settings, "SELECT text, section FROM list_item ORDER BY id") == [
+        ("Milk", "dairy"), ("Bananas", "produce"), ("Poster board", "other"), ("Call the dentist", None)]
+    html = client.get(f"/lists/{list_id(settings, 'Groceries')}").text
+    assert html.index("Produce") < html.index("Bananas") < html.index("Dairy &amp; eggs") < html.index("Milk") < html.index("Poster board")
+
+    (board,) = rows(settings, "SELECT id FROM list_item WHERE text = 'Poster board'")
+    client.post(f"/lists/items/{board[0]}/section", data={"section": "household"})
+    client.post(f"/lists/items/{board[0]}/toggle")
+    client.post(f"/lists/{list_id(settings, 'Groceries')}/clear-done")
+    add(client, settings, "poster board")  # remembered where it goes
+    assert rows(settings, "SELECT section FROM list_item WHERE lower(text) = 'poster board'") == [("household",)]
+
+
+def test_quick_add_chips_are_things_added_before(client, settings, parent):
+    gid = list_id(settings, "Groceries")
+    for t in ("Milk", "Bread", "Milk"):
+        add(client, settings, t)
+    for (iid,) in rows(settings, "SELECT id FROM list_item"):
+        client.post(f"/lists/items/{iid}/toggle")
+    client.post(f"/lists/{gid}/clear-done")
+    html = client.get(f"/lists/{gid}").text
+    assert "Quick add" in html and html.index("+ Milk") < html.index("+ Bread")  # most used first
+    r = client.post(f"/lists/{gid}/items", data={"text": "Milk", "quick": "1"}, follow_redirects=False)
+    assert r.headers["location"] == f"/lists/{gid}"
+    html = client.get(f"/lists/{gid}").text
+    assert "+ Milk" not in html and "+ Bread" in html  # already on the list
+    (usual,) = rows(settings, "SELECT id FROM list_usual WHERE key = 'bread'")
+    client.post(f"/lists/usuals/{usual[0]}/forget")
+    assert "+ Bread" not in client.get(f"/lists/{gid}").text
+
+
+def test_items_for_someone_show_on_their_page(client, settings, parent):
+    client.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": "#2563eb"})
+    sam = rows(settings, "SELECT id FROM member WHERE name = 'Sam'")[0][0]
+    add(client, settings, "Poster board")
+    (item,) = rows(settings, "SELECT id FROM list_item")
+    client.post(f"/lists/items/{item[0]}/who", data={"member_id": str(sam)})
+    assert "On the list for me" in client.get(f"/people/{sam}").text
+    r = client.post(f"/lists/items/{item[0]}/toggle", data={"next": f"/people/{sam}"}, follow_redirects=False)
+    assert r.headers["location"] == f"/people/{sam}"
+    assert "On the list for me" not in client.get(f"/people/{sam}").text
+
+
+def test_counts_on_the_wall(client, settings, parent):
+    add(client, settings, "Milk")
+    add(client, settings, "Eggs")
+    today = client.get("/").text
+    assert 'class="nav-count"' in today and "Groceries <strong>2</strong>" in today
+
+
+def test_parents_turn_sections_on_and_off(client, settings, parent):
+    client.post("/portal/unlock", data={"passcode": CODE})
+    add(client, settings, "Milk", name="To-do")
+    client.post(f"/portal/lists/{list_id(settings, 'To-do')}/sections", data={"on": "1"})
+    assert rows(settings, "SELECT section FROM list_item") == [("dairy",)]
+    client.post(f"/portal/lists/{list_id(settings, 'To-do')}/sections", data={"on": "0"})
+    assert rows(settings, "SELECT section FROM list_item") == [(None,)]

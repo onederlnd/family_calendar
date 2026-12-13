@@ -60,8 +60,11 @@ def test_profile_shows_only_their_events_plus_family_ones(client, family):
     assert "Sam soccer" in html and "Sam and Kim dentist" in html and "Grandma visiting" in html
     assert "Kim piano" not in html
     assert "Far away" not in html  # beyond two weeks
-    assert "Tomorrow" in html and "Family</span>" in html
-    assert "3 PM" in html
+    assert "Tomorrow" in html and "3 PM" in html
+    # a parent's page keeps the agenda, with family events marked
+    add_event(client, "Alex dinner", who=[family["Alex"]])
+    html = client.get(f"/people/{family['Alex']}").text
+    assert "Alex dinner" in html and "Grandma visiting" in html and "Family</span>" in html and "Sam soccer" not in html
 
 
 def test_google_calendar_belonging_to_someone_counts_as_theirs():
@@ -84,7 +87,11 @@ def test_profile_shows_their_chores_and_money(client, settings, family):
     html = client.get(f"/people/{family['Sam']}").text
     assert "Feed the dog" in html and "Unload dishwasher" not in html
     assert "Rake leaves" in html and "I did it" in html
-    assert "$3.00" in html and "New bike" in html and "width: 3%" in html
+    assert "$3.00" not in html  # a stars-only kid doesn't see money
+    with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as conn:
+        conn.execute("UPDATE member SET rewards = 'both' WHERE id = ?", (family["Sam"],))
+    html = client.get(f"/people/{family['Sam']}").text
+    assert "$3.00 saved" in html and "New bike" in html and "width: 3%" in html
 
 
 def test_doing_chores_from_a_profile_returns_to_it(client, settings, family):
@@ -146,4 +153,4 @@ def test_current_person_is_highlighted_and_tapping_again_goes_back(client, famil
 def test_parent_with_nothing_to_do_gets_one_column(client, family):
     html = client.get(f"/people/{family['Alex']}").text
     assert 'class="profile-board single"' in html
-    assert 'class="profile-board"' in client.get(f"/people/{family['Sam']}").text
+    assert "kd-board" in client.get(f"/people/{family['Sam']}").text  # kids get their own day page

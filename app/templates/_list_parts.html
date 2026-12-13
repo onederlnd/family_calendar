@@ -1,0 +1,15 @@
+{# What's on the family lists for one person, tick-off-able, on their own page. #}
+{% macro on_my_lists(items, back) -%}
+<ul class="my-list-items">
+  {% for item in items %}
+  <li>
+    <form method="post" action="/lists/items/{{ item.id }}/toggle">
+      <input type="hidden" name="next" value="{{ back }}">
+      <button class="my-list-item" type="submit" aria-label="Check off {{ item.text }}">
+        <span class="box" aria-hidden="true"></span><span class="item-text">{{ item.text }}</span>
+      </button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}

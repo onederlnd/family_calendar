@@ -83,7 +83,8 @@
   <a class="nav-btn{% if active == 'today' %} active{% endif %}" href="/">Today</a>
   <a class="nav-btn{% if active == 'week' %} active{% endif %}" href="/week">Week</a>
   <a class="nav-btn{% if active == 'chores' %} active{% endif %}" href="/chores">Chores</a>
-  <a class="nav-btn{% if active == 'lists' %} active{% endif %}" href="/lists">Lists</a>
+  {% set waiting = lists_open() | sum(attribute="count") if members else 0 %}
+  <a class="nav-btn{% if active == 'lists' %} active{% endif %}" href="/lists">Lists{% if waiting %} <span class="nav-count" aria-label="{{ waiting }} on the lists">{{ waiting }}</span>{% endif %}</a>
   <a class="nav-btn{% if active == 'guests' %} active{% endif %}" href="/guests">Guests</a>
   <a class="nav-btn parent" href="{{ '/portal' if members else '/setup' }}"><span class="lock" aria-hidden="true">&#128274; </span>Parents</a>
 </nav>

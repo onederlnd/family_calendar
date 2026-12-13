@@ -4,13 +4,14 @@
 {% from "_pets.html" import pet_picture %}
 {% from "_today_parts.html" import chores_list, day_section %}
 {% block title %}{{ household.name }}{% endblock %}
-{% block body_class %}wall{% if not (family or open_jobs) %} no-today-bar{% endif %}{% endblock %}
+{% block body_class %}wall{% if not (family or open_jobs or lists_open()) %} no-today-bar{% endif %}{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% endblock %}
 
 {% block content %}
 {{ wall_header(household, members, chips=False, jar=jar) }}
 
-{% if family or open_jobs %}
+{% set shopping = lists_open() %}
+{% if family or open_jobs or shopping %}
 <div class="today-bar">
   <div class="family-today">
     {% if family %}
@@ -21,6 +22,9 @@
     {% elif open_jobs %}
     <a class="family-ev" href="/chores">&#129689; {{ open_jobs }} job{{ "s" if open_jobs != 1 }} up for grabs</a>
     {% endif %}
+    {% for l in shopping[:2] %}
+    <a class="family-ev list-ev" href="/lists/{{ l.id }}">&#128722; {{ l.name }} <strong>{{ l.count }}</strong></a>
+    {% endfor %}
   </div>
 </div>
 {% endif %}

@@ -20,6 +20,7 @@ from app.config import PROJECT_ROOT, Settings, get_settings
 from app.db import make_engine, make_session_factory
 from app.deps import PortalLocked, redirect
 from app.google.runner import SyncRunner
+from app.lists import summary as lists_summary
 from app.migrate import upgrade_database
 from app.routes import (
     chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, setup, setup_more, sitter, system, wall,
@@ -124,6 +125,13 @@ def create_app(
 
     templates.env.filters["hhmm"] = _hhmm
     templates.env.globals["pickup_news"] = _pickup_news
+
+    def _lists_open():
+        """[{"id", "name", "count"}] for lists with something on them, for the wall's badges."""
+        with session_factory() as db:
+            return lists_summary(db)
+
+    templates.env.globals["lists_open"] = _lists_open
     templates.env.globals["pickup_names"] = pickup_names
     app.state.templates = templates
     app.state.google_http = google_http

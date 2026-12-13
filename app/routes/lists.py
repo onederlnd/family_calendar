@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.deps import get_db, is_wall, redirect, render, require_parent
+from app.deps import get_db, is_wall, redirect, render, require_parent, safe_next
+from app import lists as L
 from app.lists import MAX_ITEM, MAX_NAME, add_item, all_lists, items_of, toggle
-from app.models import FamilyList, ListItem, Member
+from app.models import FamilyList, ListItem, ListUsual, Member
 from app.routes.chores import WALL_RETURN_SECONDS
 from app.services import active_members, bump_version, get_household
 
@@ -42,6 +43,8 @@ def list_page(request: Request, list_id: int, added: int = 0, db: Session = Depe
 
 def _page(request: Request, db: Session, current: FamilyList | None, lists, added=False):
     todo, done = items_of(db, current) if current else ([], [])
+    counts = dict(db.execute(select(ListItem.list_id, func.count()).where(ListItem.done.is_(False))
+                             .group_by(ListItem.list_id)).all())
     return render(
         request,
         "lists/wall.html",
@@ -49,8 +52,12 @@ def _page(request: Request, db: Session, current: FamilyList | None, lists, adde
             "household": get_household(db),
             "members": active_members(db),
             "lists": lists,
+            "counts": counts,
             "current": current,
             "todo": todo,
+            "groups": L.by_section(todo) if current and current.sections else None,
+            "sections": L.SECTIONS if current and current.sections else [],
+            "quick": L.quick_adds(db, current, todo) if current else [],
             "done": done,
             "added": added,
             "max_item": MAX_ITEM,
@@ -60,21 +67,61 @@ def _page(request: Request, db: Session, current: FamilyList | None, lists, adde
 
 
 @router.post("/lists/{list_id}/items")
-def list_add(list_id: int, text: str = Form(""), db: Session = Depends(get_db)):
+def list_add(list_id: int, text: str = Form(""), member_id: str = Form(""), quick: str = Form(""),
+             db: Session = Depends(get_db)):
     family_list = _list_or_404(db, list_id)
-    if add_item(db, family_list, text) is not None:
+    who = _member_id(db, member_id)
+    if add_item(db, family_list, text, who) is not None:
         bump_version(db)
         db.commit()
-    return redirect(f"/lists/{list_id}?added=1")
+    return redirect(f"/lists/{list_id}" if quick else f"/lists/{list_id}?added=1")
+
+
+def _member_id(db: Session, value: str) -> int | None:
+    if not value.isdigit():
+        return None
+    m = db.get(Member, int(value))
+    return m.id if m is not None and m.active else None
+
+
+@router.post("/lists/items/{item_id}/who")
+def item_who(item_id: int, member_id: str = Form(""), db: Session = Depends(get_db)):
+    """Who an item is for (or nobody)."""
+    item = _item_or_404(db, item_id)
+    item.member_id = _member_id(db, member_id)
+    bump_version(db)
+    db.commit()
+    return redirect(f"/lists/{item.list_id}")
+
+
+@router.post("/lists/items/{item_id}/section")
+def item_section(item_id: int, section: str = Form(""), db: Session = Depends(get_db)):
+    item = _item_or_404(db, item_id)
+    L.set_section(db, item, section)
+    bump_version(db)
+    db.commit()
+    return redirect(f"/lists/{item.list_id}")
+
+
+@router.post("/lists/usuals/{usual_id}/forget")
+def usual_forget(usual_id: int, db: Session = Depends(get_db)):
+    """Take a quick-add chip away (it comes back if the item is added again)."""
+    usual = db.get(ListUsual, usual_id)
+    if usual is None:
+        raise HTTPException(404, "Not found")
+    usual.hidden = True
+    bump_version(db)
+    db.commit()
+    return redirect(f"/lists/{usual.list_id}")
 
 
 @router.post("/lists/items/{item_id}/toggle")
-def item_toggle(item_id: int, db: Session = Depends(get_db)):
+def item_toggle(item_id: int, next: str = Form(""), db: Session = Depends(get_db)):
     item = _item_or_404(db, item_id)
     toggle(item)
     bump_version(db)
     db.commit()
-    return redirect(f"/lists/{item.list_id}")
+    return redirect(safe_next(next, f"/lists/{item.list_id}"))
 
 
 @router.post("/lists/items/{item_id}/delete")
@@ -101,7 +148,7 @@ def list_clear_done(list_id: int, db: Session = Depends(get_db)):
 
 LIST_NOTICES = {
     "added": ("List added.", "ok"),
-    "saved": ("List renamed.", "ok"),
+    "saved": ("Saved.", "ok"),
     "removed": ("List deleted.", "ok"),
     "moved": ("Order saved.", "ok"),
 }
@@ -154,7 +201,7 @@ def portal_list_add(
         return _portal_lists(request, db, parent, errors={"new": error}, values={"new": name}, status_code=400)
     lists = all_lists(db)
     order = max((l.sort_order for l in lists), default=-1) + 1
-    db.add(FamilyList(household_id=get_household(db).id, name=name, sort_order=order))
+    db.add(FamilyList(household_id=get_household(db).id, name=name, sort_order=order, sections=L.looks_like_shopping(name)))
     bump_version(db)
     db.commit()
     return redirect("/portal/lists?notice=added")
@@ -173,6 +220,18 @@ def portal_list_rename(
     if error:
         return _portal_lists(request, db, parent, errors={list_id: error}, values={list_id: name}, status_code=400)
     family_list.name = name
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/lists?notice=saved")
+
+
+@router.post("/portal/lists/{list_id}/sections")
+def portal_list_sections(list_id: int, on: str = Form(""), parent: Member = Depends(require_parent),
+                         db: Session = Depends(get_db)):
+    """Sort a list by store section, or not."""
+    family_list = _list_or_404(db, list_id)
+    family_list.sections = on == "1"
+    L.resort(db, family_list)
     bump_version(db)
     db.commit()
     return redirect("/portal/lists?notice=saved")
