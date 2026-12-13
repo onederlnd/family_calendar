@@ -60,6 +60,38 @@ if command -v raspi-config >/dev/null 2>&1; then
   sudo raspi-config nonint do_boot_behaviour B4 || true
 fi
 
+echo "==> Firewall: the calendar (and SSH) only from your home network and Tailscale"
+# Raspberry Pi OS lets anything in by default. This keeps a Pi that's online safe even if a
+# router ever forwards a port to it by mistake. Safe to run again: the rules are only added once.
+if ! command -v ufw >/dev/null 2>&1; then
+  sudo apt-get install -y -qq ufw || echo "   (couldn't install ufw; skipping the firewall)"
+fi
+if command -v ufw >/dev/null 2>&1; then
+  LANS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fe80::/10 fc00::/7"  # home networks (and IPv6 for name.local)
+  sudo ufw default deny incoming >/dev/null
+  sudo ufw default allow outgoing >/dev/null
+  for net in $LANS; do
+    sudo ufw allow from "$net" to any port 8000 proto tcp comment "family calendar" >/dev/null
+  done
+  if systemctl is-enabled ssh >/dev/null 2>&1 || systemctl is-enabled sshd >/dev/null 2>&1; then
+    for net in $LANS; do
+      sudo ufw allow from "$net" to any port 22 proto tcp comment "ssh" >/dev/null
+    done
+  fi
+  # Tailscale's own network: phones away from home, and `tailscale serve`
+  sudo ufw allow in on tailscale0 comment "tailscale" >/dev/null
+  sudo ufw --force enable >/dev/null
+  echo "   On. Check it with: sudo ufw status"
+fi
+
+echo "==> Security updates install themselves (unattended-upgrades)"
+if sudo apt-get install -y -qq unattended-upgrades; then
+  printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' \
+    | sudo tee /etc/apt/apt.conf.d/20auto-upgrades >/dev/null
+else
+  echo "   (couldn't install unattended-upgrades; update by hand: sudo apt update && sudo apt full-upgrade)"
+fi
+
 echo "==> Checking the server"
 for _ in $(seq 1 60); do
   if curl -fsS -o /dev/null http://localhost:8000/healthz; then

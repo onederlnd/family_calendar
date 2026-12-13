@@ -1,0 +1,117 @@
+"""Protections every request goes through, for a calendar that sits on a home network.
+
+- Only answer to this computer's own names. A web page on another site can't point a name of
+  its own at the calendar to read it ("DNS rebinding"): that name isn't one of these.
+- Refuse changes (POST and the like) sent by a page on another site. The wall's buttons need
+  no passcode, so without this, any site a family member opened could press them.
+- Security headers: no showing the calendar inside another site's page, scripts only from the
+  calendar itself.
+"""
+
+import ipaddress
+import socket
+from urllib.parse import urlsplit
+
+from starlette.responses import PlainTextResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from app.config import Settings
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# Names that only ever mean a computer at home or on the family's Tailscale network.
+LOCAL_SUFFIXES = (".local", ".localhost", ".ts.net", ".home.arpa", ".lan", ".internal")
+
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",  # pages set colors and positions in style="..."
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "form-action 'self' https://accounts.google.com",  # Connect goes on to Google's sign-in
+])
+HEADERS = [
+    (b"x-content-type-options", b"nosniff"),
+    (b"x-frame-options", b"DENY"),
+    (b"referrer-policy", b"same-origin"),
+]
+
+
+def _host_only(host: str) -> str:
+    """"Familywall.local:8000" → "familywall.local"; "[::1]:8000" → "::1"."""
+    host = host.strip().lower()
+    if host.startswith("["):
+        return host[1:].split("]", 1)[0]
+    return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+
+
+def allowed_hosts(settings: Settings) -> set[str]:
+    names = {"localhost", "testserver"}
+    try:
+        me = socket.gethostname().lower()
+        names |= {me, f"{me}.local"}
+    except OSError:
+        pass
+    public = urlsplit(settings.public_url).hostname
+    if public:
+        names.add(public.lower())
+    names |= {_host_only(h) for h in settings.allowed_hosts.split(",") if h.strip()}
+    return names
+
+
+def host_ok(host: str, names: set[str]) -> bool:
+    host = _host_only(host).rstrip(".")
+    if not host:
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return True  # an address typed in (192.168.1.20): a rebinding attack needs a name
+    except ValueError:
+        pass
+    return host in names or "." not in host or host.endswith(LOCAL_SUFFIXES)
+
+
+def same_site(headers: dict[str, str]) -> bool:
+    """Is this change coming from the calendar's own pages (or a script, which sends neither)?"""
+    fetch_site = headers.get("sec-fetch-site")
+    if fetch_site:
+        return fetch_site in ("same-origin", "same-site", "none")
+    origin = headers.get("origin")
+    if origin is None:
+        return True  # older browsers and scripts; the parent cookie is still SameSite=Strict
+    if origin == "null":
+        return False
+    netloc = urlsplit(origin).netloc.lower()
+    host = headers.get("host", "").lower()
+    default = ":443" if origin.startswith("https:") else ":80"
+    return netloc.removesuffix(default) == host.removesuffix(default)
+
+
+class Guard:
+    def __init__(self, app: ASGIApp, settings: Settings):
+        self.app = app
+        self.names = allowed_hosts(settings)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope["headers"]}
+        if not host_ok(headers.get("host", ""), self.names):
+            return await PlainTextResponse("Unknown address", status_code=400)(scope, receive, send)
+        if scope["method"] not in SAFE_METHODS and not same_site(headers):
+            return await PlainTextResponse("Not allowed from another site", status_code=403)(scope, receive, send)
+
+        page = not scope["path"].startswith("/static/")  # static files: offline.html runs its own script
+
+        async def add_headers(message):
+            if message["type"] == "http.response.start":
+                extra = list(HEADERS)
+                if page:
+                    extra.append((b"content-security-policy", CSP.encode()))
+                message["headers"] = list(message.get("headers", [])) + extra
+            await send(message)
+
+        await self.app(scope, receive, add_headers)

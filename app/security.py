@@ -4,6 +4,7 @@ import hashlib
 import math
 import re
 import secrets
+import threading
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -55,6 +56,20 @@ class UnlockResult:
     ok: bool
     locked_seconds: int = 0  # > 0 when the parent is locked out
     attempts_left: int | None = None  # wrong tries left before a lockout
+
+
+_one_at_a_time = threading.Lock()
+
+
+def try_passcode(db: Session, who: Member | Sitter, code: str) -> UnlockResult:
+    """Check a passcode and save the result before the next try is looked at. Guesses sent all
+    at once would otherwise each see the same count of wrong tries and slip past the lockout."""
+    with _one_at_a_time:
+        db.commit()  # start afresh: see the count of wrong tries as saved by the try before this one
+        db.refresh(who)
+        result = check_passcode(who, code)
+        db.commit()
+    return result
 
 
 def check_passcode(member: Member | Sitter, code: str) -> UnlockResult:

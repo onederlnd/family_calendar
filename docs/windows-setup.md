@@ -71,6 +71,21 @@ The plain http link keeps working on the home Wi-Fi too.
 Note: the https link's name is listed in public certificate logs, so name the PC something
 plain (Settings → System → About → Rename this PC) rather than after a person.
 
+## Keep it private
+
+The calendar is built for your home network, not the open internet.
+
+- **Never** forward port 8000 on your router. To reach it from outside the house, use
+  Tailscale (above): `tailscale serve`, **never** `tailscale funnel`, which would put it on the
+  public internet.
+- Only invite family to your Tailscale network. Anyone on it, like anyone on your home Wi-Fi,
+  can open the wall pages, and the Guests page shows the Wi-Fi password.
+- Give each parent their own passcode, 6 digits or more if you can. Five wrong tries lock
+  that passcode for a while, longer each time.
+- The app only answers to this computer's own names and addresses (localhost, its name and
+  name.local, number addresses like 192.168.1.50, and Tailscale names). If you reach it by
+  another name, add it to `.env`: `FC_ALLOWED_HOSTS=calendar.example.home`, then restart.
+
 ## 4. The wall tablet
 
 13. On the wall tablet, open the https link with `?kiosk=1` at the end once, such as

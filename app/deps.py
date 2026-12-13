@@ -47,6 +47,9 @@ def require_parent(request: Request, db: Session = Depends(get_db)) -> Member:
 
 def safe_next(value: str | None, default: str = "/") -> str:
     """Only allow going back to a page on this site."""
-    if value and value.startswith("/") and not value.startswith(("//", "/\\")):
+    # No backslashes or control characters: browsers drop tabs and newlines, so "/\t/evil.example"
+    # would become "//evil.example", another site.
+    if (value and value.startswith("/") and not value.startswith("//") and "\\" not in value
+            and not any(ord(c) < 32 or ord(c) == 127 for c in value)):
         return value
     return default

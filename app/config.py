@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     # redirect URI registered with Google: {public_url}/portal/google/callback
     public_url: str = "http://localhost:8000"
     google_sync_minutes: int = 5  # 0 turns off background sync (tests)
+    # Other names this computer is reached by (comma-separated), beyond its own name, any
+    # address like 192.168.1.20, *.local and Tailscale names. See app/guard.py.
+    allowed_hosts: str = ""
 
     # Backups (see app/backup.py). Empty backup_dir means data/backups next to the database.
     backup_dir: str = ""

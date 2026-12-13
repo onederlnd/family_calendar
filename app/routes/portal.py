@@ -16,7 +16,7 @@ from app.models import (
 from app.security import (
     SESSION_COOKIE,
     PasscodeError,
-    check_passcode,
+    try_passcode,
     end_member_sessions,
     end_session,
     set_passcode,
@@ -137,8 +137,7 @@ def unlock_submit(request: Request, member_id: int, passcode: str = Form(""), db
     if parent is None or not parent.is_parent:
         return redirect("/portal/unlock")
 
-    result = check_passcode(parent, passcode.strip())
-    db.commit()
+    result = try_passcode(db, parent, passcode.strip())
     if result.ok:
         # Unlocked part way through first-run setup (say, after a power cut): pick it back up.
         return _login(request, db, parent, "/portal" if get_household(db).setup_done else "/setup/kids")

@@ -15,7 +15,7 @@ from app.house import contacts
 from app.models import BEDTIME, Sitter
 from app.routines import current_period, routines_for
 from app.school import card_line, days_off_between
-from app.security import SESSION_COOKIE, check_passcode, get_active_session
+from app.security import SESSION_COOKIE, get_active_session, try_passcode
 from app.services import active_members, get_household
 from app.sitters import SITTER_COOKIE, end_sitter_session, get_sitter_session, start_sitter_session, tonight_note, usable_sitters
 from app.timeutil import utcnow
@@ -103,8 +103,7 @@ def sitter_unlock(request: Request, sitter_id: int, passcode: str = Form(""), db
     sitter = _usable(db, sitter_id)
     if sitter is None:
         return redirect("/sitter/unlock")
-    result = check_passcode(sitter, passcode.strip())  # same lockouts as a parent's passcode
-    db.commit()
+    result = try_passcode(db, sitter, passcode.strip())  # same lockouts as a parent's passcode
     if result.ok:
         settings = request.app.state.settings
         idle = settings.portal_idle_minutes_wall if is_wall(request) else settings.portal_idle_minutes_other

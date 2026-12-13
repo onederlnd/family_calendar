@@ -1,5 +1,6 @@
 """Database engine, session factory and the declarative base for models."""
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -55,3 +56,22 @@ def session_dependency(factory: sessionmaker[Session]):
             yield session
 
     return get_db
+
+
+def keep_private(db_file: Path) -> None:
+    """Only this user can read the database (the family's details) and secret.key (which
+    unlocks Google sign-ins), and only this user can open the data folder they're in. Linux and
+    Mac; on Windows a user's own folders are private already."""
+    if os.name == "nt":
+        return
+    folder = db_file.parent
+    targets = [(db_file, 0o600), (folder / "secret.key", 0o600)]
+    targets += [(Path(f"{db_file}{end}"), 0o600) for end in ("-wal", "-shm")]
+    if folder.name == "data":  # the app's own folder (not, say, a home folder someone pointed it at)
+        targets.append((folder, 0o700))
+    for path, mode in targets:
+        try:
+            if path.exists():
+                path.chmod(mode)
+        except OSError:
+            pass  # someone else's file, or a read-only disk: leave it as it is

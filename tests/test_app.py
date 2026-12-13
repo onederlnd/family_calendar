@@ -150,7 +150,9 @@ def test_manifest_makes_the_app_installable(client):
     page = client.get("/").text
     assert 'rel="manifest"' in page and 'rel="apple-touch-icon"' in page
     assert 'name="apple-mobile-web-app-capable" content="yes"' in page
-    assert 'serviceWorker.register("/sw.js")' in page and "isSecureContext" in page
+    assert "js/install.js" in page
+    js = client.get("/static/js/install.js").text
+    assert 'serviceWorker.register("/sw.js")' in js and "isSecureContext" in js
 
 
 def test_the_wall_keeps_its_screen_on(client):

@@ -129,6 +129,23 @@ Google sign-in still has to be done on the Pi itself (step 6).
 Note: the https link's name is listed in public certificate logs, so don't name the Pi
 after a person or your street.
 
+## Keep it private
+
+The calendar is built for your home network, not the open internet.
+
+- **Never** forward port 8000 on your router. To reach it from outside the house, use
+  Tailscale (above): `tailscale serve`, **never** `tailscale funnel`, which would put it on the
+  public internet.
+- Only invite family to your Tailscale network. Anyone on it, like anyone on your home Wi-Fi,
+  can open the wall pages, and the Guests page shows the Wi-Fi password.
+- Change the Pi's own password from the one you picked in Raspberry Pi Imager if anyone
+  else knows it, and keep the Pi's software up to date: `sudo apt update && sudo apt full-upgrade`.
+- Give each parent their own passcode, 6 digits or more if you can. Five wrong tries lock
+  that passcode for a while, longer each time.
+- The app only answers to this computer's own names and addresses (localhost, its name and
+  name.local, number addresses like 192.168.1.50, and Tailscale names). If you reach it by
+  another name, add it to `.env`: `FC_ALLOWED_HOSTS=calendar.example.home`, then restart.
+
 ## Updating
 
 The easy way: **Parents → App → Updates → Check for updates**, then

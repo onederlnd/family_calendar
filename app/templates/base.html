@@ -21,10 +21,6 @@
   {% block scripts %}{% endblock %}
   {% if on_wall %}<script src="{{ static_url('js/night.js') }}"></script>
   <script src="{{ static_url('js/wake.js') }}"></script>{% endif %}
-  <script>
-    // Installable app (Add to Home Screen / Install app). Browsers only allow this on https
-    // or localhost, so on a plain http address it's skipped and the app works as before.
-    if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js");
-  </script>
+  <script src="{{ static_url('js/install.js') }}"></script>
 </body>
 </html>

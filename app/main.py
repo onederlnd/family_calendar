@@ -1,6 +1,7 @@
 """FastAPI application: the wall display, phone pages and the parent portal."""
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -17,7 +18,8 @@ from app.house import names as pickup_names, pickup_news
 from app.birthdays import birthday_news, is_birthday
 from app.chores import fmt_coin, fmt_money
 from app.config import PROJECT_ROOT, Settings, get_settings
-from app.db import make_engine, make_session_factory
+from app.db import keep_private, make_engine, make_session_factory
+from app.guard import Guard
 from app.deps import PortalLocked, redirect
 from app.google.runner import SyncRunner
 from app.lists import summary as lists_summary
@@ -88,6 +90,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         upgrade_database(settings.database_url, backup_dir(settings))
+        if settings.database_url.startswith("sqlite:///"):
+            keep_private(Path(settings.database_url.removeprefix("sqlite:///")))
         with session_factory() as db:
             ensure_household(db, settings)
         sync_runner.start()
@@ -102,7 +106,9 @@ def create_app(
         school_http.close()
         engine.dispose()
 
-    app = FastAPI(title="Family Calendar", lifespan=lifespan)
+    # No /docs or /openapi.json: there's no need to publish a map of every page.
+    app = FastAPI(title="Family Calendar", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(Guard, settings=settings)
     app.state.settings = settings
     app.state.session_factory = session_factory
     templates = Jinja2Templates(directory=APP_DIR / "templates")
