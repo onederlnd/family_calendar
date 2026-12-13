@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.backup import backup_dir, list_backups
 from app.house import upcoming
 from app.chores import balances, fmt_money, pending_approvals
-from app.models import Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep, SchoolCalendar, SchoolDayOff
+from app.models import Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep, SchoolCalendar, SchoolDayOff, Store
 from app.services import active_members, get_household
 from app.stars import jar
 from app.timeutil import utcnow
@@ -68,6 +68,7 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
         calendars = f"{plural(shown, 'calendar')} · synced {ago(last_sync, now)}"
 
     lists = [l.name for l in db.scalars(select(FamilyList).order_by(FamilyList.sort_order, FamilyList.id))]
+    stores = len(db.scalars(select(Store)).all())
     backups = list_backups(backup_dir(settings))
     if backups:
         latest = backups[0].created  # local time of the machine that made it
@@ -114,7 +115,9 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
          "line": f"{fmt_money(owed)} saved up in total" if owed else "Balances, payouts, goals"},
         {"href": "/portal/google", "icon": "📅", "name": "Calendars", "line": calendars,
          "warn": any(a.status == "reconnect" for a in accounts)},
-        {"href": "/portal/lists", "icon": "📝", "name": "Lists", "line": ", ".join(lists[:3]) or "No lists yet"},
+        {"href": "/portal/lists", "icon": "📝", "name": "Lists & stores",
+         "line": " · ".join([", ".join(lists[:2]) or "No lists yet",
+                             plural(stores, "store") if stores else "add stores for aisles"])},
         {"href": "/portal/house", "icon": "🏠", "name": "House", "line": house_line},
         {"href": "/portal/screen", "icon": "🖼️", "name": "Wall screen", "line": " · ".join(screen)},
         {"href": "/portal/app", "icon": "⚙️", "name": "App", "line": app_line},

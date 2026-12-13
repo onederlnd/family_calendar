@@ -24,6 +24,7 @@
           <button class="btn{% if l.sections %} is-on{% endif %}" type="submit" aria-pressed="{{ 'true' if l.sections else 'false' }}"
                   title="Group items by aisle: produce, dairy, frozen…">&#128722; Store sections: {{ "on" if l.sections else "off" }}</button>
         </form>
+        {% if l.sections %}<a class="btn" href="/portal/lists/{{ l.id }}/staples">&#9733; Staples &amp; common items</a>{% endif %}
         <form method="post" action="/portal/lists/{{ l.id }}/move">
           <button class="btn" type="submit" name="direction" value="up" aria-label="Move {{ l.name }} up" {% if loop.first %}disabled{% endif %}>&uarr;</button>
         </form>
@@ -39,6 +40,22 @@
     <li><p class="hint-line">No lists. Add one below.</p></li>
     {% endfor %}
   </ul>
+</section>
+
+<section class="card" id="stores">
+  <h2>Stores</h2>
+  <p class="hint-line">Add the stores you shop at and where things are in each. On a list with store sections, pick the store and it sorts in walking order with aisle numbers.</p>
+  <ul class="manage-lists">
+    {% for st in stores %}
+    <li><a class="btn" href="/portal/stores/{{ st.id }}">{{ st.name }} &rsaquo;</a></li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/portal/stores/new" class="money-form">
+    <input class="note-input" type="text" name="name" maxlength="{{ max_name }}" placeholder="Kroger" aria-label="New store name"
+           value="{{ values.store or '' }}" required>
+    <button class="btn primary" type="submit">Add store</button>
+    {% if errors.store %}<p class="field-error">{{ errors.store }}</p>{% endif %}
+  </form>
 </section>
 
 <section class="card">

@@ -421,6 +421,8 @@ class FamilyList(Base):
     name: Mapped[str] = mapped_column(String(40))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     sections: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())  # sort by store section
+    # The store being shopped: its aisles sort the list. None: plain store sections.
+    store_id: Mapped[int | None] = mapped_column(ForeignKey("store.id", ondelete="SET NULL"), default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -438,6 +440,33 @@ class ListItem(Base):
     member: Mapped["Member | None"] = relationship()
 
 
+class Store(Base):
+    """A store the family shops at, for aisle numbers (Parents → Lists → Stores)."""
+
+    __tablename__ = "store"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(40))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    aisles: Mapped[list["StoreAisle"]] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+
+
+class StoreAisle(Base):
+    """Where something is in a store: a whole section ("dairy" → "12") or one item
+    ("peanut butter" → "6"; it wins over its section)."""
+
+    __tablename__ = "store_aisle"
+    __table_args__ = (UniqueConstraint("store_id", "kind", "key", name="uq_store_aisle"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("store.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(8))  # "section" or "item"
+    key: Mapped[str] = mapped_column(String(120))  # section key, or the item's casefolded text
+    text: Mapped[str] = mapped_column(String(120), default="")  # the item as typed (items only)
+    aisle: Mapped[str] = mapped_column(String(12))
+
+
 class ListUsual(Base):
     """Things added to a list before, for the quick-add chips: how often, and which section."""
 
@@ -452,6 +481,7 @@ class ListUsual(Base):
     section: Mapped[str | None] = mapped_column(String(20), default=None)
     last_used: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    staple: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())  # "Add staples" adds it
 
 
 routine_step_member = Table(

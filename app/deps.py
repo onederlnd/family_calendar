@@ -33,6 +33,9 @@ def is_wall(request: Request) -> bool:
     return request.cookies.get(DEVICE_COOKIE) == "wall"
 
 
+NEXT_COOKIE = "fc_next"  # the parent page to open after unlocking
+
+
 class PortalLocked(Exception):
     """Raised when a parent-only page is opened without an unlocked portal."""
 

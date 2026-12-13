@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 import re
 
-from app.models import FamilyList, Household, ListItem, ListUsual
+from app.models import FamilyList, Household, ListItem, ListUsual, Store, StoreAisle
 from app.timeutil import utcnow
 
 DEFAULT_LISTS = ["Groceries", "To-do"]
@@ -62,9 +62,128 @@ def looks_like_shopping(name: str) -> bool:
     return any(w in name.casefold() for w in SHOPPING_WORDS)
 
 
+# Common groceries a new family's list starts with as quick-add buttons (not on the list yet).
+STARTERS = [
+    "Milk", "Eggs", "Bread", "Butter", "Cheese", "Yogurt", "Bananas", "Apples", "Grapes", "Strawberries",
+    "Lettuce", "Tomatoes", "Onions", "Potatoes", "Carrots", "Cucumber", "Chicken", "Ground beef", "Bacon",
+    "Lunch meat", "Rice", "Pasta", "Pasta sauce", "Cereal", "Peanut butter", "Jelly", "Coffee", "Orange juice",
+    "Frozen pizza", "Ice cream", "Chips", "Crackers", "Granola bars", "Toilet paper", "Paper towels",
+    "Dish soap", "Laundry detergent", "Trash bags", "Toothpaste", "Shampoo",
+]
+
+
 def add_default_lists(db: Session, household: Household) -> None:
     for i, name in enumerate(DEFAULT_LISTS):
-        db.add(FamilyList(household_id=household.id, name=name, sort_order=i, sections=looks_like_shopping(name)))
+        family_list = FamilyList(household_id=household.id, name=name, sort_order=i, sections=looks_like_shopping(name))
+        db.add(family_list)
+        if family_list.sections:
+            db.flush()
+            add_starters(db, family_list)
+
+
+def add_starters(db: Session, family_list: FamilyList) -> int:
+    """Put the common groceries among the quick-add buttons, behind the family's own (they've
+    never been used). Ones already known, including ones taken off quick add, are left alone.
+    Returns how many were new."""
+    known = set(db.scalars(select(ListUsual.key).where(ListUsual.list_id == family_list.id)))
+    added, now = 0, utcnow()
+    for text in STARTERS:
+        if text.casefold() not in known:
+            db.add(ListUsual(list_id=family_list.id, key=text.casefold(), text=text, uses=0,
+                             section=guess_section(text), last_used=now))
+            added += 1
+    return added
+
+
+def usuals_of(db: Session, family_list: FamilyList) -> list[ListUsual]:
+    """Everything known on a list (for picking staples), A to Z."""
+    return sorted(db.scalars(select(ListUsual).where(ListUsual.list_id == family_list.id, ListUsual.hidden.is_(False))),
+                  key=lambda u: u.text.casefold())
+
+
+def staples_missing(db: Session, family_list: FamilyList, on_list: list[ListItem]) -> list[ListUsual]:
+    """Staples that aren't on the list right now."""
+    there = {i.text.casefold() for i in on_list}
+    return [u for u in usuals_of(db, family_list) if u.staple and u.key not in there]
+
+
+def add_staples(db: Session, family_list: FamilyList, member_id: int | None = None) -> int:
+    todo, _ = items_of(db, family_list)
+    missing = staples_missing(db, family_list, todo)
+    for usual in missing:
+        add_item(db, family_list, usual.text, member_id)
+    return len(missing)
+
+
+# ---------- Stores and aisles ----------
+
+MAX_AISLE = 12
+
+
+def all_stores(db: Session) -> list[Store]:
+    return list(db.scalars(select(Store).order_by(Store.sort_order, Store.id)))
+
+
+def clean_aisle(text: str) -> str:
+    return " ".join((text or "").split())[:MAX_AISLE]
+
+
+def aisle_map(store: Store) -> tuple[dict[str, str], dict[str, str]]:
+    """({section key: aisle}, {item key: aisle})"""
+    sections, items = {}, {}
+    for a in store.aisles:
+        (sections if a.kind == "section" else items)[a.key] = a.aisle
+    return sections, items
+
+
+def aisle_order(aisle: str | None) -> tuple:
+    """Walking order: aisle numbers low to high ("3" before "12", "5-7" as 5), then named
+    places ("Deli", "Back wall") A to Z, then nothing set."""
+    if not aisle:
+        return (2, 0, "")
+    m = re.match(r"\s*(\d+)", aisle)
+    return (0, int(m.group(1)), aisle.casefold()) if m else (1, 0, aisle.casefold())
+
+
+def by_aisle(items: list[ListItem], store: Store) -> list[dict]:
+    """Items in a store's walking order, in section groups. Each group carries its aisle;
+    an item set to another aisle than its section's carries its own. Produce leads unless it
+    has an aisle number; sections with no aisle come last, in the usual order."""
+    section_aisles, item_aisles = aisle_map(store)
+    groups = by_section(items)
+    for g in groups:
+        g["aisle"] = section_aisles.get(g["key"])
+        g["aisles"] = {}
+        for item in g["items"]:
+            own = item_aisles.get(item.text.casefold())
+            if own and own != g["aisle"]:
+                g["aisles"][item.id] = own
+        g["items"].sort(key=lambda i: (aisle_order(g["aisles"].get(i.id) or g["aisle"]), i.text.casefold()))
+
+    def walk(g):
+        order = aisle_order(g["aisle"] or min((g["aisles"].values()), key=aisle_order, default=None))
+        if g["key"] == "produce" and order[0] != 0:
+            return (-1, 0, "")
+        return order + (SECTION_KEYS.index(g["key"]),)
+
+    groups.sort(key=walk)
+    return groups
+
+
+def set_aisles(db: Session, store: Store, sections: dict[str, str], items: list[tuple[str, str]]) -> None:
+    """Replace a store's aisles: one per section (blank: none), and items as (text, aisle)."""
+    store.aisles.clear()
+    db.flush()
+    for key, aisle in sections.items():
+        aisle = clean_aisle(aisle)
+        if key in SECTION_INFO and aisle:
+            store.aisles.append(StoreAisle(kind="section", key=key, text="", aisle=aisle))
+    seen = set()
+    for text, aisle in items:
+        text, aisle = clean_text(text), clean_aisle(aisle)
+        if text and aisle and text.casefold() not in seen:
+            seen.add(text.casefold())
+            store.aisles.append(StoreAisle(kind="item", key=text.casefold(), text=text, aisle=aisle))
 
 
 def all_lists(db: Session) -> list[FamilyList]:
@@ -137,7 +256,7 @@ def quick_adds(db: Session, family_list: FamilyList, on_list: list[ListItem]) ->
     there = {i.text.casefold() for i in on_list}
     usuals = db.scalars(
         select(ListUsual).where(ListUsual.list_id == family_list.id, ListUsual.hidden.is_(False))
-        .order_by(ListUsual.uses.desc(), ListUsual.last_used.desc())
+        .order_by(ListUsual.uses.desc(), ListUsual.last_used.desc(), ListUsual.id)
     )
     return [u for u in usuals if u.key not in there][:QUICK_CHIPS]
 

@@ -2093,3 +2093,27 @@ body.wall::-webkit-scrollbar, body.wall *::-webkit-scrollbar { display: none; }
   .gift-reveal-item, .gift-reveal-words { animation: none; opacity: 1; transform: none; margin-top: 0; }
   .gift-reveal { animation: gift-fade 0.01s linear 6s forwards; }
 }
+
+/* Stores and staples on the grocery list */
+.list-tools { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; flex: none; }
+.store-pick { display: flex; gap: 0.35rem; overflow-x: auto; flex: 1 1 auto; min-width: 0; scrollbar-width: none; }
+.store-pick form { margin: 0; flex: none; }
+.store-chip { background: var(--bg); color: var(--ink); min-height: 44px; padding: 0.35rem 0.85rem; border: 2px solid var(--line); }
+.store-chip.is-on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.staples-form { margin: 0 0 0 auto; flex: none; }
+.staples-form .btn { min-height: 44px; }
+.aisle-tag {
+  flex: none; font-size: 0.78rem; font-weight: 800; color: var(--accent); background: var(--accent-soft);
+  border-radius: 999px; padding: 0.1rem 0.55rem; white-space: nowrap; margin-left: 0.4rem;
+}
+.list-section .aisle-tag { vertical-align: 1px; }
+.staple-star { color: #c98a00; }
+.staple-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.35rem 1rem; margin-bottom: 1rem; }
+.staple-pick { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; font-weight: 600; }
+.staple-pick input { width: 22px; height: 22px; }
+.aisle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem 1.2rem; }
+.aisle-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; font-weight: 700; }
+.aisle-row .note-input { flex: 1; min-width: 0; }
+.aisle-input { width: 6.5rem; flex: none; font: inherit; min-height: 44px; padding: 0 0.7rem; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
+.store-hint { flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; color: var(--muted); font-weight: 700; font-size: 0.9rem; text-decoration: none; }
+.store-hint:hover { color: var(--accent); }

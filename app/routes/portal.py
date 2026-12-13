@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.deps import get_db, is_https, is_wall, redirect, render, require_parent
+from app.deps import NEXT_COOKIE, get_db, is_https, is_wall, redirect, render, require_parent, safe_next
 from app.portal_home import needs_you, tiles
 from app.homes import where
 from app.models import (
@@ -140,7 +140,12 @@ def unlock_submit(request: Request, member_id: int, passcode: str = Form(""), db
     result = try_passcode(db, parent, passcode.strip())
     if result.ok:
         # Unlocked part way through first-run setup (say, after a power cut): pick it back up.
-        return _login(request, db, parent, "/portal" if get_household(db).setup_done else "/setup/kids")
+        if not get_household(db).setup_done:
+            return _login(request, db, parent, "/setup/kids")
+        wanted = safe_next(request.cookies.get(NEXT_COOKIE), "/portal")
+        response = _login(request, db, parent, wanted if wanted.startswith("/portal/") else "/portal")
+        response.delete_cookie(NEXT_COOKIE)
+        return response
     if result.locked_seconds:
         wait = result.locked_seconds
         when = f"{wait} seconds" if wait < 90 else f"{round(wait / 60)} minutes"

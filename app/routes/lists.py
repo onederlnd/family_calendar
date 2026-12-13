@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.deps import get_db, is_wall, redirect, render, require_parent, safe_next
 from app import lists as L
 from app.lists import MAX_ITEM, MAX_NAME, add_item, all_lists, items_of, toggle
-from app.models import FamilyList, ListItem, ListUsual, Member
+from app.models import FamilyList, ListItem, ListUsual, Member, Store
 from app.routes.chores import WALL_RETURN_SECONDS
 from app.services import active_members, bump_version, get_household
 
@@ -43,6 +43,13 @@ def list_page(request: Request, list_id: int, added: int = 0, db: Session = Depe
 
 def _page(request: Request, db: Session, current: FamilyList | None, lists, added=False):
     todo, done = items_of(db, current) if current else ([], [])
+    shopping = bool(current and current.sections)
+    stores = L.all_stores(db) if shopping else []
+    store = db.get(Store, current.store_id) if shopping and current.store_id else None
+    if store is not None and store.aisles:
+        groups = L.by_aisle(todo, store)
+    else:
+        groups = L.by_section(todo) if shopping else None
     counts = dict(db.execute(select(ListItem.list_id, func.count()).where(ListItem.done.is_(False))
                              .group_by(ListItem.list_id)).all())
     return render(
@@ -55,7 +62,10 @@ def _page(request: Request, db: Session, current: FamilyList | None, lists, adde
             "counts": counts,
             "current": current,
             "todo": todo,
-            "groups": L.by_section(todo) if current and current.sections else None,
+            "groups": groups,
+            "stores": stores,
+            "store": store,
+            "staples": len(L.staples_missing(db, current, todo)) if shopping else 0,
             "sections": L.SECTIONS if current and current.sections else [],
             "quick": L.quick_adds(db, current, todo) if current else [],
             "done": done,
@@ -82,6 +92,26 @@ def _member_id(db: Session, value: str) -> int | None:
         return None
     m = db.get(Member, int(value))
     return m.id if m is not None and m.active else None
+
+
+@router.post("/lists/{list_id}/store")
+def list_store(list_id: int, store_id: str = Form(""), db: Session = Depends(get_db)):
+    """Which store we're shopping at (anyone can switch; only parents set the aisles)."""
+    family_list = _list_or_404(db, list_id)
+    store = db.get(Store, int(store_id)) if store_id.isdigit() else None
+    family_list.store_id = store.id if store is not None else None
+    bump_version(db)
+    db.commit()
+    return redirect(f"/lists/{list_id}")
+
+
+@router.post("/lists/{list_id}/staples")
+def list_add_staples(list_id: int, db: Session = Depends(get_db)):
+    family_list = _list_or_404(db, list_id)
+    if L.add_staples(db, family_list):
+        bump_version(db)
+        db.commit()
+    return redirect(f"/lists/{list_id}")
 
 
 @router.post("/lists/items/{item_id}/who")
@@ -151,6 +181,8 @@ LIST_NOTICES = {
     "saved": ("Saved.", "ok"),
     "removed": ("List deleted.", "ok"),
     "moved": ("Order saved.", "ok"),
+    "store-added": ("Store added. Set its aisles below.", "ok"),
+    "store-removed": ("Store deleted.", "ok"),
 }
 
 
@@ -169,6 +201,7 @@ def _portal_lists(request: Request, db: Session, parent: Member, notice=None, er
             "idle_seconds": request.state.idle_seconds,
             "lists": lists,
             "counts": counts,
+            "stores": L.all_stores(db),
             "notice": notice,
             "errors": errors or {},
             "values": values or {},
@@ -262,3 +295,121 @@ def portal_list_remove(list_id: int, parent: Member = Depends(require_parent), d
     bump_version(db)
     db.commit()
     return redirect("/portal/lists?notice=removed")
+
+
+# ---------- Parent portal: staples and common items ----------
+
+
+def _shopping_list_or_404(db: Session, list_id: int) -> FamilyList:
+    family_list = _list_or_404(db, list_id)
+    if not family_list.sections:
+        raise HTTPException(404, "Turn on store sections for this list first")
+    return family_list
+
+
+@router.get("/portal/lists/{list_id}/staples")
+def portal_staples(request: Request, list_id: int, notice: str | None = None,
+                   parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    family_list = _shopping_list_or_404(db, list_id)
+    notices = {"saved": ("Staples saved.", "ok"), "filled": ("Common items added to quick add.", "ok"),
+               "none": ("You already have all the common items.", "ok")}
+    return render(request, "portal/staples.html", {
+        "parent": parent, "idle_seconds": request.state.idle_seconds, "list": family_list,
+        "usuals": L.usuals_of(db, family_list), "notice": notices.get(notice or ""),
+        "missing_starters": sum(1 for t in L.STARTERS if L._usual(db, family_list, t) is None),
+    })
+
+
+@router.post("/portal/lists/{list_id}/staples")
+async def portal_staples_save(request: Request, list_id: int, parent: Member = Depends(require_parent),
+                              db: Session = Depends(get_db)):
+    family_list = _shopping_list_or_404(db, list_id)
+    picked = {int(v) for v in (await request.form()).getlist("staple") if str(v).isdigit()}
+    for usual in L.usuals_of(db, family_list):
+        usual.staple = usual.id in picked
+    bump_version(db)
+    db.commit()
+    return redirect(f"/portal/lists/{list_id}/staples?notice=saved")
+
+
+@router.post("/portal/lists/{list_id}/starters")
+def portal_starters(list_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    family_list = _shopping_list_or_404(db, list_id)
+    added = L.add_starters(db, family_list)
+    bump_version(db)
+    db.commit()
+    return redirect(f"/portal/lists/{list_id}/staples?notice={'filled' if added else 'none'}")
+
+
+# ---------- Parent portal: stores and their aisles ----------
+
+BLANK_ITEM_ROWS = 4
+
+
+def _store_or_404(db: Session, store_id: int) -> Store:
+    store = db.get(Store, store_id)
+    if store is None:
+        raise HTTPException(404, "Store not found")
+    return store
+
+
+@router.get("/portal/stores")
+def portal_stores(parent: Member = Depends(require_parent)):
+    """Straight to the Stores part of the Lists page (the wall's "add your stores" link)."""
+    return redirect("/portal/lists#stores")
+
+
+@router.post("/portal/stores/new")
+def portal_store_add(request: Request, name: str = Form(""), parent: Member = Depends(require_parent),
+                     db: Session = Depends(get_db)):
+    name, error = _clean_name(name)
+    if error:
+        return _portal_lists(request, db, parent, errors={"store": error}, values={"store": name}, status_code=400)
+    order = max((st.sort_order for st in L.all_stores(db)), default=-1) + 1
+    store = Store(household_id=get_household(db).id, name=name, sort_order=order)
+    db.add(store)
+    bump_version(db)
+    db.commit()
+    return redirect(f"/portal/stores/{store.id}?notice=store-added")
+
+
+def _store_page(request, db, parent, store, notice=None, error=None, status_code=200):
+    sections, items = L.aisle_map(store)
+    rows = sorted(((a.text, a.aisle) for a in store.aisles if a.kind == "item"), key=lambda r: r[0].casefold())
+    return render(request, "portal/store.html", {
+        "parent": parent, "idle_seconds": request.state.idle_seconds, "store": store,
+        "sections": L.SECTIONS, "section_aisles": sections, "rows": rows + [("", "")] * BLANK_ITEM_ROWS,
+        "notice": notice, "error": error, "max_name": MAX_NAME, "max_item": MAX_ITEM, "max_aisle": L.MAX_AISLE,
+    }, status_code=status_code)
+
+
+@router.get("/portal/stores/{store_id}")
+def portal_store(request: Request, store_id: int, notice: str | None = None,
+                 parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    notices = dict(LIST_NOTICES, saved=("Aisles saved.", "ok"))
+    return _store_page(request, db, parent, _store_or_404(db, store_id), notice=notices.get(notice or ""))
+
+
+@router.post("/portal/stores/{store_id}")
+async def portal_store_save(request: Request, store_id: int, parent: Member = Depends(require_parent),
+                            db: Session = Depends(get_db)):
+    store = _store_or_404(db, store_id)
+    form = await request.form()
+    name, error = _clean_name(str(form.get("name", "")))
+    if error:
+        return _store_page(request, db, parent, store, error=error, status_code=400)
+    store.name = name
+    sections = {key: str(form.get(f"aisle_{key}", "")) for key in L.SECTION_KEYS}
+    items = list(zip((str(v) for v in form.getlist("item_text")), (str(v) for v in form.getlist("item_aisle"))))
+    L.set_aisles(db, store, sections, items)
+    bump_version(db)
+    db.commit()
+    return redirect(f"/portal/stores/{store.id}?notice=saved")
+
+
+@router.post("/portal/stores/{store_id}/remove")
+def portal_store_remove(store_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    db.delete(_store_or_404(db, store_id))  # lists shopping there go back to plain sections
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/lists?notice=store-removed")

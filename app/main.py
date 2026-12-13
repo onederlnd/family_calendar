@@ -20,7 +20,7 @@ from app.chores import fmt_coin, fmt_money
 from app.config import PROJECT_ROOT, Settings, get_settings
 from app.db import keep_private, make_engine, make_session_factory
 from app.guard import Guard
-from app.deps import PortalLocked, redirect
+from app.deps import NEXT_COOKIE, PortalLocked, redirect
 from app.google.runner import SyncRunner
 from app.lists import summary as lists_summary
 from app.migrate import upgrade_database
@@ -173,8 +173,13 @@ def create_app(
         )
 
     @app.exception_handler(PortalLocked)
-    async def _portal_locked(_request: Request, _exc: PortalLocked):
-        return redirect("/portal/unlock")
+    async def _portal_locked(request: Request, _exc: PortalLocked):
+        response = redirect("/portal/unlock")
+        # Come back to the page that was asked for once the passcode is in (a few minutes at most).
+        if request.method == "GET" and request.url.path != "/portal":
+            wanted = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+            response.set_cookie(NEXT_COOKIE, wanted, max_age=600, httponly=True, samesite="strict")
+        return response
 
     app.include_router(wall.router)
     app.include_router(portal.router)

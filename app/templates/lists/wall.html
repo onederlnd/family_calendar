@@ -6,11 +6,12 @@
 {% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
 
 {# One thing on the list: tap to check off; ⋯ to say who it's for or move it to another section. #}
-{% macro item_row(item) -%}
+{% macro item_row(item, aisle=None) -%}
 <li class="list-item">
   <form method="post" action="/lists/items/{{ item.id }}/toggle">
     <button class="item-check" type="submit" aria-label="Check off {{ item.text }}">
       <span class="box" aria-hidden="true"></span><span class="item-text">{{ item.text }}</span>
+      {% if aisle %}<span class="aisle-tag">Aisle {{ aisle }}</span>{% endif %}
       {% if item.member %}<span class="item-who" title="For {{ item.member.name }}">{{ avatar(item.member, "sm") }}<span class="visually-hidden">for {{ item.member.name }}</span></span>{% endif %}
     </button>
   </form>
@@ -70,11 +71,35 @@
       <button class="btn primary" type="submit">Add</button>
     </form>
 
+    {% if sections %}
+    <div class="list-tools">
+      {% if not stores %}
+      <a class="store-hint" href="/portal/stores">&#127978; Aisle numbers: add your stores in Parents</a>
+      {% endif %}
+      {% if stores %}
+      <div class="store-pick" role="group" aria-label="Store">
+        {% for st in [None] + stores %}
+        <form method="post" action="/lists/{{ current.id }}/store">
+          <input type="hidden" name="store_id" value="{{ st.id if st else '' }}">
+          {% set on = (store and st and st.id == store.id) or (not store and not st) %}
+          <button class="chip store-chip{% if on %} is-on{% endif %}" type="submit" aria-pressed="{{ 'true' if on else 'false' }}">{{ st.name if st else "Any store" }}</button>
+        </form>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if staples %}
+      <form method="post" action="/lists/{{ current.id }}/staples" class="staples-form">
+        <button class="btn" type="submit">&#9733; Add staples ({{ staples }})</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <ul class="list-items" aria-label="{{ current.name }}">
       {% if groups %}
         {% for g in groups %}
-        <li class="list-section"><span aria-hidden="true">{{ g.pic }}</span> {{ g.name }}</li>
-        {% for item in g["items"] %}{{ item_row(item) }}{% endfor %}
+        <li class="list-section"><span aria-hidden="true">{{ g.pic }}</span> {{ g.name }}{% if g.aisle %} <span class="aisle-tag">Aisle {{ g.aisle }}</span>{% endif %}</li>
+        {% for item in g["items"] %}{{ item_row(item, g.aisles[item.id] if g.aisles else None) }}{% endfor %}
         {% endfor %}
       {% else %}
         {% for item in todo %}{{ item_row(item) }}{% else %}
@@ -104,7 +129,7 @@
         <form method="post" action="/lists/{{ current.id }}/items">
           <input type="hidden" name="text" value="{{ u.text }}">
           <input type="hidden" name="quick" value="1">
-          <button class="chip" type="submit">+ {{ u.text }}</button>
+          <button class="chip{% if u.staple %} is-staple{% endif %}" type="submit">+ {{ u.text }}{% if u.staple %}<span class="staple-star" title="Staple"> &#9733;</span>{% endif %}</button>
         </form>
         {% endfor %}
       </div>
