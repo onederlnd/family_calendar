@@ -1532,6 +1532,10 @@ body.setup { min-height: 100%; }
 body.osk-open .osk { display: flex; }
 /* Room to scroll the page up above the keyboard, without moving anything when it opens. */
 body.osk-open::after { content: ""; display: block; height: 20rem; }
+/* On the wall the page fits above the keyboard instead: the bottom buttons and the
+   people row step aside while typing, and come back when the keyboard closes. */
+body.wall.osk-open { padding-bottom: calc(var(--osk-h, 20rem) + 0.75rem); gap: 0.6rem; }
+body.wall.osk-open::after, body.wall.osk-open .wall-nav, body.wall.osk-open .member-chips { display: none; }
 .osk-row { display: flex; justify-content: center; gap: 0.45rem; }
 .osk-key {
   flex: 0 1 4.6rem; height: 3.6rem; min-width: 0; border: 0; border-radius: 12px;

@@ -2,7 +2,7 @@
 {% from "_macros.html" import avatar %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
 {% block title %}{{ current.name if current else "Lists" }} · {{ household.name }}{% endblock %}
-{% block body_class %}wall{% endblock %}
+{% block body_class %}wall no-today-bar{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
 
 {# One thing on the list: tap to check off; ⋯ to say who it's for or move it to another section. #}

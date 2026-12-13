@@ -119,6 +119,8 @@
       draw();
       document.body.classList.add("osk-open");
       if (!board.querySelector(".osk-key") || board.getBoundingClientRect().height < 40) throw new Error("not shown");
+      // Wall pages shrink to fit above the keyboard (see body.wall.osk-open in app.css).
+      document.documentElement.style.setProperty("--osk-h", Math.ceil(board.getBoundingClientRect().height) + "px");
     } catch (err) {
       giveUp(field);
       return;

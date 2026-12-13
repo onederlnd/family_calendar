@@ -227,3 +227,8 @@ def test_parents_turn_sections_on_and_off(client, settings, parent):
     assert rows(settings, "SELECT section FROM list_item") == [("dairy",)]
     client.post(f"/portal/lists/{list_id(settings, 'To-do')}/sections", data={"on": "0"})
     assert rows(settings, "SELECT section FROM list_item") == [(None,)]
+
+
+def test_lists_page_fills_the_screen_even_when_empty(client, settings, parent):
+    # Without this the empty list squeezes up and the bottom buttons stretch to fill the page.
+    assert 'class="wall no-today-bar' in client.get(f"/lists/{list_id(settings, 'Groceries')}").text
