@@ -1,11 +1,16 @@
 {% extends "portal/_layout.html" %}
-{% block title %}{{ "Babysitter code" if sitter else "Add a babysitter" }}{% endblock %}
+{% from "_touch.html" import save_bar, segmented %}
+{% block title %}{{ "Babysitter Code" if sitter else "Add a Babysitter" }}{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal/sitter#codes">&lsaquo; Babysitter</a>
-<h1>{{ sitter.name if sitter else "Add a babysitter" }}</h1>
+<div class="touch-head">
+  <a class="back" href="/portal/house#codes">&lsaquo; Babysitter</a>
+  <h1>{{ sitter.name if sitter else "Add a Babysitter" }}</h1>
+</div>
 
-<form method="post" action="{{ '/portal/sitters/' ~ sitter.id if sitter else '/portal/sitters/new' }}" class="card form" autocomplete="off">
+<form method="post" action="{{ '/portal/sitters/' ~ sitter.id if sitter else '/portal/sitters/new' ~ add_query(request) }}" class="form" autocomplete="off">
+<div class="touch-cols">
+<div class="touch-col card touch-section">
   <label class="field">
     <span>Name</span>
     <input type="text" name="name" value="{{ values.name }}" maxlength="40" placeholder="Grandma, Sarah…" required>
@@ -23,32 +28,33 @@
   </div>
   {% if errors.passcode %}<p class="field-error">{{ errors.passcode }}</p>{% endif %}
   <p class="hint-line">Give it to them yourself. It opens only the babysitter page, never the parent portal.</p>
+</div>
+<div class="touch-col card touch-section">
 
-  <fieldset class="field">
-    <legend>The code works</legend>
-    <label class="check"><input type="radio" name="limit" value="always" {% if values.limit == "always" %}checked{% endif %}> Any time (a regular sitter or grandparent)</label>
-    <label class="check"><input type="radio" name="limit" value="until" {% if values.limit == "until" %}checked{% endif %}> Only until</label>
+  <div class="field">
+    <span class="field-title">The Code Works</span>
+    {{ segmented("limit", [("always", "Any Time"), ("until", "Only Until")], values.limit, "The Code Works") }}
+    <p class="hint">Any time suits a regular sitter or grandparent.</p>
     <div class="field-row">
       <input type="date" name="until_date" value="{{ values.until_date }}" aria-label="Last day">
       <input class="time-input" type="time" name="until_time" value="{{ values.until_time }}" aria-label="Until what time">
     </div>
     {% if errors.until %}<p class="field-error">{{ errors.until }}</p>{% endif %}
-  </fieldset>
+  </div>
 
   {% if sitter %}
   <label class="check"><input type="checkbox" name="enabled" value="1" {% if values.enabled %}checked{% endif %}> Code is on</label>
   {% endif %}
-  <div class="actions">
-    <button class="btn primary" type="submit">Save</button>
-    <a class="btn ghost" href="/portal/sitter#codes">Cancel</a>
-  </div>
+</div>
+</div>
+{{ save_bar("Save", "/portal/house#codes") }}
 </form>
 
 {% if sitter %}
-<form method="post" action="/portal/sitters/{{ sitter.id }}/remove" class="card" data-confirm="Remove {{ sitter.name }}'s code?">
+<form method="post" action="/portal/sitters/{{ sitter.id }}/remove" class="card danger-zone" data-confirm="Remove {{ sitter.name }}'s code?">
   <div class="card-head">
     <p class="hint-line">Remove {{ sitter.name }} and their code.</p>
-    <button class="btn ghost" type="submit">Remove</button>
+    <button class="btn danger" type="submit">Remove</button>
   </div>
 </form>
 {% endif %}

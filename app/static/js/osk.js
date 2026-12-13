@@ -17,7 +17,8 @@
   let symbols = false;
 
   let working = false; // set once our keyboard has proved it can draw and show
-  const SELECTOR = 'input[type="text"], input[type="search"], input[type="url"], input:not([type])';
+  const SELECTOR = 'input[type="text"], input[type="search"], input[type="url"], input[type="email"], input[type="tel"], ' +
+    'input[type="password"]:not(#pin-input), input:not([type])'; // the passcode keypad has its own keys
   const fields = () => document.querySelectorAll(SELECTOR);
   const isField = (el) => !!(el && el.matches && el.matches(SELECTOR) && !el.disabled && !el.readOnly);
 

@@ -14,7 +14,7 @@
 {% block page %}
 <div class="day-title">
   <h1>{% if is_today %}Today · {% endif %}{{ day.strftime('%A, %B') }} {{ day.day }}</h1>
-  <a class="btn primary" href="/events/new?day={{ day.isoformat() }}&next={{ here | urlencode }}">+ Add event</a>
+  <a class="btn primary" href="/events/new?day={{ day.isoformat() }}&next={{ here | urlencode }}">+ Add Event</a>
 </div>
 
 {% if items %}

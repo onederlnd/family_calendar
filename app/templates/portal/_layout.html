@@ -9,15 +9,18 @@
   <div class="portal-who">
     {{ avatar(parent, "sm") }} <span>{{ parent.name }}</span>
     <form method="post" action="/portal/lock" id="lock-form">
-      <button class="btn" type="submit">Lock &amp; exit</button>
+      <button class="btn" type="submit">Lock &amp; Exit</button>
     </form>
   </div>
 </header>
 <main class="portal-main">
+  <div class="touch-page">
   {% block portal %}{% endblock %}
+  </div>
 </main>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ static_url('js/page.js') }}"></script>
+<script src="{{ static_url('js/osk.js') }}"></script>
 {% endblock %}

@@ -1,31 +1,36 @@
 {% extends "portal/_layout.html" %}
+{% from "_touch.html" import save_bar %}
 {% block title %}{{ store.name }}{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal/lists">&lsaquo; Lists</a>
-<h1>{{ store.name }}</h1>
+<div class="touch-head">
+  <a class="back" href="/portal/lists">&lsaquo; Lists</a>
+  <h1>{{ store.name }}</h1>
+</div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 <p class="hint-line">Type the aisle for each section, like <em>12</em>, <em>5-7</em> or <em>Deli</em>. Leave it blank if you don't know. Lists sort by aisle number when this store is picked.</p>
 
-<form method="post" action="/portal/stores/{{ store.id }}">
+<form method="post" action="/portal/stores/{{ store.id }}" class="form">
   <section class="card">
     <label class="money-form-label" for="store-name">Name</label>
     <input class="note-input" id="store-name" type="text" name="name" maxlength="{{ max_name }}" value="{{ store.name }}" required>
     {% if error %}<p class="field-error">{{ error }}</p>{% endif %}
   </section>
-
+<div class="touch-cols">
+<div class="touch-col">
   <section class="card">
     <h2>Sections</h2>
-    <div class="aisle-grid">
+    <div class="aisle-grid two">
       {% for key, name, pic, _ in sections %}
       <label class="aisle-row"><span><span aria-hidden="true">{{ pic }}</span> {{ name }}</span>
         <input class="aisle-input" type="text" name="aisle_{{ key }}" maxlength="{{ max_aisle }}" value="{{ section_aisles.get(key, '') }}" placeholder="Aisle" aria-label="Aisle for {{ name }}"></label>
       {% endfor %}
     </div>
   </section>
-
+</div>
+<div class="touch-col">
   <section class="card">
-    <h2>Single items</h2>
+    <h2>Single Items</h2>
     <p class="hint-line">For things that aren't with their section, like peanut butter in aisle 6. These win over the section. Clear a row to remove it.</p>
     <div class="aisle-grid">
       {% for text, aisle in rows %}
@@ -37,13 +42,14 @@
     </div>
     <p class="hint-line">Need more rows? Save, and new blank ones appear.</p>
   </section>
-
-  <button class="btn primary" type="submit">Save</button>
+</div>
+</div>
+{{ save_bar("Save", "/portal/lists#stores") }}
 </form>
 
-<section class="card">
+<section class="card danger-zone">
   <form method="post" action="/portal/stores/{{ store.id }}/remove" data-confirm="Delete {{ store.name }} and its aisles?">
-    <button class="btn danger" type="submit">Delete this store</button>
+    <button class="btn danger" type="submit">Delete This Store</button>
   </form>
 </section>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "setup/_layout.html" %}
 {% block setup %}
 <form method="post" action="/setup/more/stars" class="setup-card">
-  <h1>⭐ Stars and pets</h1>
+  <h1>⭐ Stars and Pets</h1>
   <p class="setup-lede">Done chores and routines earn stars. Stars grow each kid's pet and fill a family jar toward a treat.</p>
   <fieldset class="field big">
     <legend>Use stars?</legend>
@@ -23,7 +23,7 @@
   </fieldset>
   {% endif %}
   <fieldset class="field big">
-    <legend>Stars to fill the family jar</legend>
+    <legend>Stars to Fill the Family Jar</legend>
     <div class="who-picker">
       {% for g in goals %}
       <label class="who-chip"><input type="radio" name="jar_goal" value="{{ g }}" {% if g == values.jar_goal %}checked{% endif %}><span class="who-inner pad">{{ g }}</span></label>

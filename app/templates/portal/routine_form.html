@@ -1,10 +1,12 @@
 {% extends "portal/_layout.html" %}
 {% from "portal/_routine_fields.html" import routine_fields %}
-{% block title %}Edit step{% endblock %}
+{% block title %}Edit Step{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal/routines">&lsaquo; Routines</a>
-<h1>{{ step.title }}</h1>
+<div class="touch-head">
+  <a class="back" href="/portal/routines">&lsaquo; Routines</a>
+  <h1>{{ step.title }}</h1>
+</div>
 
 <form method="post" action="/portal/routines/{{ step.id }}" class="card form">
   {{ routine_fields(values, errors, members, icons) }}
@@ -15,6 +17,6 @@
 </form>
 
 <form method="post" action="/portal/routines/{{ step.id }}/remove" class="danger-zone" data-confirm="Remove &quot;{{ step.title }}&quot;?">
-  <button class="btn danger" type="submit">Remove step</button>
+  <button class="btn danger" type="submit">Remove Step</button>
 </form>
 {% endblock %}

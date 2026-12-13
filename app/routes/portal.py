@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.deps import NEXT_COOKIE, get_db, is_https, is_wall, redirect, render, require_parent, safe_next
+from app.deps import NEXT_COOKIE, after_add, get_db, is_https, is_wall, redirect, render, require_parent, safe_next
 from app.portal_home import needs_you, tiles
 from app.homes import where
 from app.models import (
@@ -33,6 +33,7 @@ KEYPAD_IDLE_SECONDS = 60  # keypad page returns to the wall if nobody finishes
 # Messages shown after a redirect, keyed by ?notice=... (never echo raw query text).
 NOTICES = {
     "welcome": ("You're all set. Next, add the rest of your family under Family.", "ok"),
+    "add_done": ("Added.", "ok"),
     "approved": ("Approved.", "ok"),
     "approved_all": ("All approved.", "ok"),
     "sent_back": ("Sent back to the chore list.", "ok"),
@@ -169,6 +170,12 @@ def _portal_context(request: Request, parent: Member, **extra) -> dict:
     return {"parent": parent, "idle_seconds": request.state.idle_seconds, **extra}
 
 
+@router.get("/portal/add")
+def portal_add(request: Request, parent: Member = Depends(require_parent)):
+    """Everything the + button can add (the button opens this as a sheet; this page is for no-script browsers)."""
+    return render(request, "portal/add.html", _portal_context(request, parent))
+
+
 @router.get("/portal")
 def portal_home(
     request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
@@ -259,7 +266,7 @@ def member_create(
     db.add(member)
     bump_version(db)
     db.commit()
-    return redirect("/portal/family?notice=added")
+    return after_add(request, "/portal/family?notice=added")
 
 
 def _member_or_404(db: Session, member_id: int) -> Member:

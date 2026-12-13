@@ -105,7 +105,7 @@
         <form method="post" action="/pets/{{ member.id }}/use">
           <input type="hidden" name="tab" value="{{ key }}">
           <button class="shop-tile{% if t.on %} on{% endif %}" type="submit" name="item" value="{{ t.item.id }}" aria-pressed="{{ 'true' if t.on else 'false' }}">
-            <span class="e">{{ t.item.pic }}</span><span class="n">{{ t.item.name }}</span><span class="p">{{ "✓ On" if t.on else "Tap to use" }}</span>
+            <span class="e">{{ t.item.pic }}</span><span class="n">{{ t.item.name }}</span><span class="p">{{ "✓ On" if t.on else "Tap to Use" }}</span>
           </button>
         </form>
         {% endfor %}

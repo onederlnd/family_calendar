@@ -2,7 +2,7 @@
 {% from "_macros.html" import avatar, color_picker, avatar_picker %}
 {% block setup %}
 <section class="setup-card wide">
-  <h1>{% if kids %}Anyone else?{% else %}Now add your kids{% endif %}</h1>
+  <h1>{% if kids %}Anyone Else?{% else %}Now Add Your Kids{% endif %}</h1>
   <p class="setup-lede">{% if kids %}Add the next kid, or tap <strong>That's everyone</strong>.{% else %}One at a time. Each one gets their own card, color and picture on the wall.{% endif %}</p>
 
   {% if kids %}
@@ -21,9 +21,9 @@
   {% endif %}
 
   {% set folded = kids and not errors %}
-  {% if folded %}<details class="setup-more"><summary class="btn big">＋ Add another kid</summary>{% endif %}
+  {% if folded %}<details class="setup-more"><summary class="btn big">＋ Add Another Kid</summary>{% endif %}
   <form method="post" action="/setup/kids" class="setup-add" id="kid-form">
-    {% if not folded %}<h2>{% if kids %}Add another kid{% else %}Add a kid{% endif %}</h2>{% endif %}
+    {% if not folded %}<h2>{% if kids %}Add Another Kid{% else %}Add a Kid{% endif %}</h2>{% endif %}
     <label class="field big">
       <span>Name</span>
       <input type="text" name="name" value="{{ values.name or '' }}" maxlength="40" placeholder="First name"
@@ -50,17 +50,17 @@
       </div>
       {% if errors.birthday %}<p class="field-error">{{ errors.birthday }}</p>{% endif %}
     </fieldset>
-    <button class="btn big add-kid" type="submit">＋ Add this kid</button>
+    <button class="btn big add-kid" type="submit">＋ Add This Kid</button>
   </form>
   {% if folded %}</details>{% endif %}
 
   <div class="setup-actions">
     {% if kids %}
     <span></span>
-    <a class="btn primary big" href="/setup/routines">That's everyone</a>
+    <a class="btn primary big" href="/setup/routines">That's Everyone</a>
     {% else %}
     <span></span>
-    <a class="btn ghost big" href="/setup/routines">No kids, skip</a>
+    <a class="btn ghost big" href="/setup/routines">No Kids, Skip</a>
     {% endif %}
   </div>
 </section>

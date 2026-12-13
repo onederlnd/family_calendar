@@ -47,14 +47,14 @@ def test_family_name_is_needed(client, settings):
 def test_name_and_colour_then_the_keypad(client, settings):
     assert "Enter a name" in client.post("/setup/you", data={"name": "", "color": GREEN}).text
     page = client.post("/setup/you", data={"name": "Alex", "color": GREEN}).text
-    assert "Pick a passcode, Alex" in page and 'name="wizard" value="1"' in page and 'data-pin="go"' in page
+    assert "Pick a Passcode, Alex" in page and 'name="wizard" value="1"' in page and 'data-pin="go"' in page
     assert rows(settings, "SELECT COUNT(*) FROM member") == [(0,)]  # nothing saved before the passcode
 
 
 def test_passcodes_must_match(client, settings):
     resp = client.post("/setup", data={"wizard": "1", "name": "Alex", "color": GREEN,
                                        "passcode": "246810", "passcode_confirm": "111111"})
-    assert resp.status_code == 400 and "didn&#39;t match" in resp.text and "Pick a passcode" in resp.text
+    assert resp.status_code == 400 and "didn&#39;t match" in resp.text and "Pick a Passcode" in resp.text
     assert rows(settings, "SELECT COUNT(*) FROM member") == [(0,)]
 
 
@@ -63,7 +63,7 @@ def test_the_parent_is_made_and_the_kids_step_is_next(client, settings):
     assert resp.headers["location"] == "/setup/kids"
     assert rows(settings, "SELECT name, role FROM member") == [("Alex", "parent")]
     assert rows(settings, "SELECT setup_done FROM household") == [(0,)]
-    assert "Now add your kids" in client.get("/setup/kids").text
+    assert "Now Add Your Kids" in client.get("/setup/kids").text
     # The first steps can't be run again by someone else.
     assert client.get("/setup/you").url.path == "/setup/kids"
 
@@ -78,7 +78,7 @@ def test_adding_and_removing_kids(client, settings):
     assert rows(settings, "SELECT name, role, avatar, birthday FROM member WHERE role = 'kid' ORDER BY id") == [
         ("Sam", "kid", "🦊", "2018-03-14"), ("Kim", "kid", None, None)]
     page = client.get("/setup/kids").text
-    assert "Anyone else?" in page and "That's everyone" in page and "March 14" in page
+    assert "Anyone Else?" in page and "That's everyone" in page and "March 14" in page
 
     [(kim,)] = rows(settings, "SELECT id FROM member WHERE name = 'Kim'")
     client.post(f"/setup/kids/{kim}/remove")
@@ -153,7 +153,7 @@ def test_weather_step(weather_client, settings):
     client = weather_client
     assert "Skip" in client.get("/setup/weather").text
     page = client.post("/setup/weather/search", data={"q": "Springfield"}).text
-    assert "Springfield, Illinois, United States" in page and "Use this place" in page
+    assert "Springfield, Illinois, United States" in page and "Use This Place" in page
     resp = client.post("/setup/weather", data={"place": "Springfield, Illinois, United States|39.8|-89.65",
                                                "units": "F"}, follow_redirects=False)
     assert resp.headers["location"] == "/setup/done"

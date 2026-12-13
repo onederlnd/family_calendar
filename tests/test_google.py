@@ -80,7 +80,7 @@ def test_settings_page_explains_setup_when_not_configured(client):
     client.post("/setup", data={"household_name": "T", "name": "Alex", "color": GREEN,
                                 "passcode": "246810", "passcode_confirm": "246810"})
     page = client.get("/portal/google")
-    assert "Set up Google sign-in first" in page.text
+    assert "Set Up Google Sign-In First" in page.text
     assert "http://localhost:8000/portal/google/callback" in page.text
 
 
@@ -100,6 +100,12 @@ def test_connect_flow(gclient, gsettings, google):
 
     settings_page = gclient.get("/portal/google")
     assert PRIMARY in settings_page.text and "Parent" in settings_page.text
+    # The help is folded into its own card, the buttons sit in the Save bar, and each column is
+    # labelled so the table can turn into cards on a phone.
+    assert 'class="more-options cal-help"' in settings_page.text
+    assert 'data-tab="Calendars"' in settings_page.text and 'data-tab="Accounts"' in settings_page.text
+    assert 'class="save-bar"' in settings_page.text and ">Sync Now</button>" in settings_page.text
+    assert 'data-label="Whose"' in settings_page.text
 
 
 def test_authorization_request_asks_for_offline_access_with_pkce(gclient):
@@ -384,7 +390,7 @@ def test_google_pages_need_unlock(gclient):
 def test_adding_a_calendar(gclient, gsettings, google):
     connect(gclient)
     page = gclient.get("/portal/google").text
-    assert "Add a calendar" in page and "Reconnect" not in page
+    assert "Add a Calendar" in page and "Reconnect" not in page
     resp = gclient.post("/portal/google/calendars/new", data={"account_id": "1", "name": "  Kids'   sports ", "member_id": "1"},
                         follow_redirects=False)
     assert resp.headers["location"] == "/portal/google?notice=cal_added"

@@ -177,7 +177,7 @@ def app_client(settings, repos, monkeypatch):
 def test_updates_page(app_client):
     client, dev, app, updater = app_client
     html = client.get("/portal/updates").text
-    assert "First version" in html and "Check for updates" in html
+    assert "First version" in html and "Check for Updates" in html
     assert "You're up to date" in client.post("/portal/updates/check").text
 
     commit(dev, "app.txt", "v2", "Second version")

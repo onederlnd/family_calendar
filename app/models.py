@@ -599,10 +599,10 @@ TWO_TWO_THREE = "223"
 ALT_WEEKENDS = "weekends"
 CUSTOM_DATES = "custom"
 HOME_PATTERNS = {
-    WEEK_ON_OFF: "Week on, week off",
+    WEEK_ON_OFF: "Week On, Week Off",
     TWO_TWO_THREE: "2-2-3",
-    ALT_WEEKENDS: "Every other weekend",
-    CUSTOM_DATES: "Custom dates",
+    ALT_WEEKENDS: "Every Other Weekend",
+    CUSTOM_DATES: "Custom Dates",
 }
 
 

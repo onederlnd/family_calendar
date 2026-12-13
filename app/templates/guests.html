@@ -18,7 +18,7 @@
         <dt>Network</dt><dd>{{ household.wifi_name }}</dd>
         {% if wifi_pass %}
         <dt>Password</dt>
-        <dd><button class="btn reveal" type="button" data-secret="{{ wifi_pass }}" aria-live="polite">Show password</button></dd>
+        <dd><button class="btn reveal" type="button" data-secret="{{ wifi_pass }}" aria-live="polite">Show Password</button></dd>
         {% endif %}
       </dl>
       {% else %}
@@ -30,11 +30,11 @@
   <div class="guest-col">
     {% if household.good_to_know %}
     <section class="guest-card">
-      <h2><span aria-hidden="true">&#128161;</span> Good to know</h2>
+      <h2><span aria-hidden="true">&#128161;</span> Good to Know</h2>
       <p class="sitter-notes">{{ household.good_to_know }}</p>
     </section>
     {% endif %}
-    <a class="btn sitter-btn" href="/sitter"><span aria-hidden="true">&#129528;</span> Babysitter? Tap here</a>
+    <a class="btn sitter-btn" href="/sitter"><span aria-hidden="true">&#129528;</span> Babysitter? Tap Here</a>
   </div>
 </main>
 

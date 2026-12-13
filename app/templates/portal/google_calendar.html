@@ -2,8 +2,10 @@
 {% block title %}{{ cal.name }}{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal/google">&lsaquo; Google Calendar</a>
-<h1><span class="cal-dot" style="background: {{ cal.color }}"></span>{{ cal.name }}</h1>
+<div class="touch-head">
+  <a class="back" href="/portal/google">&lsaquo; Google Calendar</a>
+  <h1><span class="cal-dot" style="background: {{ cal.color }}"></span>{{ cal.name }}</h1>
+</div>
 <p class="hint-line">In {{ cal.account.email }}{% if cal.is_primary %} · this account's main calendar{% endif %}</p>
 {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
 
@@ -14,7 +16,7 @@
     <input type="text" name="name" value="{{ name }}" maxlength="100" required>
     <p class="hint">Changes the name in Google too, on every phone and computer.</p>
   </label>
-  <div class="actions"><button class="btn primary" type="submit">Save name</button></div>
+  <div class="actions"><button class="btn primary" type="submit">Save Name</button></div>
 </form>
 
 {% if cal.is_primary %}
@@ -25,7 +27,7 @@
 </section>
 {% else %}
 <section class="card danger-zone">
-  <h2>Delete this calendar</h2>
+  <h2>Delete This Calendar</h2>
   <p>This deletes <strong>{{ cal.name }}</strong> from Google, with every event on it
     {%- if event_count %} ({{ event_count }} on the wall now){% endif %}. It disappears from every phone and
     computer, for everyone it's shared with, and <strong>can't be undone</strong>.</p>

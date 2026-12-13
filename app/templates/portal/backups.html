@@ -2,14 +2,16 @@
 {% block title %}Backups{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal/app">&lsaquo; App</a>
-<h1>Backups</h1>
+<div class="touch-head">
+  <a class="back" href="/portal/app">&lsaquo; App</a>
+  <h1>Backups</h1>
+</div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
 <section class="card">
   <div class="card-head">
-    <h2>Copies of your family's data</h2>
-    <form method="post" action="/portal/backups/now"><button class="btn primary" type="submit">Back up now</button></form>
+    <h2>Copies of Your Family's Data</h2>
+    <form method="post" action="/portal/backups/now"><button class="btn primary" type="submit">Back Up Now</button></form>
   </div>
   <p class="hint-line">
     {% if keep > 0 %}A copy is made every night around {{ hour }} AM and the last {{ keep }} are kept.{% else %}Nightly backups are turned off.{% endif %}

@@ -249,7 +249,7 @@ def test_yellow_is_a_member_color(client, settings):
     assert "Yellow" in client.get("/portal/members/new?role=kid").text
 
 
-# ---------- Portal home: "Needs you" and tiles ----------
+# ---------- Portal home: "Needs You" and tiles ----------
 
 def test_home_shows_what_needs_you_and_approves_in_place(client, settings):
     setup_parent(client)
@@ -260,7 +260,7 @@ def test_home_shows_what_needs_you_and_approves_in_place(client, settings):
     client.post("/chores/1/done")
 
     html = " ".join(client.get("/portal").text.split())
-    assert "Needs you" in html and "<strong>Sam</strong> did <strong>Feed the dog</strong>" in html
+    assert "Needs You" in html and "<strong>Sam</strong> did <strong>Feed the dog</strong>" in html
     assert "1 chore · 1 to approve" in html  # the Chores tile
     resp = client.post("/portal/approvals/1/approve", data={"next": "/portal"}, follow_redirects=False)
     assert resp.headers["location"] == "/portal?notice=approved"  # back home, not to the Chores page
@@ -299,10 +299,50 @@ def test_new_portal_pages(client, settings):
                  "/portal/lists", "/portal/screen", "/portal/app"]:
         assert f'href="{href}"' in html, href
         assert client.get(href).status_code == 200, href
-    assert "Add kid" in client.get("/portal/family").text
+    assert "Add Kid" in client.get("/portal/family").text
     app_page = client.get("/portal/app").text
     assert 'href="/portal/updates"' in app_page and 'href="/portal/backups"' in app_page
     assert 'href="/portal/weather"' in client.get("/portal/screen").text
     client.post("/portal/lock")
     for href in ["/portal/family", "/portal/app"]:
         assert client.get(href, follow_redirects=False).headers["location"].startswith("/portal/unlock")
+
+
+def test_parents_pages_share_the_touch_layout(client, settings):
+    setup_parent(client)
+    client.post("/portal/members/new", data={"role": "kid", "name": "Sam", "color": "#2563eb"})
+    kid = sqlite3.connect(settings.database_url.removeprefix("sqlite:///")).execute("SELECT id FROM member WHERE name = 'Sam'").fetchone()[0]
+    # Every Parents page has the back link and title in one row, and the big-control wrapper.
+    for href in ["/portal/family", "/portal/chores", "/portal/lists", "/portal/sitter", "/portal/wifi",
+                 f"/portal/members/{kid}"]:
+        html = client.get(href).text
+        assert 'class="touch-page"' in html and "touch-head" in html, href
+        assert "js/osk.js" in html, href  # the wall's on-screen keyboard
+    # Long forms: one form split over sections of a pager, a Save bar on each, and remove
+    # kept apart and confirmed.
+    member = client.get(f"/portal/members/{kid}").text
+    assert 'class="form pager-group"' in member and member.count('class="save-bar"') == 2
+    assert 'data-tab="Basics"' in member and 'data-tab="Rewards &amp; Wall"' in member and 'data-tab="Two Homes"' in member
+    assert 'form="remove-member"' in member and 'id="remove-member"' in member and "data-confirm=" in member
+    # Pages with several sections are pagers too.
+    for href, tabs in [("/portal/routines", ["Morning", "Bedtime", "Add a Step"]),
+                       ("/portal/house", ["Trash &amp; Recycling", "Add a Pickup", "Wi-Fi", "Guests Screen",
+                                              "Tonight's Note", "Babysitter Codes", "Kids' Notes", "Phone Numbers",
+                                              "House Rules"]),
+                       ("/portal/lists", ["Lists", "Stores"]),
+                       ("/portal/school", ["School Calendar"])]:
+        html = client.get(href).text
+        assert 'class="pager" data-pager' in html, href
+        for t in tabs:
+            assert f'data-tab="{t}"' in html, (href, t)
+    # Chores is a pager: one section per screen, with tabs and arrows (added by page.js).
+    chores = client.get("/portal/chores").text
+    assert 'class="pager" data-pager' in chores and 'data-tab="Chores"' in chores and 'data-tab="Stars &amp; Jar"' in chores
+    assert 'data-tab="Approvals"' not in chores  # approvals sit on the chores themselves now
+    # The event form gets the same treatment, with Where and Notes folded away.
+    event = client.get("/events/new?next=/portal").text
+    assert 'class="touch-page"' in event and 'class="save-bar"' in event and "<summary>Where and Notes</summary>" in event
+    assert "js/osk.js" in event
+    # Labels read in Title Case; sentences stay as they are.
+    assert ">Add Event</button>" in event
+    assert "<span>Family Member</span>" in client.get("/portal/add").text

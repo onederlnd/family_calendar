@@ -29,6 +29,21 @@ def redirect(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 
 
+def from_add(request: Request) -> bool:
+    """Started from the Parents home's "+" panel (its tiles add ?from=add, which the form keeps)."""
+    return request.query_params.get("from") == "add"
+
+
+def add_query(request: Request) -> str:
+    """For a form's action, so a save started from the "+" panel still knows it."""
+    return "?from=add" if from_add(request) else ""
+
+
+def after_add(request: Request, url: str) -> RedirectResponse:
+    """Where to go after adding something: back to the Parents home if it came from the "+" panel."""
+    return redirect("/portal?notice=add_done" if from_add(request) else url)
+
+
 def is_wall(request: Request) -> bool:
     return request.cookies.get(DEVICE_COOKIE) == "wall"
 

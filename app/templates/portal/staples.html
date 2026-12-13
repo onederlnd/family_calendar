@@ -1,9 +1,12 @@
 {% extends "portal/_layout.html" %}
+{% from "_touch.html" import save_bar %}
 {% block title %}Staples · {{ list.name }}{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal/lists">&lsaquo; Lists</a>
-<h1>{{ list.name }}: staples</h1>
+<div class="touch-head">
+  <a class="back" href="/portal/lists">&lsaquo; Lists</a>
+  <h1>{{ list.name }}: Staples</h1>
+</div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 <p class="hint-line">Staples are what you buy almost every trip. On the list, <strong>&#9733; Add staples</strong> puts all of them on at once.</p>
 
@@ -15,7 +18,7 @@
       <label class="staple-pick"><input type="checkbox" name="staple" value="{{ u.id }}" {% if u.staple %}checked{% endif %}> {{ u.text }}</label>
       {% endfor %}
     </div>
-    <button class="btn primary" type="submit">Save staples</button>
+    {{ save_bar("Save Staples", "/portal/lists") }}
   </form>
   {% else %}
   <p class="hint-line">Nothing here yet. Add things to the list, or fill in common items below.</p>
@@ -23,10 +26,10 @@
 </section>
 
 <section class="card">
-  <h2>Common items</h2>
+  <h2>Common Items</h2>
   <p class="hint-line">Adds everyday groceries (milk, eggs, bread, bananas…) to the quick-add buttons, behind the ones you use. Ones you've taken off quick add stay off.</p>
   <form method="post" action="/portal/lists/{{ list.id }}/starters">
-    <button class="btn" type="submit" {% if not missing_starters %}disabled{% endif %}>Fill in common items{% if missing_starters %} ({{ missing_starters }}){% endif %}</button>
+    <button class="btn" type="submit" {% if not missing_starters %}disabled{% endif %}>Fill in Common Items{% if missing_starters %} ({{ missing_starters }}){% endif %}</button>
   </form>
 </section>
 {% endblock %}

@@ -20,7 +20,7 @@
     </div>
   </div>
   <div class="actions">
-    <a class="btn primary" href="/events/new?who={{ member.id }}&next={{ here | urlencode }}">+ Add event</a>
+    <a class="btn primary" href="/events/new?who={{ member.id }}&next={{ here | urlencode }}">+ Add Event</a>
     <a class="btn" href="/" aria-label="Back to everyone">&times; Everyone</a>
   </div>
 </div>
@@ -28,7 +28,7 @@
 {% set has_side = to_approve or chores or open_jobs or goal or routine or my_items or not member.is_parent %}
 <main class="profile-board{% if not has_side %} single{% endif %}">
   <section class="profile-col">
-    <h2>Coming up</h2>
+    <h2>Coming Up</h2>
     <div class="agenda">
       {% for d in agenda %}
       <div class="agenda-day{% if d.is_today %} today{% endif %}">
@@ -64,14 +64,14 @@
     {% if routine %}{{ routine_block(routine, member, here, stars=household.stars_on) }}{% endif %}
 
     {% if chores or open_jobs or not member.is_parent %}
-    <h2>Today's chores</h2>
+    <h2>Today's Chores</h2>
     <div class="chore-list">
       {% for inst in chores %}{{ chore_card(inst, [], today, member, back=here, stars=household.stars_on) }}{% else %}
       <p class="agenda-none">No chores today.</p>
       {% endfor %}
     </div>
     {% if open_jobs %}
-    <h2>Up for grabs</h2>
+    <h2>Up for Grabs</h2>
     <div class="chore-list">
       {% for inst in open_jobs %}{{ chore_card(inst, [], today, None, claimer=member, back=here, stars=household.stars_on) }}{% endfor %}
     </div>
@@ -79,7 +79,7 @@
     {% endif %}
 
     {% if my_items %}
-    <h2>On the lists for me</h2>
+    <h2>On the Lists for Me</h2>
     {{ on_my_lists(my_items, here) }}
     {% endif %}
 

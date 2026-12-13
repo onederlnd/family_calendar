@@ -4,57 +4,60 @@
 {% block title %}Routines{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal">&lsaquo; Home</a>
-<h1>Morning and bedtime routines</h1>
-<p class="lede">Little checklists on the Chores screen. They start fresh every day and don't pay.</p>
+<div class="touch-head">
+  <a class="back" href="/portal">&lsaquo; Home</a>
+  <h1>Morning and Bedtime Routines</h1>
+</div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
+{% macro time_field(name, label, hidden=false) -%}
+{% if hidden %}<input type="hidden" name="{{ name }}" value="{{ times[name] }}">
+{% else %}<label class="field">
+  <span>{{ label }}</span>
+  <input class="time-input" type="time" name="{{ name }}" value="{{ times[name] }}" required>
+  {% if time_errors[name] %}<p class="field-error">{{ time_errors[name] }}</p>{% endif %}
+</label>{% endif %}
+{%- endmacro %}
+<div class="pager" data-pager aria-label="Routine sections">
 {% for period, name, steps in groups %}
-<section class="card">
-  <h2>{{ "&#127749;" | safe if period == "morning" else "&#127769;" | safe }} {{ name }}</h2>
+{% set morning = period == "morning" %}
+<section class="card routine-period" id="{{ period }}" data-tab="{{ name }}">
+  <div class="card-head">
+    <h2>{{ "&#127749;" | safe if morning else "&#127769;" | safe }} {{ name }}</h2>
+    <a class="btn primary" href="#add-step">Add a Step</a>
+  </div>
   {% if steps %}
   <ul class="step-list">
     {% for s in steps %}
     <li>
       <span class="avatar-stack">{% for m in s.members[:3] %}{{ avatar(m, "sm") }}{% endfor %}</span>
       {% if s.icon %}<span class="step-icon" aria-hidden="true">{{ s.icon }}</span>{% endif %}
-      <span class="member-name">{{ s.title }}<span class="hint-line block">{{ s.members | map(attribute="name") | join(", ") }}{% if s.period == "both" %} · morning and bedtime{% endif %}{% if s.school_days_only and period == "morning" %} · school days only{% endif %}</span></span>
+      <span class="member-name">{{ s.title }}<span class="hint-line block">{{ s.members | map(attribute="name") | join(", ") }}{% if s.period == "both" %} · morning and bedtime{% endif %}{% if s.school_days_only and morning %} · school days only{% endif %}</span></span>
       <a class="btn" href="/portal/routines/{{ s.id }}">Edit</a>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="hint-line">No {{ name | lower }} steps yet.</p>
+  <p class="hint-line">No {{ name | lower }} steps yet. Routines are little checklists on the Chores screen. They start fresh every day and don't pay.</p>
   {% endif %}
+
+  <form method="post" action="/portal/routines/times" class="routine-times">
+    <h3>When {{ name }} Shows</h3>
+    <div class="field-row">
+      {{ time_field("morning_from", "Shows from", not morning) }}
+      {{ time_field("morning_until", "Shows until", not morning) }}
+      {{ time_field("bedtime_from", "Shows from", morning) }}
+    </div>
+    <p class="hint">{% if morning %}Outside these times, the routine boxes fold to one line and the Chores screen shows only chores.{% else %}Bedtime steps show from then until bedtime is over.{% endif %}</p>
+    <div class="actions"><button class="btn" type="submit">Save Times</button></div>
+  </form>
 </section>
 {% endfor %}
 
-<form method="post" action="/portal/routines/new" class="card form">
-  <h2>Add a step</h2>
+<form method="post" action="/portal/routines/new{{ add_query(request) }}" class="card form wide-form" id="add-step" data-tab="Add a Step">
+  <h2 class="span-all">Add a Step</h2>
   {{ routine_fields(values, errors, members, icons) }}
-  <div class="actions"><button class="btn primary" type="submit">Add step</button></div>
+  <div class="actions"><button class="btn primary" type="submit">Add Step</button></div>
 </form>
-
-<form method="post" action="/portal/routines/times" class="card form">
-  <h2>When they show</h2>
-  <div class="field-row">
-    <label class="field">
-      <span>Morning steps show from</span>
-      <input class="time-input" type="time" name="morning_from" value="{{ times.morning_from }}" required>
-      {% if time_errors.morning_from %}<p class="field-error">{{ time_errors.morning_from }}</p>{% endif %}
-    </label>
-    <label class="field">
-      <span>Morning steps show until</span>
-      <input class="time-input" type="time" name="morning_until" value="{{ times.morning_until }}" required>
-      {% if time_errors.morning_until %}<p class="field-error">{{ time_errors.morning_until }}</p>{% endif %}
-    </label>
-    <label class="field">
-      <span>Bedtime steps show from</span>
-      <input class="time-input" type="time" name="bedtime_from" value="{{ times.bedtime_from }}" required>
-      {% if time_errors.bedtime_from %}<p class="field-error">{{ time_errors.bedtime_from }}</p>{% endif %}
-    </label>
-  </div>
-  <p class="hint">Outside these times, the routine boxes fold to one line and the Chores screen shows only chores.</p>
-  <div class="actions"><button class="btn" type="submit">Save times</button></div>
-</form>
+</div>
 {% endblock %}

@@ -1,9 +1,11 @@
 {% extends "portal/_layout.html" %}
-{% block title %}Wall screen{% endblock %}
+{% block title %}Wall Screen{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal">&lsaquo; Home</a>
-<h1>Wall screen</h1>
+<div class="touch-head">
+  <a class="back" href="/portal">&lsaquo; Home</a>
+  <h1>Wall Screen</h1>
+</div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
 <a class="card link-card" href="/portal/weather">
@@ -16,7 +18,7 @@
 </a>
 
 <form method="post" action="/portal/screen" class="card form">
-  <h2>Night mode</h2>
+  <h2>Night Mode</h2>
   <p class="hint-line">The wall goes dark overnight, showing only a dim clock. Tap it to wake it for a couple of minutes. Phones aren't affected.</p>
   <label class="check"><input type="checkbox" name="enabled" value="1" {% if values.enabled %}checked{% endif %}> Turn on night mode</label>
   <div class="field-row">

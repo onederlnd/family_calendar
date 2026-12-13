@@ -2117,3 +2117,351 @@ body.wall::-webkit-scrollbar, body.wall *::-webkit-scrollbar { display: none; }
 .aisle-input { width: 6.5rem; flex: none; font: inherit; min-height: 44px; padding: 0 0.7rem; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
 .store-hint { flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; color: var(--muted); font-weight: 700; font-size: 0.9rem; text-decoration: none; }
 .store-hint:hover { color: var(--accent); }
+
+/* "+" on the Parents home: a sheet of big tiles for everything a parent can add. */
+.add-sheet {
+  border: 0; padding: 1rem 1.1rem 1.25rem; border-radius: var(--radius); background: var(--surface);
+  width: min(640px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; box-shadow: var(--soft-shadow);
+}
+.add-sheet::backdrop { background: rgba(20, 30, 28, 0.45); }
+.add-sheet[open] { animation: sheet-in 160ms ease-out; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.add-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+.add-sheet-head h2 { margin: 0; font-size: 1.3rem; }
+.add-sheet-close {
+  width: var(--touch); height: var(--touch); border-radius: 50%; border: 0; background: var(--accent-soft); font-size: 2rem;
+  line-height: 1; cursor: pointer; color: inherit;
+}
+.add-tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; grid-template-columns: repeat(3, 1fr); }
+.add-tile {
+  min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem;
+  padding: 0.6rem 0.4rem; border-radius: var(--radius); background: var(--accent-soft); color: inherit;
+  text-decoration: none; font-weight: 700; text-align: center; line-height: 1.15;
+}
+.add-tile:hover, .add-tile:focus-visible { background: var(--accent); color: #fff; }
+.add-tile-icon { font-size: 1.8rem; line-height: 1; }
+@media (max-width: 560px) {
+  .add-sheet[open] {
+    margin: auto 0 0; width: 100vw; max-width: 100vw; border-radius: var(--radius) var(--radius) 0 0;
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  }
+  .add-tile { min-height: 76px; }
+}
+@media (prefers-reduced-motion: reduce) { .add-sheet[open] { animation: none; } }
+
+/* ---------- Touch-friendly Parents pages (.touch-page; pieces in _touch.html) ---------- */
+.touch-page { font-size: 1.1rem; padding-bottom: 1rem; }
+.touch-page .back { display: inline-flex; align-items: center; min-height: 56px; padding-right: 1rem; font-size: 1.1rem; }
+.touch-page .form { gap: 1rem; }
+.touch-section { display: flex; flex-direction: column; gap: 1.1rem; margin: 0; border: 0; min-width: 0; }
+fieldset.touch-section { padding: 1.25rem; }
+.touch-section legend { padding: 0; float: left; width: 100%; }
+.touch-section legend + * { clear: both; }
+.touch-section h2 { margin: 0; font-size: 1.25rem; }
+.touch-page .field > span, .touch-page .field legend { font-size: 1.1rem; font-weight: 700; }
+.touch-page .hint { font-size: 1rem; }
+.touch-page .field-error { font-size: 1rem; }
+.touch-page .field input[type="text"], .touch-page .field input[type="date"], .touch-page .field input[type="number"] {
+  min-height: var(--touch); font-size: 1.2rem; padding: 0 1rem;
+}
+.touch-page .field input[type="date"] { max-width: 18rem; }
+.touch-page .money-input { min-height: var(--touch); font-size: 1.3rem; max-width: 14rem; }
+.touch-page .field .money-input input { min-height: calc(var(--touch) - 4px); font-size: 1.3rem; }
+.touch-page .btn { min-height: 56px; padding: 0 1.5rem; font-size: 1.1rem; }
+.touch-page .who-picker { gap: 0.6rem; }
+.touch-page .who-inner { min-height: var(--touch); font-size: 1.15rem; padding: 0.35rem 1.2rem 0.35rem 0.4rem; }
+.touch-page .who-inner.pad { padding: 0 1.3rem; justify-content: center; }
+.touch-page .who-inner .avatar { --size: 2.9rem; }
+/* Two to five choices: equal-width buttons across the card. */
+.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.segmented .who-inner { width: 100%; }
+.day-pills { display: grid; grid-template-columns: repeat(7, 1fr); }
+.day-pills .who-inner { width: 100%; padding: 0; }
+.stepper { display: inline-flex; align-items: center; gap: 0.6rem; }
+.stepper input[type="number"] {
+  width: 6rem; text-align: center; font-weight: 800; font-size: 1.5rem !important; padding: 0 !important; -moz-appearance: textfield;
+}
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.step-btn {
+  width: var(--touch); height: var(--touch); border-radius: 50%; border: 2px solid var(--line); background: #fff;
+  font: inherit; font-size: 2rem; font-weight: 700; line-height: 1; color: var(--accent); cursor: pointer;
+}
+.step-btn:active { background: var(--accent-soft); }
+.step-unit { font-size: 1.6rem; color: #d99a00; margin-left: -0.3rem; }
+.quick-fill { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pill {
+  min-height: 56px; padding: 0 1.2rem; border-radius: 999px; border: 2px solid var(--line); background: #fff;
+  font: inherit; font-weight: 700; color: var(--ink); cursor: pointer;
+}
+.pill:active { background: var(--accent-soft); border-color: var(--accent); }
+.save-bar {
+  position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: flex-end; gap: 0.75rem;
+  margin: 0 -0.25rem; padding: 0.75rem 0.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 75%, transparent);
+}
+.save-bar .btn { min-height: var(--touch); min-width: 9rem; font-size: 1.2rem; }
+.touch-page .danger-zone { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; }
+.touch-page .danger-zone h2 { margin: 0; font-size: 1.15rem; }
+.touch-page .danger-zone .hint { margin: 0; }
+@media (max-width: 560px) {
+  .day-pills { grid-template-columns: repeat(4, 1fr); }
+  .segmented .who-inner { font-size: 1rem; padding: 0 0.4rem; }
+  .save-bar .btn { flex: 1; min-width: 0; }
+}
+body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
+.segmented > *, .day-pills > * { min-width: 0; }
+.segmented .who-inner, .day-pills .who-inner { min-width: 0; text-align: center; }
+/* Less scrolling: two columns on landscape screens; short fields as label-left rows. */
+.touch-cols { display: flex; flex-direction: column; gap: 1rem; }
+.touch-col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+@media (min-width: 900px) {
+  .touch-cols { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+}
+.touch-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.touch-label { font-weight: 700; font-size: 1.1rem; }
+.touch-row .money-input { flex: 0 1 12rem; }
+.touch-row input[type="date"] {
+  font: inherit; font-size: 1.2rem; min-height: var(--touch); padding: 0 1rem;
+  border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink);
+}
+.touch-page .touch-section { gap: 0.9rem; }
+.touch-page .card.touch-section { padding: 1rem 1.25rem; }
+.touch-page h1 { margin: 0 0 0.5rem; }
+.more-options summary {
+  min-height: 56px; display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: 700; color: var(--accent);
+  list-style: none;
+}
+.more-options summary::-webkit-details-marker { display: none; }
+.more-options summary::before { content: "▸"; transition: transform 0.15s; }
+.more-options[open] summary::before { transform: rotate(90deg); }
+.more-options > * + * { margin-top: 0.6rem; }
+@media (prefers-reduced-motion: reduce) { .more-options summary::before { transition: none; } }
+.touch-head { display: flex; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.touch-head h1 { margin: 0; }
+:has(> .touch-page .save-bar) { padding-bottom: 0 !important; }
+.touch-page .touch-section { gap: 0.75rem; }
+.save-bar { padding-top: 0.5rem; padding-bottom: calc(0.6rem + env(safe-area-inset-bottom)); }
+.segmented .who-inner { white-space: nowrap; padding: 0 0.5rem; }
+.touch-head { margin: -0.6rem 0 0.4rem; }
+.touch-page .card.touch-section { padding: 0.85rem 1.2rem; }
+.stepper input[type="number"] { height: var(--touch); border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); }
+
+/* Touch style across every Parents page. */
+.touch-page .field input[type="password"], .touch-page .field input[type="tel"], .touch-page .field input[type="email"],
+.touch-page .field input[type="url"], .touch-page .field input[type="time"], .touch-page .when input,
+.touch-page input.time-input {
+  font: inherit; min-height: var(--touch); font-size: 1.2rem; padding: 0 1rem;
+  border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink);
+}
+.touch-page select { min-height: var(--touch); font-size: 1.15rem; padding: 0 0.9rem; border-radius: 14px; }
+.touch-page .field textarea { font-size: 1.15rem; padding: 0.8rem 1rem; }
+.touch-page .money-input { min-height: var(--touch); }
+.touch-page .money-input input { min-height: 56px; font-size: 1.2rem; }
+.touch-page .actions { gap: 0.75rem; flex-wrap: wrap; }
+/* Pages with one long form use the save bar (_touch.html save_bar) to keep Save in reach;
+   pages with several small forms keep each Save in its own card. */
+.touch-page .actions { margin-top: 0.9rem; }
+/* On/off settings: a big switch instead of a small tick box. */
+.touch-page .check { display: flex; align-items: center; gap: 0.9rem; min-height: var(--touch); font-size: 1.1rem; cursor: pointer; }
+.touch-page .check input[type="checkbox"], .touch-page input.big-check {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; cursor: pointer; margin: 0;
+  width: 64px; height: 38px; border-radius: 999px; background: #d9d2c5; transition: background 0.15s;
+}
+.touch-page .check input[type="checkbox"]::before, .touch-page input.big-check::before {
+  content: ""; position: absolute; top: 4px; left: 4px; width: 30px; height: 30px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform 0.15s;
+}
+.touch-page .check input:checked, .touch-page input.big-check:checked { background: var(--accent); }
+.touch-page .check input:checked::before, .touch-page input.big-check:checked::before { transform: translateX(26px); }
+.touch-page .check input:focus-visible, .touch-page input.big-check:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .touch-page .check input, .touch-page .check input::before, .touch-page input.big-check, .touch-page input.big-check::before { transition: none; }
+}
+.touch-page .swatch-dot { width: 56px; height: 56px; }
+.touch-page .link-card { min-height: 80px; }
+.touch-page .page-head.touch-head { justify-content: flex-start; }
+.touch-page .page-head.touch-head > :last-child { margin-left: auto; }
+.touch-page .money-head.touch-head { margin-top: -0.6rem; }
+.touch-page .staple-grid { gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+.touch-page .staple-pick {
+  min-height: 60px; padding: 0 1rem; border: 2px solid var(--line); border-radius: 16px; background: #fff; cursor: pointer; font-size: 1.1rem;
+}
+.touch-page .staple-pick:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.touch-page .staple-pick input { width: 26px; height: 26px; accent-color: var(--accent); }
+/* Stacked cards flow into two columns on landscape screens, so a page scrolls less. */
+@media (min-width: 900px) {
+  .card-flow { column-count: 2; column-gap: 1rem; }
+  .card-flow > * { break-inside: avoid; display: block; width: 100%; margin-top: 0; }
+  .card-flow > .card { margin-bottom: 1rem; }
+}
+.touch-page input[type="text"], .touch-page input[type="date"], .touch-page input[type="search"] { min-height: 56px; font-size: 1.1rem; }
+.touch-page .aisle-input, .touch-page .note-input { min-height: 56px; font-size: 1.1rem; }
+.touch-page summary { min-height: 56px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.homes-fold > summary h2 { margin: 0; display: inline; font-size: 1.2rem; }
+.homes-fold[open] > summary { margin-bottom: 0.75rem; }
+.aisle-grid { display: grid; gap: 0.5rem; }
+@media (min-width: 900px) { .touch-col .aisle-grid.two { grid-template-columns: 1fr 1fr; column-gap: 1rem; } }
+.aisle-grid.two .aisle-row { font-size: 0.95rem; }
+.aisle-grid.two .aisle-row > span { min-width: 0; overflow-wrap: anywhere; }
+.aisle-grid.two .aisle-input { width: 5rem; }
+/* Long choices (like Wi-Fi security) wrap inside their button instead of spilling over. */
+.segmented.long .who-inner { white-space: normal; line-height: 1.15; border-radius: 18px; padding: 0.4rem 0.6rem; justify-content: center; }
+/* Parents pages: long text always wraps inside its box, and text never sits flush against
+   the buttons, fields or cards that follow it. */
+.touch-page p, .touch-page .hint, .touch-page .hint-line, .touch-page summary { overflow-wrap: anywhere; min-width: 0; }
+.touch-page :is(p, .hint, .hint-line, .lede) + :is(.actions, form, .field, label, fieldset, .card, table, details, .who-picker, .staple-grid, .aisle-grid) { margin-top: 0.9rem; }
+.touch-page :is(.card, form, section, details) + :is(.card, form, section, details, .actions) { margin-top: 1rem; }
+.touch-page .card-flow > * + * { margin-top: 0; }
+.touch-page .cal-help { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+.touch-page .cal-help .hint + .hint { margin-top: 0.6rem; }
+/* Calendars table on a phone: each calendar becomes a small card instead of a table wider than the screen. */
+@media (max-width: 640px) {
+  .cal-table thead { display: none; }
+  .cal-table, .cal-table tbody { display: block; }
+  .cal-table tr { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem 1rem; align-items: center;
+    padding: 0.75rem 0; border-top: 1px solid var(--line); }
+  .cal-table td { display: contents; border: 0; padding: 0; }
+  .cal-table td.cal-name { display: block; grid-column: 1 / -1; order: -1; font-weight: 700; overflow-wrap: anywhere; }
+  .cal-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-weight: 600; }
+  .cal-table select { width: 100%; max-width: 12rem; justify-self: end; }
+}
+.card-flow > form.form { display: flex; }
+.touch-page .when { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.touch-page .when > input { min-width: 0; flex: 1 1 9rem; }
+
+/* Pager (reusable): <div class="pager" data-pager> around a page's sections. Each section
+   (give it data-tab="Short Name") becomes one full-width, full-height page; you move between
+   them sideways with big arrows, a swipe, or the tabs on top (page.js adds those). The page
+   itself doesn't scroll; a section taller than the screen scrolls inside itself. */
+.portal-main:has(.pager) { max-width: none; padding-bottom: 0.75rem; }
+.pager-wrap { position: relative; }
+.pager {
+  display: flex; height: var(--pager-height, 70vh);
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+  overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.pager::-webkit-scrollbar, .pager > *::-webkit-scrollbar, .pager > .pager-group > *::-webkit-scrollbar { display: none; }
+.pager > .pager-group { display: contents; }
+.touch-page .pager.pager > :not(.pager-group), .touch-page .pager.pager > .pager-group > * {
+  flex: 0 0 100%; margin: 0; position: relative; scroll-snap-align: start;
+  overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; box-sizing: border-box;
+  padding: 1.25rem 4.75rem; box-shadow: none;
+}
+/* A section with more below fades out at the bottom so it's clear it scrolls. */
+.pager .pager-more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent); }
+/* The section tabs share the title row: back link, title, tabs, then any button. */
+.touch-head:has(.pager-nav) { flex-wrap: nowrap; margin-bottom: 0.5rem; }
+.touch-head:has(.pager-nav) h1 { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.6rem; }
+.touch-head:has(.pager-nav) > :not(.pager-nav, h1) { flex: 0 0 auto; }
+.pager-nav { position: relative; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; }
+.pager-nav[hidden] { display: none; }
+.pager-tabs { display: flex; gap: 0.4rem; min-width: 0; overflow: hidden; }
+.pager-tab {
+  flex: 0 0 auto; min-height: 48px; padding: 0 1rem; border-radius: 999px; border: 2px solid var(--line);
+  background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.pager-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pager-menu {
+  display: none; min-height: 48px; max-width: 100%; padding: 0 1rem; border-radius: 999px; border: 2px solid var(--accent);
+  background: var(--surface); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pager-menu::after { content: " \25BE"; }
+.pager-nav.folded .pager-menu { display: block; }
+.pager-nav.folded .pager-tabs {
+  display: none; position: absolute; top: calc(100% + 0.4rem); left: 50%; transform: translateX(-50%); z-index: 20;
+  flex-direction: column; gap: 0.35rem; padding: 0.5rem; min-width: 14rem; overflow: visible;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 30px rgba(0,0,0,.18);
+}
+.pager-nav.folded.open .pager-tabs { display: flex; }
+.pager-nav.folded .pager-tab { text-align: left; }
+.pager-arrow {
+  position: absolute; top: 50%; z-index: 5; width: 64px; height: 64px; margin-top: -32px;
+  display: grid; place-items: center; border-radius: 50%; border: 0; cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 80%, transparent); color: #fff; font-size: 2.4rem; line-height: 1;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); transition: opacity 0.2s;
+}
+.pager-arrow.prev { left: 0.6rem; }
+.pager-arrow.next { right: 0.6rem; }
+.pager-arrow:disabled { opacity: 0; pointer-events: none; }
+.pager-arrow[hidden] { display: none; }
+/* Inside a page, lists spread out across the width instead of running down one long column. */
+.pager .member-list, .pager .approval-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); column-gap: 1.5rem; }
+.pager .member-list li:first-child .member-row { border-top: 1px solid var(--line); }
+.pager .form.wide-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1rem 2rem; align-items: start; }
+.pager .form.wide-form > .actions { grid-column: 1 / -1; }
+/* Phones: the same pager, with smaller arrows down in the corners so they don't cover the text. */
+@media (max-width: 899px) {
+  .touch-page .pager.pager > :not(.pager-group), .touch-page .pager.pager > .pager-group > * { padding: 1rem 1rem 5rem; }
+  .pager-arrow { top: auto; bottom: 0.75rem; margin-top: 0; width: 56px; height: 56px; font-size: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pager { scroll-behavior: auto; }
+  .pager-arrow { transition: none; }
+}
+/* Chores waiting for a parent's OK sit at the top of the list, with the OK right on the chore. */
+.chore-cards > li.waiting { background: var(--accent-soft); border-radius: 14px; padding: 0 0.6rem 0.6rem; margin: 0.35rem 0; }
+.chore-cards > li.waiting .member-row { border-top: 0; }
+.approval-strip { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.6rem 0.25rem 0; border-top: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.approval-strip .approval-text { flex: 1 1 10rem; display: flex; flex-direction: column; min-width: 0; }
+.approval-strip form { margin: 0; }
+.waiting-count { margin-left: 0.5rem; font-size: 0.9rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 0.15rem 0.6rem; border-radius: 999px; vertical-align: middle; }
+.approval-strip .strip-actions { display: flex; gap: 0.5rem; margin-left: auto; }
+@media (max-width: 899px) { .chore-cards > li.waiting { padding: 0 0.3rem 0.5rem; } .chore-cards > li.waiting .member-row { gap: 0.6rem; padding-right: 0; } }
+.pager .section-gap { margin-top: 1.75rem; }
+.pager .account-block + .account-block { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.pager .routine-times { margin-top: 1.75rem; }
+.pager .routine-times h3 { margin: 0; }
+
+/* Sections laid out across the full width so they don't grow tall. */
+.pager .kid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr)); gap: 0.75rem 2rem; }
+@media (max-width: 599px) {
+  .touch-head:has(.pager-nav) { flex-wrap: wrap; }
+  .touch-head:has(.pager-nav) .pager-nav { order: 5; flex: 1 1 100%; }
+}
+.pager .kid-grid .kid-fields .field-row { display: grid; grid-template-columns: 9.5rem 1fr; gap: 0.75rem; }
+.pager .kid-grid .kid-fields textarea { min-height: 3.2rem; }
+.pager .wide-form > .span-all, .pager .wide-form > .save-bar, .pager .wide-form > .actions, .pager .wide-form > .notice { grid-column: 1 / -1; }
+.pager .wide-form > h2 { margin: 0; }
+.pager .step-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); column-gap: 2rem; }
+.pager .step-list li { padding: 0.35rem 0; }
+.pager .step-list li:first-child { border-top: 0; }
+.pager .step-list li { border-top: 0; border-bottom: 1px solid var(--line); }
+.pager .routine-times { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 1.25rem; margin-top: 0.6rem; }
+.pager .routine-times h3 { flex: 1 1 100%; margin: 0; }
+.pager .routine-times .field-row { display: contents; }
+.pager .routine-times .field { margin: 0; }
+.pager .routine-times .hint { flex: 1 1 16rem; margin: 0; }
+.pager .routine-times .actions { margin: 0; }
+@media (min-width: 1100px) {
+  .pager #add-step.wide-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pager #add-step [data-icon-picker] { grid-column: span 2; }
+  .pager #add-step fieldset:has([name="member_ids"]) { order: 1; }
+  .pager #add-step fieldset:has([name="periods"]) { order: 2; grid-column: span 2; }
+  .pager #add-step > .actions { order: 3; }
+}
+@media (min-width: 1000px) {
+  .pager #wifi.wide-form { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1000px) {
+  .pager #homes .wide-form { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }
+  .pager #homes .wide-form > .check, .pager #homes .wide-form > p.hint, .pager #homes .wide-form > fieldset { grid-column: 1; }
+  .pager #homes .wide-form > .field-row, .pager #homes .wide-form > label.field { grid-column: 2; }
+}
+@media (min-width: 1000px) {
+  .pager #stars .wide-form { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; }
+  .pager #stars .wide-form > .check, .pager #stars .wide-form > label.field { grid-column: 1; }
+  .pager #stars .wide-form > fieldset { grid-column: 2; grid-row: 1 / span 3; }
+  .pager #stars .wide-form > div.field { grid-column: 3; grid-row: 1 / span 3; }
+}
+/* Parents pages on a wide but short screen (1422x800): size the text by the height too, so
+   each section fits without scrolling. */
+html:has(.touch-page .pager) { font-size: clamp(16px, min(1.4vw, 2.25vh), 22px); }
+@media (max-width: 599px) {
+  .touch-head:has(.pager-nav) h1 { white-space: normal; overflow: visible; font-size: 1.4rem; }
+  .pager .routine-times .field { flex: 1 1 8rem; min-width: 0; }
+  .pager .routine-times .field input { width: 100%; min-width: 0; }
+}
+/* A section that is itself a form fills the page height: keep its fields their own size. */
+.pager .form > .field { flex: 0 0 auto; }

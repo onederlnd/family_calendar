@@ -17,27 +17,28 @@
 {%- endmacro %}
 
 {% block portal %}
-<a class="back" href="/portal/money">&lsaquo; Money</a>
-<div class="money-head">
+<div class="money-head touch-head">
+  <a class="back" href="/portal/money">&lsaquo; Money</a>
   {{ avatar(member) }}
   <h1>{{ member.name }}</h1>
   <span class="balance big">{{ balance | money }}</span>
 </div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
-<section class="card">
+<div class="pager" data-pager aria-label="{{ member.name }}'s money sections">
+<section class="card" id="record" data-tab="Record">
   <h2>Record</h2>
   {{ amount_form("payout", "Paid out", "Record payout", "How (cash, card…)", "btn primary") }}
   {{ amount_form("bonus", "Bonus", "Add bonus", "What for") }}
   <details class="more" {% if errors.adjustment_up or errors.adjustment_down %}open{% endif %}>
-    <summary>Fix a mistake</summary>
+    <summary>Fix a Mistake</summary>
     {{ amount_form("adjustment_up", "Add", "Add", "Reason") }}
     {{ amount_form("adjustment_down", "Take away", "Take away", "Reason") }}
   </details>
 </section>
 
-<section class="card">
-  <h2>Savings goal</h2>
+<section class="card" id="goal" data-tab="Savings Goal">
+  <h2>Savings Goal</h2>
   {% if goal %}
   {% set pct = [100, [0, balance * 100 // goal.target_cents] | max] | min %}
   <div class="goal big">
@@ -51,18 +52,18 @@
     <div class="money-input"><span aria-hidden="true">$</span>
       <input type="text" name="target" inputmode="decimal" placeholder="0.00" aria-label="Goal amount"
              value="{{ values.goal_target if values.goal_target is defined else ('%.2f' | format(goal.target_cents / 100) if goal else '') }}" required></div>
-    <button class="btn" type="submit">{{ "Save goal" if goal else "Set goal" }}</button>
+    <button class="btn" type="submit">{{ "Save Goal" if goal else "Set Goal" }}</button>
     {% if errors.goal_name %}<p class="field-error">{{ errors.goal_name }}</p>{% endif %}
     {% if errors.goal_target %}<p class="field-error">{{ errors.goal_target }}</p>{% endif %}
   </form>
   {% if goal %}
   <form method="post" action="/portal/money/{{ member.id }}/goal/remove" data-confirm="Remove the savings goal?">
-    <button class="btn ghost" type="submit">Remove goal</button>
+    <button class="btn ghost" type="submit">Remove Goal</button>
   </form>
   {% endif %}
 </section>
 
-<section class="card">
+<section class="card" id="history" data-tab="History">
   <h2>History</h2>
   {% if entries %}
   <table class="ledger">
@@ -78,4 +79,5 @@
   <p class="hint-line">Nothing yet.</p>
   {% endif %}
 </section>
+</div>
 {% endblock %}

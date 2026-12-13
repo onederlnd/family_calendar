@@ -38,7 +38,7 @@ def test_pet_reacts_to_whats_left():
 def test_a_kid_with_nothing_on_gets_a_free_day(client, family):
     html = client.get(f"/people/{family['Sam']}").text
     assert "Hi Sam!" in html and "A free day!" in html and "kd-path" not in html
-    assert "Coming up" in html and "× Everyone" in html.replace("&times;", "×")
+    assert "Coming Up" in html and "× Everyone" in html.replace("&times;", "×")
 
 
 def test_parents_keep_their_page(client, family):
@@ -73,7 +73,7 @@ def test_routine_right_now_can_be_ticked_from_the_page(client, settings, family)
     client.post("/portal/routines/new", data={"title": "Brush teeth", "periods": ["morning"], "member_ids": [str(family["Sam"])]})
     page = f"/people/{family['Sam']}"
     html = client.get(page).text
-    assert "Morning routine" in html and "is-now" in html and "Right now" in html and "Morning · 0 of 1" in html
+    assert "Morning routine" in html and "is-now" in html and "Right Now" in html and "Morning · 0 of 1" in html
     (step,) = rows(settings, "SELECT id FROM routine_step")
     client.post(f"/routines/{step[0]}/toggle", data={"member_id": family["Sam"], "period": "morning", "next": page})
     html = client.get(page).text

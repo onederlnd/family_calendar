@@ -131,7 +131,7 @@ def test_parents_set_shop_hours(client, settings):
     client.post("/portal/stars", data={"stars_on": "1", "jar_goal": "100", "jar_reward": "Pizza",
                                        "shop_closed_school_mornings": "1"})
     assert sql(settings, "SELECT shop_closed_bedtime, shop_closed_school_mornings FROM household") == [(0, 1)]
-    assert "Close the pet shop" in client.get("/portal/chores").text
+    assert "Close the Pet Shop" in client.get("/portal/chores").text
 
 
 def test_each_pet_plays_its_own_way(client, settings):

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import avatar, keypad %}
-{% block title %}Parent portal{% endblock %}
+{% block title %}Parent Portal{% endblock %}
 {% block body_class %}portal{% endblock %}
 {% block body_attrs %}data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endblock %}
 
@@ -14,7 +14,7 @@
 
   <div class="actions center">
     {% if other_parents %}<a class="btn ghost" href="/portal/unlock">Not {{ parent.name }}?</a>{% endif %}
-    <a class="btn ghost" href="/">Back to calendar</a>
+    <a class="btn ghost" href="/">Back to Calendar</a>
   </div>
 </main>
 {% endblock %}

@@ -47,7 +47,7 @@ def test_fill_in_common_items_keeps_ones_taken_off(client, settings, parent):
     rows(settings, "DELETE FROM list_usual WHERE text IN ('Milk', 'Eggs')")
     hidden = rows(settings, "SELECT id FROM list_usual WHERE text = 'Bread'")[0][0]
     client.post(f"/lists/usuals/{hidden}/forget")
-    assert "Fill in common items (2)" in client.get(f"/portal/lists/{g}/staples").text
+    assert "Fill in Common Items (2)" in client.get(f"/portal/lists/{g}/staples").text
     resp = client.post(f"/portal/lists/{g}/starters", follow_redirects=True)
     assert "Common items added" in resp.text
     assert rows(settings, "SELECT hidden FROM list_usual WHERE text = 'Bread'") == [(1,)]
@@ -67,7 +67,7 @@ def test_staples_go_on_with_one_tap(client, settings, parent):
     client.post(f"/portal/lists/{g}/staples", data={"staple": staple_ids(settings, "Milk", "Eggs", "Bananas")})
     add(client, settings, "Milk")
     html = client.get(f"/lists/{g}").text
-    assert "Add staples (2)" in html and "Eggs<span class=\"staple-star\"" in html.replace("\n", "")
+    assert "Add Staples (2)" in html and "Eggs<span class=\"staple-star\"" in html.replace("\n", "")
     client.post(f"/lists/{g}/staples")
     assert sorted(t for t, _ in items(settings)) == ["Bananas", "Eggs", "Milk"]
     assert "Add staples" not in client.get(f"/lists/{g}").text
@@ -128,7 +128,7 @@ def test_anyone_can_switch_stores_but_not_change_aisles(client, settings, parent
     client.post(f"/lists/{g}/store", data={"store_id": "2"})
     assert rows(settings, "SELECT store_id FROM family_list WHERE id = ?", g) == [(2,)]
     html = client.get(f"/lists/{g}").text
-    assert "Any store" in html and "Kroger" in html and 'aria-pressed="true">Costco' in html
+    assert "Any Store" in html and "Kroger" in html and 'aria-pressed="true">Costco' in html
     for url, data in [("/portal/stores/new", {"name": "X"}), ("/portal/stores/1", {"name": "X", "aisle_dairy": "1"}),
                       ("/portal/stores/1/remove", {})]:
         assert client.post(url, data=data, follow_redirects=False).headers["location"].startswith("/portal/unlock")
@@ -161,7 +161,7 @@ def test_lists_without_store_sections_have_no_stores_or_staples(client, settings
     client.post("/portal/stores/new", data={"name": "Kroger"})
     todo = list_id(settings, "To-do")
     html = client.get(f"/lists/{todo}").text
-    assert "Any store" not in html and "Add staples" not in html
+    assert "Any Store" not in html and "Add staples" not in html
     assert client.get(f"/portal/lists/{todo}/staples").status_code == 404
 
 
@@ -189,6 +189,6 @@ def test_unlocking_never_goes_off_to_another_page_kind(client, settings, parent)
 
 
 def test_parents_home_shows_stores_on_the_lists_tile(client, settings, parent):
-    assert "Lists &amp; stores" in client.get("/portal").text and "add stores for aisles" in client.get("/portal").text
+    assert "Lists &amp; Stores" in client.get("/portal").text and "add stores for aisles" in client.get("/portal").text
     client.post("/portal/stores/new", data={"name": "Kroger"})
     assert "1 store" in client.get("/portal").text

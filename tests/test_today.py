@@ -306,3 +306,33 @@ def test_add_event_lives_in_the_parent_portal(client):
     assert "+ Add event" not in html and "/events/new" not in html
     assert "no-today-bar" in html  # nothing for everyone today, so the cards get that row too
     assert 'href="/events/new?next=/portal"' in client.get("/portal").text
+
+
+def test_the_parents_plus_adds_more_than_events(client):
+    setup(client)
+    home = client.get("/portal").text
+    assert 'class="add-round" href="/portal/add" data-opens="add-sheet"' in home and 'id="add-sheet"' in home
+    page = client.get("/portal/add").text  # the same tiles as a page, for browsers without the sheet
+    for href in ["/events/new?next=/portal", "/portal/chores/new?from=add", "/lists", "/portal/routines?from=add#add-step",
+                 "/portal/members/new?from=add", "/portal/money", "/portal/sitters/new?from=add",
+                 "/portal/house?from=add#add-pickup", "/portal/stores"]:
+        assert f'href="{href}"' in home and f'href="{href}"' in page
+    assert 'id="add-step"' in client.get("/portal/routines").text
+    assert 'id="add-pickup"' in client.get("/portal/pickups").text
+    # started from the "+" panel, saving goes back to the Parents home; the usual add buttons don't
+    assert 'action="/portal/pickups/new?from=add"' in client.get("/portal/pickups?from=add").text
+    assert 'action="/portal/pickups/new"' in client.get("/portal/pickups").text
+    pickup = {"name": "Trash", "icon": "🗑️", "next_date": "2030-01-07", "every_weeks": "1"}
+    resp = client.post("/portal/pickups/new?from=add", data=pickup, follow_redirects=False)
+    assert resp.headers["location"] == "/portal?notice=add_done"
+    assert "Added." in client.get(resp.headers["location"]).text
+    resp = client.post("/portal/pickups/new", data={**pickup, "name": "Recycling"}, follow_redirects=False)
+    assert resp.headers["location"].startswith("/portal/house")
+    assert 'action="/portal/chores/new?from=add"' in client.get("/portal/chores/new?from=add").text
+    assert 'action="/portal/members/new?from=add"' in client.get("/portal/members/new?from=add").text
+    assert "/portal/sitters/new?from=add" in client.get("/portal/sitters/new?from=add").text
+    assert 'action="/portal/routines/new?from=add"' in client.get("/portal/routines?from=add").text
+    bad = client.post("/portal/routines/new?from=add", data={"title": ""}, follow_redirects=False)
+    assert bad.status_code == 400 and 'action="/portal/routines/new?from=add"' in bad.text  # kept on a retry
+    client.post("/portal/lock")
+    assert client.get("/portal/add", follow_redirects=False).headers["location"] == "/portal/unlock"

@@ -115,10 +115,10 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
          "line": f"{fmt_money(owed)} saved up in total" if owed else "Balances, payouts, goals"},
         {"href": "/portal/google", "icon": "📅", "name": "Calendars", "line": calendars,
          "warn": any(a.status == "reconnect" for a in accounts)},
-        {"href": "/portal/lists", "icon": "📝", "name": "Lists & stores",
+        {"href": "/portal/lists", "icon": "📝", "name": "Lists & Stores",
          "line": " · ".join([", ".join(lists[:2]) or "No lists yet",
                              plural(stores, "store") if stores else "add stores for aisles"])},
         {"href": "/portal/house", "icon": "🏠", "name": "House", "line": house_line},
-        {"href": "/portal/screen", "icon": "🖼️", "name": "Wall screen", "line": " · ".join(screen)},
+        {"href": "/portal/screen", "icon": "🖼️", "name": "Wall Screen", "line": " · ".join(screen)},
         {"href": "/portal/app", "icon": "⚙️", "name": "App", "line": app_line},
     ]

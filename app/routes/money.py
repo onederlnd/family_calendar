@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.chores import WEEKDAYS, approve, balance, balances, fmt_money, parse_money, pending_approvals, schedule_text, send_back
-from app.deps import get_db, redirect, render, require_parent
+from app.deps import after_add, get_db, redirect, render, require_parent
 from app.models import (
     ADJUSTMENT,
     BONUS,
@@ -286,7 +286,7 @@ async def chore_create(request: Request, parent: Member = Depends(require_parent
     db.add(Chore(household_id=get_household(db).id, **fields))
     bump_version(db)
     db.commit()
-    return redirect("/portal/chores?notice=chore_added")
+    return after_add(request, "/portal/chores?notice=chore_added")
 
 
 @router.get("/portal/chores/{chore_id}")

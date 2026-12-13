@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
 {% from "_pets.html" import pet_picture, pet_plain, anchor_style %}
-{% block title %}{{ member.name }}'s pet · {{ household.name }}{% endblock %}
+{% block title %}{{ member.name }}'s Pet · {{ household.name }}{% endblock %}
 {% block body_class %}wall{% if room and not picking %} pet-home-page{% endif %}{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}" style="--member-color: {{ member.color }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
 
@@ -36,10 +36,10 @@
     <div class="pet-stage-level">Level {{ pet.level }} · {{ pet.stars }} &#11088; earned</div>
     <div class="pet-bar big"><span style="width: {{ pet.pct }}%"></span></div>
     <div class="pet-next">{{ pet.to_next }} more &#11088; &rarr; {{ pet.next_unlock }}</div>
-    <a class="btn ghost" href="/pets/{{ member.id }}?picking=1">Pick a different pet</a>
+    <a class="btn ghost" href="/pets/{{ member.id }}?picking=1">Pick a Different Pet</a>
   </section>
   <section class="pet-side">
-    <h2>Coming up</h2>
+    <h2>Coming Up</h2>
     <ol class="ladder">
       {% for step in ladder %}
       <li class="{{ 'got' if step.got }}"><span class="ladder-level">Level {{ step.level }}</span>

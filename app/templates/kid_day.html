@@ -29,7 +29,7 @@
 <main class="kd-board">
   <section class="kd-day" aria-label="{{ member.name }}'s day">
     <div class="kd-head">
-      <h2>My day</h2>
+      <h2>My Day</h2>
       <a class="kd-add" href="/events/new?who={{ member.id }}&next={{ here | urlencode }}">+ Add</a>
     </div>
 
@@ -69,12 +69,12 @@
     <div class="kd-below">
       {% if now_routine %}
       <div class="kd-card kd-now">
-        <h3>Right now</h3>
+        <h3>Right Now</h3>
         {{ routine_block(now_routine, member, here, stars=household.stars_on) }}
       </div>
       {% endif %}
       <div class="kd-card kd-next">
-        <h3>Next up</h3>
+        <h3>Next Up</h3>
         {% if next_up %}
         <div class="kd-next-row">
           <span class="kd-next-pic" aria-hidden="true">{{ next_up.stop.icon }}</span>
@@ -113,7 +113,7 @@
 
     {% if open_jobs %}
     <div class="kd-card">
-      <h3>Up for grabs</h3>
+      <h3>Up for Grabs</h3>
       <div class="chore-list">
         {% for inst in open_jobs[:2] %}{{ chore_card(inst, [], today, None, claimer=member, back=here, stars=household.stars_on) }}{% endfor %}
       </div>
@@ -123,13 +123,13 @@
 
     {% if my_items %}
     <div class="kd-card kd-mylist">
-      <h3>On the list for me</h3>
+      <h3>On the List for Me</h3>
       {{ on_my_lists(my_items[:3], here) }}
     </div>
     {% endif %}
 
     <div class="kd-card kd-week">
-      <div class="kd-head"><h3>Coming up</h3><a class="kd-more" href="/week">Whole week &rsaquo;</a></div>
+      <div class="kd-head"><h3>Coming Up</h3><a class="kd-more" href="/week">Whole week &rsaquo;</a></div>
       <ol class="kd-days">
         {% for d in week %}
         <li class="kd-dayline{% if d.flags %} flagged{% endif %}">

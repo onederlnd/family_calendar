@@ -1,7 +1,7 @@
 {% extends "setup/_layout.html" %}
 {% block setup %}
 <form method="post" action="/setup/more/homes" class="setup-card">
-  <h1>🏡 Two homes</h1>
+  <h1>🏡 Two Homes</h1>
   <p class="setup-lede">For kids who switch between two homes. The wall shows where they are and who picks up next.</p>
   <fieldset class="field big">
     <legend>Who switches homes?</legend>
@@ -27,7 +27,7 @@
   </div>
   <p class="hint">Name them like <em>Mom's</em> and <em>Dad's</em>, and the wall says who picks up: "Dad picks up Fri 5 PM".</p>
   <fieldset class="field big">
-    <legend>How they switch</legend>
+    <legend>How They Switch</legend>
     <div class="who-picker">
       {% for key, label in patterns.items() %}
       <label class="who-chip"><input type="radio" name="pattern" value="{{ key }}" {% if key == values.pattern %}checked{% endif %}>

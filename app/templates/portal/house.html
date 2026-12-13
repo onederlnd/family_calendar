@@ -1,35 +1,226 @@
 {% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% from "_touch.html" import segmented %}
 {% block title %}House{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal">&lsaquo; Home</a>
-<h1>House</h1>
+<div class="touch-head">
+  <a class="back" href="/portal">&lsaquo; Home</a>
+  <h1>House</h1>
+</div>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
-<a class="card link-card" href="/portal/pickups">
-  <span class="tile-icon" aria-hidden="true">&#128465;&#65039;</span>
-  <span class="link-card-text">
-    <span class="tile-name">Trash and recycling</span>
-    <span class="tile-line">{% if next_up %}Next: {% for p, day in next_up[:2] %}{{ p.name }} {{ day.strftime('%a %b ') ~ day.day }}{{ ", " if not loop.last }}{% endfor %}{% else %}Get a reminder on the wall the night before pickup{% endif %}</span>
-  </span>
-  <span class="chev" aria-hidden="true">&rsaquo;</span>
-</a>
+<div class="pager" data-pager aria-label="House sections">
+<section class="card" id="trash" data-tab="Trash &amp; Recycling">
+  <h2>Trash and Recycling</h2>
+  {% if pickups %}
+  <ul class="pickup-list">
+    {% for p, day in pickups %}
+    <li>
+      <span class="pickup-icons" aria-hidden="true">{{ p.icon }}</span>
+      <span class="member-name">{{ p.name }}
+        <span class="hint-line block">{{ "Every week" if p.every_weeks == 1 else "Every other week" }} on {{ day.strftime('%A') }}s · next {{ day.strftime('%b') }} {{ day.day }}</span></span>
+      <form method="post" action="/portal/pickups/{{ p.id }}/remove"><button class="btn ghost" type="submit" aria-label="Remove {{ p.name }}">Remove</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint-line">Add your pickups and the wall reminds everyone the night before: "Tonight: take out the trash and recycling."</p>
+  {% endif %}
 
-<a class="card link-card" href="/portal/guests">
-  <span class="tile-icon" aria-hidden="true">&#128246;</span>
-  <span class="link-card-text">
-    <span class="tile-name">Guests screen</span>
-    <span class="tile-line">{% if wifi_on %}Wi-Fi code for {{ household.wifi_name }}{% else %}Wi-Fi code for visitors{% endif %}{% if household.good_to_know %} and a Good to know note{% endif %}</span>
-  </span>
-  <span class="chev" aria-hidden="true">&rsaquo;</span>
-</a>
+  <form method="post" action="/portal/pickups/time" class="form section-gap">
+  <h2>Reminder Time</h2>
+  <label class="field">
+    <span>Show the reminder the night before, starting at</span>
+    <input class="time-input" type="time" name="reminder_from" value="{{ household.pickup_reminder_from }}" required>
+  </label>
+  <p class="hint-line">On pickup day it shows again until 10 AM. Tapping <strong>It's out</strong> on the wall hides it.</p>
+  <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+</form>
+</section>
 
-<a class="card link-card" href="/portal/sitter">
-  <span class="tile-icon" aria-hidden="true">&#129528;</span>
-  <span class="link-card-text">
-    <span class="tile-name">Babysitter</span>
-    <span class="tile-line">{% if sitters %}{{ sitters | length }} sitter code{{ "s" if sitters | length != 1 }} · {% endif %}Tonight's note, phone numbers, bedtimes, allergies</span>
-  </span>
-  <span class="chev" aria-hidden="true">&rsaquo;</span>
-</a>
-<p class="hint-line">The wall's <strong>Guests</strong> button shows the Wi-Fi code (no code needed to see it). Babysitter info is behind each sitter's own code.</p>
+<section class="card" id="pickup" data-tab="Add a Pickup">
+  <h2>Add a Pickup</h2>
+  <form method="post" action="/portal/pickups/new{{ add_query(request) }}" class="form" id="add-pickup">
+  <label class="field">
+    <span>What gets picked up</span>
+    <input type="text" name="name" value="{{ pickup_values.name }}" maxlength="30" placeholder="Trash, Recycling, Yard waste…" list="pickup-names" required>
+    <datalist id="pickup-names"><option value="Trash"><option value="Recycling"><option value="Yard waste"><option value="Compost"><option value="Bulk pickup"></datalist>
+    {% if pickup_errors.name %}<p class="field-error">{{ pickup_errors.name }}</p>{% endif %}
+  </label>
+  <fieldset class="field">
+    <legend>Picture</legend>
+    <div class="pics">
+      {% for i in icons %}
+      <label class="pic-choice"><input type="radio" name="icon" value="{{ i }}" {% if pickup_values.icon == i %}checked{% endif %}><span class="pic-dot">{{ i }}</span></label>
+      {% endfor %}
+    </div>
+    {% if pickup_errors.icon %}<p class="field-error">{{ pickup_errors.icon }}</p>{% endif %}
+  </fieldset>
+  <div class="field-row">
+    <label class="field">
+      <span>Next pickup day</span>
+      <input type="date" name="next_date" value="{{ pickup_values.next_date }}" required>
+      {% if pickup_errors.next_date %}<p class="field-error">{{ pickup_errors.next_date }}</p>{% endif %}
+    </label>
+    <div class="field">
+      <span>How often</span>
+      {{ segmented("every_weeks", [("1", "Every Week"), ("2", "Every Other Week")], pickup_values.every_weeks or "1", "How often") }}
+      {% if pickup_errors.every_weeks %}<p class="field-error">{{ pickup_errors.every_weeks }}</p>{% endif %}
+    </div>
+  </div>
+  <div class="actions"><button class="btn primary" type="submit">Add Pickup</button></div>
+</form>
+</section>
+
+<section class="card" id="wifi-page" data-tab="Wi-Fi">
+  <h2>Guest Wi-Fi</h2>
+  <form method="post" action="/portal/wifi" class="form wide-form" id="wifi" autocomplete="off">
+  <p class="hint-line span-all">Guests scan a QR code on the wall's <strong>Guests</strong> screen to join. If your router has a separate guest network, use that one.</p>
+  <label class="field">
+    <span>Network name</span>
+    <input type="text" name="name" value="{{ wifi_values.name }}" maxlength="32" required>
+    {% if wifi_errors.name %}<p class="field-error">{{ wifi_errors.name }}</p>{% endif %}
+  </label>
+  <div class="field">
+    <span>Security</span>
+    {{ segmented("security", security.items() | list, wifi_values.security, "Security") }}
+    {% if wifi_errors.security %}<p class="field-error">{{ wifi_errors.security }}</p>{% endif %}
+  </div>
+  <label class="field">
+    <span>Password</span>
+    <input type="password" name="password" maxlength="63" autocomplete="new-password" {% if has_password %}placeholder="Saved. Leave blank to keep it."{% endif %}>
+    {% if wifi_errors.password %}<p class="field-error">{{ wifi_errors.password }}</p>{% endif %}
+  </label>
+  <label class="check"><input type="checkbox" name="hidden" value="1" {% if wifi_values.hidden %}checked{% endif %}> The network is hidden (doesn't show in the Wi-Fi list)</label>
+  <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+</form>
+  {% if wifi_values.name %}
+<form method="post" action="/portal/wifi/off" class="section-gap">
+  <div class="card-head">
+    <p class="hint-line">Take the Wi-Fi code off the Guests screen and forget the password.</p>
+    <button class="btn ghost" type="submit">Remove</button>
+  </div>
+</form>
+{% endif %}
+</section>
+
+<section class="card" id="guests" data-tab="Guests Screen">
+  <h2>Guests Screen</h2>
+  <p class="hint-line">Shows next to the Wi-Fi code on the wall's <strong>Guests</strong> button. Anyone can see it, so keep private things (address, phone numbers, allergies) on the Babysitter pages.</p>
+  <form method="post" action="/portal/guests" class="form">
+  <label class="field">
+    <span>Good to know <span class="optional">(optional)</span></span>
+    <textarea name="good_to_know" rows="3" maxlength="2000" placeholder="Help yourself to anything in the fridge.&#10;The bathroom door sticks, give it a push.">{{ household.good_to_know or '' }}</textarea>
+  </label>
+  <p class="hint-line">Leave it blank to show just the Wi-Fi.</p>
+  <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+</form>
+</section>
+
+<section class="card" id="tonight" data-tab="Tonight's Note">
+  <p class="hint-line">Sitters open this from the wall's <strong>Guests</strong> screen (or on their phone on your Wi-Fi) with their own code. <a href="/sitter">See what they see &rsaquo;</a></p>
+  <form method="post" action="/portal/sitter/tonight" class="form">
+  <h2>Tonight's Note</h2>
+  <label class="field"><textarea name="note" rows="3" maxlength="1000" aria-label="Tonight's note" placeholder="Pizza money's on the counter. Home by 11. Leo can stay up till 8:30 since it's Friday.">{{ note or '' }}</textarea></label>
+  <p class="hint-line">Shows at the top of the babysitter page until noon tomorrow, then clears itself.</p>
+  <div class="actions"><button class="btn primary" type="submit">{{ "Update Note" if note else "Save Note" }}</button></div>
+</form>
+</section>
+
+<section class="card" id="codes" data-tab="Babysitter Codes">
+  <div class="card-head">
+    <h2>Babysitter Codes</h2>
+    <a class="btn primary" href="/portal/sitters/new">Add a Babysitter</a>
+  </div>
+  {% if sitters %}
+  <ul class="member-list">
+    {% for s in sitters %}
+    <li>
+      <a class="member-row" href="/portal/sitters/{{ s.id }}">
+        <span class="avatar sitter-avatar" aria-hidden="true">{{ s.name[:1] | upper }}</span>
+        <span class="member-name">{{ s.name }}
+          <span class="hint-line block">{% if not s.enabled %}Code is off{% elif s.works_until and s.works_until <= now %}Code has ended{% elif s.works_until %}Works until {{ s.works_until | localtime }}{% else %}Works any time{% endif %}{% if s.last_unlocked_at %} · last opened {{ s.last_unlocked_at | localtime }}{% endif %}</span>
+        </span>
+        <span class="chev" aria-hidden="true">&rsaquo;</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint-line">Give each sitter their own code, so you can see when they opened it and turn one off without changing anyone else's.</p>
+  {% endif %}
+</section>
+
+<form method="post" action="/portal/sitter" class="card form" id="kids" data-tab="Kids' Notes">
+  <div>
+  <h2>Kids' Notes</h2>
+  <p class="hint-line">Bedtimes and anything a sitter should know. Only sitters see this, behind their own code.</p>
+  <div class="kid-grid">
+  {% for k in kids %}
+  <div class="kid-fields">
+    <div class="kid-fields-head">{{ avatar(k, "sm") }} <strong>{{ k.name }}</strong></div>
+    <div class="field-row">
+      <label class="field">
+        <span>Bedtime</span>
+        <input class="time-input" type="time" name="bedtime_{{ k.id }}" value="{{ k.bedtime or '' }}">
+      </label>
+      <label class="field grow">
+        <span>Allergies, medicine, notes</span>
+        <textarea name="care_notes_{{ k.id }}" rows="2" maxlength="500">{{ k.care_notes or '' }}</textarea>
+      </label>
+    </div>
+  </div>
+  {% else %}
+  <p class="hint-line">Add kids under <a href="/portal/family">Family</a> first.</p>
+  {% endfor %}
+  </div>
+  </div>
+  <div class="actions"><button class="btn primary" type="submit">Save Kids' Notes</button></div>
+</form>
+
+<section class="card" id="contacts" data-tab="Phone Numbers">
+  <h2>Phone Numbers</h2>
+  {% if contacts %}
+  <ul class="pickup-list">
+    {% for c in contacts %}
+    <li>
+      <span class="member-name">{{ c.name }} <span class="hint-line block">{{ c.phone }}</span></span>
+      <form method="post" action="/portal/sitter/contacts/{{ c.id }}/remove"><button class="btn ghost" type="submit" aria-label="Remove {{ c.name }}">Remove</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint-line">Add your cell numbers, a neighbor or grandparent, and Poison Control (1-800-222-1222 in the US).</p>
+  {% endif %}
+  <form method="post" action="/portal/sitter/contacts/new" class="form">
+    <div class="field-row">
+      <label class="field">
+        <span>Who</span>
+        <input type="text" name="name" value="{{ contact.name }}" maxlength="60" placeholder="Mom's cell" required>
+        {% if contact_errors.name %}<p class="field-error">{{ contact_errors.name }}</p>{% endif %}
+      </label>
+      <label class="field">
+        <span>Phone</span>
+        <input type="tel" name="phone" value="{{ contact.phone }}" maxlength="30" required>
+        {% if contact_errors.phone %}<p class="field-error">{{ contact_errors.phone }}</p>{% endif %}
+      </label>
+    </div>
+    <div class="actions"><button class="btn" type="submit">Add Number</button></div>
+  </form>
+</section>
+
+<section class="card form" id="rules" data-tab="House Rules">
+  <h2>House Rules</h2>
+  <label class="field">
+    <span>Home address (to give 911)</span>
+    <input type="text" form="kids" name="home_address" value="{{ household.home_address or '' }}" maxlength="200">
+  </label>
+  <label class="field">
+    <span>House rules and notes</span>
+    <textarea form="kids" name="sitter_notes" rows="4" maxlength="2000" placeholder="Screens off by 7. Snacks in the blue bin. Dog goes out at 8.">{{ household.sitter_notes or '' }}</textarea>
+  </label>
+  <div class="actions"><button class="btn primary" type="submit" form="kids">Save Rules</button></div>
+</section>
+</div>
 {% endblock %}

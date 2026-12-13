@@ -3,12 +3,12 @@
 {% block title %}Family{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal">&lsaquo; Home</a>
-<div class="page-head">
+<div class="page-head touch-head">
+  <a class="back" href="/portal">&lsaquo; Home</a>
   <h1>Family</h1>
   <div class="actions">
-    <a class="btn primary" href="/portal/members/new?role=kid">Add kid</a>
-    <a class="btn" href="/portal/members/new?role=parent">Add parent</a>
+    <a class="btn primary" href="/portal/members/new?role=kid">Add Kid</a>
+    <a class="btn" href="/portal/members/new?role=parent">Add Parent</a>
   </div>
 </div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}

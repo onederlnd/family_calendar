@@ -69,7 +69,7 @@
   <div class="pickup-banner" role="status" data-pickup="{{ when }}-{{ key }}" {{ attr | safe }} hidden>
     <span class="pickup-icons" aria-hidden="true">{% for p in items %}{{ p.icon }}{% endfor %}</span>
     <span>{% if when == "tonight" %}Tonight: take out the <strong>{{ pickup_names(items) | lower }}</strong>. Pickup is tomorrow.{% else %}<strong>{{ pickup_names(items) }}</strong> pickup is today. Is it at the curb?{% endif %}</span>
-    <button class="btn pickup-done" type="button">It's out &#10003;</button>
+    <button class="btn pickup-done" type="button">It's Out &#10003;</button>
   </div>
   {% endfor %}
 </header>
@@ -104,9 +104,9 @@
       <ul class="wx-facts" id="wx-facts"></ul>
     </div>
     <p class="wx-tip" id="wx-tip" hidden></p>
-    <h2 class="wx-label">Next hours</h2>
+    <h2 class="wx-label">Next Hours</h2>
     <ol class="wx-hours" id="wx-hours"></ol>
-    <h2 class="wx-label">This week</h2>
+    <h2 class="wx-label">This Week</h2>
     <ol class="wx-days" id="wx-days"></ol>
   </div>
 </div>

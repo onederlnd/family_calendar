@@ -6,10 +6,11 @@ from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.deps import get_db, is_wall, redirect, render, require_parent
+from app.deps import after_add, get_db, is_wall, redirect, render, require_parent
 from app.house import (
     WIFI_SECURITY,
     contacts,
@@ -75,38 +76,48 @@ def guests_page(request: Request, db: Session = Depends(get_db)):
 # ---------- Portal: House ----------
 
 
-@router.get("/portal/house")
-def house_page(request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+def _house_page(request, db, parent, notice=None, status=200, pickup_values=None, pickup_errors=None,
+                wifi_values=None, wifi_errors=None, contact=None, contact_errors=None):
+    """House is one page of sideways sections: trash and recycling, guests and Wi-Fi, and the
+    babysitter's codes, kids' notes, and contacts and rules."""
     settings = request.app.state.settings
     h = get_household(db)
+    now = utcnow()
     return render(
         request,
         "portal/house.html",
-        _ctx(request, parent, household=h, next_up=upcoming(db, _today(db)), contacts=contacts(db), sitters=all_sitters(db),
-             wifi_on=wifi_ready(h, settings)),
+        _ctx(request, parent, household=h, notice=NOTICES.get(notice or ""),
+             pickups=upcoming(db, _today(db)), icons=PICKUP_ICONS,
+             pickup_values=pickup_values or {"name": "", "icon": PICKUP_ICONS[0], "next_date": "", "every_weeks": "1"},
+             pickup_errors=pickup_errors or {},
+             wifi_on=wifi_ready(h, settings), security=WIFI_SECURITY, has_password=bool(h.wifi_password_enc),
+             wifi_values=wifi_values or {"name": h.wifi_name or "", "security": h.wifi_security, "hidden": h.wifi_hidden},
+             wifi_errors=wifi_errors or {},
+             kids=_kids(db), contacts=contacts(db), sitters=all_sitters(db), now=now, note=tonight_note(h, now),
+             contact=contact or {"name": "", "phone": ""}, contact_errors=contact_errors or {}),
+        status,
     )
+
+
+def _to_house(request: Request, section: str) -> RedirectResponse:
+    """The old House pages now open their section of House, keeping ?notice= and ?from=."""
+    query = request.url.query
+    return RedirectResponse(f"/portal/house{'?' + query if query else ''}#{section}", status_code=303)
+
+
+@router.get("/portal/house")
+def house_page(
+    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    return _house_page(request, db, parent, notice)
 
 
 # ---------- Pickups ----------
 
 
-def _pickups_page(request, db, parent, notice=None, values=None, errors=None, status=200):
-    h = get_household(db)
-    return render(
-        request,
-        "portal/pickups.html",
-        _ctx(request, parent, household=h, pickups=upcoming(db, _today(db)), icons=PICKUP_ICONS,
-             values=values or {"name": "", "icon": PICKUP_ICONS[0], "next_date": "", "every_weeks": "1"},
-             errors=errors or {}, notice=NOTICES.get(notice or "")),
-        status,
-    )
-
-
 @router.get("/portal/pickups")
-def pickups_page(
-    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
-):
-    return _pickups_page(request, db, parent, notice)
+def pickups_page(request: Request, parent: Member = Depends(require_parent)):
+    return _to_house(request, "trash")
 
 
 @router.post("/portal/pickups/new")
@@ -133,12 +144,12 @@ def pickup_add(
     if every_weeks not in ("1", "2"):
         errors["every_weeks"] = "Pick how often."
     if errors:
-        return _pickups_page(request, db, parent, values=values, errors=errors, status=400)
+        return _house_page(request, db, parent, pickup_values=values, pickup_errors=errors, status=400)
     db.add(Pickup(household_id=get_household(db).id, name=values["name"], icon=icon, next_date=day,
                   every_weeks=int(every_weeks)))
     bump_version(db)
     db.commit()
-    return redirect("/portal/pickups?notice=added")
+    return after_add(request, "/portal/house?notice=added#trash")
 
 
 @router.post("/portal/pickups/time")
@@ -147,7 +158,7 @@ def pickup_time(reminder_from: str = Form(""), parent: Member = Depends(require_
         get_household(db).pickup_reminder_from = reminder_from
         bump_version(db)
         db.commit()
-    return redirect("/portal/pickups?notice=saved")
+    return redirect("/portal/house?notice=saved#trash")
 
 
 @router.post("/portal/pickups/{pickup_id}/remove")
@@ -158,21 +169,15 @@ def pickup_remove(pickup_id: int, parent: Member = Depends(require_parent), db: 
     db.delete(p)
     bump_version(db)
     db.commit()
-    return redirect("/portal/pickups?notice=removed")
+    return redirect("/portal/house?notice=removed#trash")
 
 
 # ---------- Guest Wi-Fi ----------
 
 
 @router.get("/portal/wifi")
-def wifi_page(
-    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
-):
-    h = get_household(db)
-    values = {"name": h.wifi_name or "", "security": h.wifi_security, "hidden": h.wifi_hidden}
-    return render(request, "portal/wifi.html",
-                  _ctx(request, parent, values=values, has_password=bool(h.wifi_password_enc), security=WIFI_SECURITY,
-                       errors={}, notice=NOTICES.get(notice or "")))
+def wifi_page(request: Request, parent: Member = Depends(require_parent)):
+    return _to_house(request, "wifi")
 
 
 @router.post("/portal/wifi")
@@ -198,9 +203,7 @@ def wifi_save(
     elif security == "WEP" and not keeping and not password:
         errors["password"] = "Type the password."
     if errors:
-        return render(request, "portal/wifi.html",
-                      _ctx(request, parent, values=values, has_password=bool(h.wifi_password_enc),
-                           security=WIFI_SECURITY, errors=errors, notice=None), 400)
+        return _house_page(request, db, parent, wifi_values=values, wifi_errors=errors, status=400)
     h.wifi_name, h.wifi_security, h.wifi_hidden = values["name"], security, values["hidden"]
     if security == "nopass":
         h.wifi_password_enc = None
@@ -208,7 +211,7 @@ def wifi_save(
         set_wifi_password(h, request.app.state.settings, password)
     bump_version(db)
     db.commit()
-    return redirect("/portal/wifi?notice=saved")
+    return redirect("/portal/house?notice=saved#wifi")
 
 
 @router.post("/portal/wifi/off")
@@ -218,28 +221,15 @@ def wifi_off(parent: Member = Depends(require_parent), db: Session = Depends(get
     h.wifi_security, h.wifi_hidden = "WPA", False
     bump_version(db)
     db.commit()
-    return redirect("/portal/wifi?notice=wifi_off")
+    return redirect("/portal/house?notice=wifi_off#wifi")
 
 
 # ---------- Babysitter info ----------
 
 
-def _sitter_page(request, db, parent, notice=None, errors=None, contact=None, status=200):
-    return render(
-        request,
-        "portal/sitter.html",
-        _ctx(request, parent, household=get_household(db), kids=_kids(db), contacts=contacts(db),
-             sitters=all_sitters(db), now=utcnow(), note=tonight_note(get_household(db), utcnow()),
-             contact=contact or {"name": "", "phone": ""}, errors=errors or {}, notice=NOTICES.get(notice or "")),
-        status,
-    )
-
-
 @router.get("/portal/sitter")
-def sitter_page(
-    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
-):
-    return _sitter_page(request, db, parent, notice)
+def sitter_page(request: Request, parent: Member = Depends(require_parent)):
+    return _to_house(request, "codes")
 
 
 @router.post("/portal/sitter")
@@ -254,7 +244,7 @@ async def sitter_save(request: Request, parent: Member = Depends(require_parent)
         kid.care_notes = str(form.get(f"care_notes_{kid.id}", "")).strip()[:500] or None
     bump_version(db)
     db.commit()
-    return redirect("/portal/sitter?notice=saved")
+    return redirect("/portal/house?notice=saved#kids")
 
 
 @router.post("/portal/sitter/contacts/new")
@@ -272,12 +262,12 @@ def contact_add(
     if not PHONE_RE.match(contact["phone"]) or not any(c.isdigit() for c in contact["phone"]):
         errors["phone"] = "Type a phone number."
     if errors:
-        return _sitter_page(request, db, parent, errors=errors, contact=contact, status=400)
+        return _house_page(request, db, parent, contact=contact, contact_errors=errors, status=400)
     db.add(SitterContact(household_id=get_household(db).id, name=contact["name"], phone=contact["phone"],
                          sort_order=len(contacts(db))))
     bump_version(db)
     db.commit()
-    return redirect("/portal/sitter?notice=added#contacts")
+    return redirect("/portal/house?notice=added#contacts")
 
 
 @router.post("/portal/sitter/contacts/{contact_id}/remove")
@@ -288,20 +278,15 @@ def contact_remove(contact_id: int, parent: Member = Depends(require_parent), db
     db.delete(c)
     bump_version(db)
     db.commit()
-    return redirect("/portal/sitter?notice=removed#contacts")
+    return redirect("/portal/house?notice=removed#contacts")
 
 
 # ---------- Guests screen ----------
 
 
 @router.get("/portal/guests")
-def guests_settings(
-    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
-):
-    h = get_household(db)
-    return render(request, "portal/guests.html",
-                  _ctx(request, parent, household=h, wifi_on=wifi_ready(h, request.app.state.settings),
-                       notice=NOTICES.get(notice or "")))
+def guests_settings(request: Request, parent: Member = Depends(require_parent)):
+    return _to_house(request, "guests")
 
 
 @router.post("/portal/guests")
@@ -309,7 +294,7 @@ def guests_save(good_to_know: str = Form(""), parent: Member = Depends(require_p
     get_household(db).good_to_know = good_to_know.strip()[:2000] or None
     bump_version(db)
     db.commit()
-    return redirect("/portal/guests?notice=saved")
+    return redirect("/portal/house?notice=saved#guests")
 
 
 # ---------- Tonight's note ----------
@@ -328,7 +313,7 @@ def tonight_save(note: str = Form(""), parent: Member = Depends(require_parent),
     else:
         h.tonight_note = h.tonight_note_until = None
     db.commit()
-    return redirect("/portal/sitter?notice=saved")
+    return redirect("/portal/house?notice=saved#tonight")
 
 
 # ---------- Babysitter codes ----------
@@ -404,7 +389,7 @@ def _save_sitter(request, db, parent, sitter, name, passcode, passcode_confirm, 
         if sitter.id:
             end_sitter_sessions(db, sitter.id)  # a new code signs out anyone using the old one
     db.commit()
-    return redirect("/portal/sitter?notice=saved#codes")
+    return after_add(request, "/portal/house?notice=saved#codes")
 
 
 @router.post("/portal/sitters/new")
@@ -444,4 +429,4 @@ def sitter_update(
 def sitter_remove(sitter_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
     db.delete(_sitter_or_404(db, sitter_id))  # their sessions go with them
     db.commit()
-    return redirect("/portal/sitter?notice=removed#codes")
+    return redirect("/portal/house?notice=removed#codes")

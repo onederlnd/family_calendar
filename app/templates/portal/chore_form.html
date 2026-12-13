@@ -1,37 +1,28 @@
 {% extends "portal/_layout.html" %}
 {% from "_macros.html" import avatar %}
+{% from "_touch.html" import stepper, quick_fill, save_bar %}
 {% set is_new = chore is none %}
-{% block title %}{{ "Add" if is_new else "Edit" }} chore{% endblock %}
+{% block title %}{{ "Add" if is_new else "Edit" }} Chore{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal/chores">&lsaquo; Chores</a>
-<h1>{{ "Add chore" if is_new else values.title or chore.title }}</h1>
+<div class="touch-head">
+  <a class="back" href="/portal/chores" aria-label="Back to Chores">&lsaquo; Chores</a>
+  <h1>{{ "Add Chore" if is_new else values.title or chore.title }}</h1>
+</div>
 
-<form method="post" action="{{ '/portal/chores/new' if is_new else '/portal/chores/' ~ chore.id }}" class="card form">
-  <label class="field">
-    <span>What needs doing</span>
-    <input type="text" name="title" value="{{ values.title }}" maxlength="100" placeholder="Feed the dog" required {% if is_new %}autofocus{% endif %}>
-    {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
-  </label>
+<form method="post" action="{{ '/portal/chores/new' ~ add_query(request) if is_new else '/portal/chores/' ~ chore.id }}" class="form">
+  <div class="touch-cols">
+  <div class="touch-col">
+  <section class="card touch-section">
+    <label class="field">
+      <span>What needs doing</span>
+      <input type="text" name="title" value="{{ values.title }}" maxlength="100" placeholder="Feed the dog" required>
+      {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
+    </label>
+  </section>
 
-  <label class="field">
-    <span>Pays <span class="optional">(optional)</span></span>
-    <div class="money-input"><span aria-hidden="true">$</span>
-      <input type="text" name="reward" value="{{ values.reward }}" inputmode="decimal" placeholder="0.00" aria-label="Amount in dollars">
-    </div>
-    {% if errors.reward %}<p class="field-error">{{ errors.reward }}</p>{% else %}<p class="hint">Leave empty for a chore that doesn't pay. Money is added once a parent approves.</p>{% endif %}
-  </label>
-
-  {% if household_stars %}
-  <label class="field">
-    <span>Stars</span>
-    <input type="number" name="stars" value="{{ values.stars }}" min="0" max="10" inputmode="numeric" class="short">
-    {% if errors.stars %}<p class="field-error">{{ errors.stars }}</p>{% else %}<p class="hint">What a kid earns the moment they tap done. Bigger jobs, more stars.</p>{% endif %}
-  </label>
-  {% else %}<input type="hidden" name="stars" value="{{ values.stars }}">{% endif %}
-
-  <fieldset class="field">
-    <legend>Who</legend>
+  <fieldset class="card touch-section">
+    <legend><h2>Who</h2></legend>
     <div class="who-picker">
       {% for m in members %}
       <label class="who-chip"><input type="checkbox" name="assignee_ids" value="{{ m.id }}" {% if m.id|string in values.assignee_ids %}checked{% endif %}>
@@ -39,41 +30,68 @@
       {% endfor %}
     </div>
     {% if errors.assignee_ids %}<p class="field-error">{{ errors.assignee_ids }}</p>
-    {% else %}<p class="hint">Tick several people and each of them gets their own to do, and is paid for it.
-      Leave everyone unticked for an open job: whoever does it first gets the money.</p>{% endif %}
+    {% else %}<p class="hint">Pick nobody for an open job: whoever does it first gets paid.</p>{% endif %}
   </fieldset>
+  </div>
 
-  <fieldset class="field">
-    <legend>When</legend>
-    <div class="who-picker" data-schedule>
-      {% for value, label in [("daily", "Every day"), ("weekly", "Some days"), ("once", "Just once")] %}
+  <div class="touch-col">
+  <fieldset class="card touch-section">
+    <legend><h2>When</h2></legend>
+    <div class="who-picker segmented" data-schedule>
+      {% for value, label in [("daily", "Every Day"), ("weekly", "Some Days"), ("once", "Just Once")] %}
       <label class="who-chip"><input type="radio" name="schedule" value="{{ value }}" {% if values.schedule == value %}checked{% endif %}>
         <span class="who-inner pad">{{ label }}</span></label>
       {% endfor %}
     </div>
-    <div class="who-picker schedule-part" data-for="weekly" {% if values.schedule != "weekly" %}hidden{% endif %}>
+    <div class="who-picker day-pills schedule-part" data-for="weekly" {% if values.schedule != "weekly" %}hidden{% endif %}>
       {% for d in weekdays %}
       <label class="who-chip"><input type="checkbox" name="weekdays" value="{{ loop.index0 }}" {% if loop.index0|string in values.weekdays %}checked{% endif %}>
         <span class="who-inner pad">{{ d }}</span></label>
       {% endfor %}
     </div>
     {% if errors.weekdays %}<p class="field-error">{{ errors.weekdays }}</p>{% endif %}
-    <div class="when schedule-part" data-for="once" {% if values.schedule != "once" %}hidden{% endif %}>
+    <div class="touch-row schedule-part" data-for="once" {% if values.schedule != "once" %}hidden{% endif %}>
+      <span class="touch-label">Day</span>
       <input type="date" name="due_date" value="{{ values.due_date }}" aria-label="Day">
-      <p class="hint">It stays on the wall until it's done.</p>
     </div>
     {% if errors.due_date %}<p class="field-error">{{ errors.due_date }}</p>{% endif %}
   </fieldset>
 
-  <div class="actions">
-    <button class="btn primary" type="submit">{{ "Add" if is_new else "Save" }}</button>
-    <a class="btn ghost" href="/portal/chores">Cancel</a>
+  <section class="card touch-section" aria-label="Reward">
+    <div class="touch-row">
+      <span class="touch-label" id="reward-label">Pays</span>
+      <div class="money-input"><span aria-hidden="true">$</span>
+        <input type="text" name="reward" id="reward" value="{{ values.reward }}" inputmode="decimal" placeholder="0.00" aria-labelledby="reward-label">
+      </div>
+    </div>
+    {% if errors.reward %}<p class="field-error">{{ errors.reward }}</p>{% endif %}
+    {% if household_stars %}
+    <div class="touch-row">
+      <span class="touch-label">Stars</span>
+      {{ stepper("stars", values.stars, 0, 10, "stars", "★") }}
+    </div>
+    {% if errors.stars %}<p class="field-error">{{ errors.stars }}</p>{% endif %}
+    {% else %}<input type="hidden" name="stars" value="{{ values.stars }}">{% endif %}
+    <details class="more-options">
+      <summary>More Options</summary>
+      <p class="hint">Quick amounts:</p>
+      {{ quick_fill("reward", [("", "Nothing"), ("0.25", "25¢"), ("0.50", "50¢"), ("1.00", "$1"), ("2.00", "$2"), ("5.00", "$5")]) }}
+      <p class="hint">Money is added once a parent approves. Stars are earned the moment a kid taps done.</p>
+    </details>
+  </section>
   </div>
+  </div>
+
+  {{ save_bar("Add Chore" if is_new else "Save", "/portal/chores") }}
 </form>
 
 {% if not is_new %}
-<form method="post" action="/portal/chores/{{ chore.id }}/remove" class="danger-zone" data-confirm="Remove “{{ chore.title }}”? Money already earned stays.">
-  <button class="btn danger" type="submit">Remove chore</button>
+<form method="post" action="/portal/chores/{{ chore.id }}/remove" class="card danger-zone"
+      data-confirm="Remove “{{ chore.title }}”? Money already earned stays.">
+  <h2>Remove This Chore</h2>
+  <p class="hint">Takes it off everyone's list. Money already earned stays.</p>
+  <button class="btn danger" type="submit">Remove Chore</button>
 </form>
 {% endif %}
 {% endblock %}
+

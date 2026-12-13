@@ -140,8 +140,8 @@ def test_when_words():
 def test_two_homes_form_and_card_line(client, settings):
     setup(client)
     page = client.get("/portal/members/2").text
-    assert "Two homes" in page and "Mom&#39;s" in page and "Week on, week off" in page
-    assert "Two homes" not in client.get("/portal/members/1").text  # not for parents
+    assert "Two Homes" in page and "Mom&#39;s" in page and "Week on, week off" in page
+    assert "Two Homes" not in client.get("/portal/members/1").text  # not for parents
 
     first = today() + timedelta(days=2)
     bad = client.post("/portal/members/2/homes", data={

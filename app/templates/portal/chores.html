@@ -1,59 +1,57 @@
 {% extends "portal/_layout.html" %}
+{% from "_touch.html" import stepper %}
 {% from "_macros.html" import avatar %}
 {% block title %}Chores{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal">&lsaquo; Home</a>
-<div class="page-head">
+<div class="page-head touch-head">
+  <a class="back" href="/portal">&lsaquo; Home</a>
   <h1>Chores</h1>
-  <a class="btn primary" href="/portal/chores/new">Add chore</a>
+  <a class="btn primary" href="/portal/chores/new">Add Chore</a>
 </div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
-<section class="card">
+<div class="pager" data-pager aria-label="Chores sections">
+{% set active_ids = chores | map(attribute="id") | list %}
+{% set waiting_ids = pending | map(attribute="chore_id") | unique | list %}
+{% set others = pending | rejectattr("chore_id", "in", active_ids) | list %}
+{% macro waiting_strip(inst) %}
+<div class="approval-strip">
+  {% if inst.done_by %}{{ avatar(inst.done_by, "sm") }}{% endif %}
+  <span class="approval-text">
+    <strong>{{ inst.done_by.name if inst.done_by else "Someone" }} did this</strong>
+    <span class="hint-line">{{ inst.day.strftime('%a %b') }} {{ inst.day.day }}{% if inst.reward_cents %} · <strong>{{ inst.reward_cents | money }}</strong>{% endif %}</span>
+  </span>
+  <div class="strip-actions">
+    <form method="post" action="/portal/approvals/{{ inst.id }}/send-back">
+      <button class="btn" type="submit" title="Put it back on the list">Not Yet</button>
+    </form>
+    <form method="post" action="/portal/approvals/{{ inst.id }}/approve">
+      <button class="btn primary" type="submit">Approve</button>
+    </form>
+  </div>
+</div>
+{% endmacro %}
+<section class="card" data-tab="Chores">
   <div class="card-head">
-    <h2>Waiting for approval{% if pending %} ({{ pending | length }}){% endif %}</h2>
-    {% if pending | length > 1 %}
+    <h2>Chores{% if pending %} <span class="waiting-count">{{ pending | length }} waiting</span>{% endif %}</h2>
+    {% if pending %}
     <form method="post" action="/portal/approvals/approve-all">
-      <button class="btn primary" type="submit">Approve all</button>
+      <button class="btn primary" type="submit">Approve All ({{ pending | length }})</button>
     </form>
     {% endif %}
   </div>
-  {% if pending %}
-  <ul class="approval-list">
-    {% for inst in pending %}
-    <li class="approval">
-      {% if inst.done_by %}{{ avatar(inst.done_by) }}{% endif %}
-      <div class="approval-text">
-        <span class="approval-title">{{ inst.chore.title }}</span>
-        <span class="hint-line">
-          {{ inst.done_by.name if inst.done_by else "Someone" }}
-          · {{ inst.day.strftime('%a %b') }} {{ inst.day.day }}
-          {% if inst.reward_cents %}· <strong>{{ inst.reward_cents | money }}</strong>{% endif %}
-        </span>
-      </div>
-      <div class="actions">
-        <form method="post" action="/portal/approvals/{{ inst.id }}/send-back">
-          <button class="btn" type="submit" title="Put it back on the list">Not yet</button>
-        </form>
-        <form method="post" action="/portal/approvals/{{ inst.id }}/approve">
-          <button class="btn primary" type="submit">Approve</button>
-        </form>
-      </div>
+  {% if chores or pending %}
+  <p class="hint-line">When someone taps a chore's check button on the wall, it waits here for your OK.</p>
+  <ul class="member-list chore-cards">
+    {% for inst in others %}
+    <li class="waiting">
+      <div class="member-row"><span class="member-name">{{ inst.chore.title }}</span></div>
+      {{ waiting_strip(inst) }}
     </li>
     {% endfor %}
-  </ul>
-  {% else %}
-  <p class="hint-line">Nothing to approve. When someone taps a chore's check button on the wall, it shows up here.</p>
-  {% endif %}
-</section>
-
-<section class="card">
-  <h2>All chores</h2>
-  {% if chores %}
-  <ul class="member-list">
-    {% for c in chores %}
-    <li>
+    {% for c in (chores | selectattr("id", "in", waiting_ids) | list) + (chores | rejectattr("id", "in", waiting_ids) | list) %}
+    <li{% if c.id in waiting_ids %} class="waiting"{% endif %}>
       <a class="member-row" href="/portal/chores/{{ c.id }}">
         {% if c.assignees %}<span class="avatar-stack">{% for m in c.assignees[:3] %}{{ avatar(m) }}{% endfor %}</span>
         {% else %}<span class="avatar" style="--member-color: var(--accent)" aria-hidden="true">+</span>{% endif %}
@@ -64,16 +62,17 @@
         {% if c.reward_cents %}<span class="tag money-tag">{{ c.reward_cents | money }}</span>{% endif %}
         <span class="chev" aria-hidden="true">&rsaquo;</span>
       </a>
+      {% for inst in pending if inst.chore_id == c.id %}{{ waiting_strip(inst) }}{% endfor %}
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="hint-line">No chores yet. Tap <strong>Add chore</strong>, and it appears on the wall's Chores screen on the days it's due.</p>
+  <p class="hint-line">No chores yet. Tap <strong>Add Chore</strong>, and it appears on the wall's Chores screen on the days it's due.</p>
   {% endif %}
 </section>
 
-<section class="card" id="stars">
-  <h2>Stars &amp; family jar</h2>
+<section class="card" id="stars" data-tab="Stars &amp; Jar">
+  <h2>Stars &amp; Family Jar</h2>
   <p class="hint-line">Kids earn stars for chores and routine steps. Stars grow their pet and fill the family jar;
     when it's full, everyone gets the treat. Stars never go down, except when a chore is undone.</p>
   {% if household.stars_on and jar.goal %}
@@ -82,24 +81,24 @@
     <span class="jar-bar"><span style="width: {{ jar.pct }}%"></span></span>
   </div>
   <form method="post" action="/portal/stars/new-jar"{% if not jar.full %} data-confirm="Empty the jar and start over? The stars in it now won't count toward the next one."{% endif %}>
-    <button class="btn{% if jar.full %} primary{% endif %}" type="submit">{{ "Start a new jar" if jar.full else "Start over" }}</button>
+    <button class="btn{% if jar.full %} primary{% endif %}" type="submit">{{ "Start a New Jar" if jar.full else "Start Over" }}</button>
   </form>
   {% endif %}
   {% set sv = star_values if star_values is defined else {"jar_goal": household.jar_goal, "jar_reward": household.jar_reward} %}
-  <form method="post" action="/portal/stars" class="form">
+  <form method="post" action="/portal/stars" class="form wide-form">
     <label class="check"><input type="checkbox" name="stars_on" value="1" {% if household.stars_on %}checked{% endif %}> Stars and pets on the wall</label>
     <label class="check"><input type="checkbox" name="star_sound" value="1" {% if household.star_sound %}checked{% endif %}> A little chime when a kid earns stars (quiet during night hours)</label>
     <fieldset class="field">
-      <legend>Close the pet shop</legend>
+      <legend>Close the Pet Shop</legend>
       <label class="check"><input type="checkbox" name="shop_closed_bedtime" value="1" {% if household.shop_closed_bedtime %}checked{% endif %}> At bedtime, until morning</label>
       <label class="check"><input type="checkbox" name="shop_closed_school_mornings" value="1" {% if household.shop_closed_school_mornings %}checked{% endif %}> On school mornings</label>
       <p class="hint">Bedtime is each kid's own (House → Babysitter; 8 PM if not set), until mornings start (Routines). School mornings are weekdays without a day off, until mornings end. Their room and pet stay open to play with.</p>
     </fieldset>
-    <label class="field">
+    <div class="field">
       <span>Stars to fill the jar</span>
-      <input type="number" name="jar_goal" value="{{ sv.jar_goal }}" min="10" max="5000" inputmode="numeric" class="short">
+      {{ stepper("jar_goal", sv.jar_goal, 10, 5000, "stars to fill the jar", "★", 10) }}
       {% if star_errors.jar_goal %}<p class="field-error">{{ star_errors.jar_goal }}</p>{% else %}<p class="hint">Around 100 is a week or two for two kids.</p>{% endif %}
-    </label>
+    </div>
     <label class="field">
       <span>When it's full, the family gets</span>
       <input type="text" name="jar_reward" value="{{ sv.jar_reward }}" maxlength="60" placeholder="Pizza and movie night">
@@ -108,4 +107,5 @@
     <div class="actions"><button class="btn primary" type="submit">Save</button></div>
   </form>
 </section>
+</div>
 {% endblock %}

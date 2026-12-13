@@ -5,7 +5,7 @@
   <input type="hidden" name="name" value="{{ values.name }}">
   <input type="hidden" name="color" value="{{ values.color }}">
   <span class="avatar lg" style="--member-color: {{ values.color }}" aria-hidden="true">{{ values.name[:1]|upper }}</span>
-  <h1 id="pin-title">Pick a passcode, {{ values.name }}</h1>
+  <h1 id="pin-title">Pick a Passcode, {{ values.name }}</h1>
   <p class="setup-lede" id="pin-lede">4 to 8 numbers. {{ 'They' if more else 'You' }}'ll type it to open the Parents menu. Kids shouldn't know it.</p>
 
   <div class="pin-fields">

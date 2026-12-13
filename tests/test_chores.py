@@ -149,7 +149,11 @@ def test_full_flow_done_approve_paid(client, settings, family):
     assert balance(settings, family["Sam"]) == 0  # no money until approved
 
     unlock(client, family["Alex"])
-    assert "Feed the dog" in client.get("/portal/chores").text
+    page = client.get("/portal/chores").text
+    assert "Feed the dog" in page
+    # The waiting chore carries its own Approve, and there's an Approve All in the header.
+    assert '<li class="waiting">' in page and "Sam did this" in page and "Approve All (1)" in page
+    assert page.index("Sam did this") < page.index("Stars &amp; Family Jar")
     assert "1 to approve" in client.get("/portal").text
     client.post(f"/portal/approvals/{inst}/approve")
     assert balance(settings, family["Sam"]) == 150
@@ -376,3 +380,18 @@ def test_one_time_chore_for_two(client, settings, family):
     client.post("/portal/approvals/approve-all")
     assert client.get("/chores").text.count(">Clean garage<") == 1  # Kim's is still waiting
     assert len(rows(settings, "SELECT id FROM chore_instance")) == 2  # never re-created
+
+
+def test_the_chore_form_is_built_for_touch(client, settings, family):
+    html = client.get("/portal/chores/new").text
+    assert 'class="touch-page"' in html and 'class="touch-cols"' in html
+    assert 'data-stepper' in html and 'data-step="-1"' in html and 'data-step="1"' in html
+    assert 'data-fill="reward" data-value="1.00"' in html  # quick amounts, under More options
+    assert '<details class="more-options">' in html
+    assert 'class="who-picker day-pills' in html and 'class="who-picker segmented"' in html
+    assert 'class="save-bar"' in html and ">Add Chore</button>" in html
+    assert "js/osk.js" in html  # the wall's on-screen keyboard works here
+    add_chore(client)
+    chore = rows(settings, "SELECT id FROM chore")[0][0]
+    edit = client.get(f"/portal/chores/{chore}").text
+    assert ">Save</button>" in edit and "Remove This Chore" in edit and "data-confirm=" in edit

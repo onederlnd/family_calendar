@@ -50,7 +50,7 @@ def test_add_check_off_and_put_back(client, settings):
     (item_id,) = rows(settings, "SELECT id FROM list_item")[0]
     client.post(f"/lists/items/{item_id}/toggle")
     assert items(settings) == [("Milk 2%", 1)]
-    assert "Got it (1)" in client.get(f"/lists/{list_id(settings, 'Groceries')}").text
+    assert "Got It (1)" in client.get(f"/lists/{list_id(settings, 'Groceries')}").text
     client.post(f"/lists/items/{item_id}/toggle")
     assert items(settings) == [("Milk 2%", 0)]
 
@@ -191,7 +191,7 @@ def test_quick_add_chips_are_things_added_before(client, settings, parent):
         client.post(f"/lists/items/{iid}/toggle")
     client.post(f"/lists/{gid}/clear-done")
     html = client.get(f"/lists/{gid}").text
-    assert "Quick add" in html and html.index("+ Milk") < html.index("+ Bread")  # most used first
+    assert "Quick Add" in html and html.index("+ Milk") < html.index("+ Bread")  # most used first
     r = client.post(f"/lists/{gid}/items", data={"text": "Milk", "quick": "1"}, follow_redirects=False)
     assert r.headers["location"] == f"/lists/{gid}"
     html = client.get(f"/lists/{gid}").text
@@ -207,10 +207,10 @@ def test_items_for_someone_show_on_their_page(client, settings, parent):
     add(client, settings, "Poster board")
     (item,) = rows(settings, "SELECT id FROM list_item")
     client.post(f"/lists/items/{item[0]}/who", data={"member_id": str(sam)})
-    assert "On the list for me" in client.get(f"/people/{sam}").text
+    assert "On the List for Me" in client.get(f"/people/{sam}").text
     r = client.post(f"/lists/items/{item[0]}/toggle", data={"next": f"/people/{sam}"}, follow_redirects=False)
     assert r.headers["location"] == f"/people/{sam}"
-    assert "On the list for me" not in client.get(f"/people/{sam}").text
+    assert "On the List for Me" not in client.get(f"/people/{sam}").text
 
 
 def test_counts_on_the_wall(client, settings, parent):

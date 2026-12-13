@@ -1,11 +1,11 @@
 {% extends "setup/_layout.html" %}
 {% block setup %}
 <form method="post" action="/setup/more/chores" class="setup-card wide">
-  <h1>🧹 Starter chores</h1>
+  <h1>🧹 Starter Chores</h1>
   <p class="setup-lede">Tick the jobs {{ kids|map(attribute="name")|join(", ") }} do every day. Each one earns a star.</p>
   <div class="routine-picks one">
     <fieldset class="routine-col">
-      <legend>Every day</legend>
+      <legend>Every Day</legend>
       {% for c in chores %}
       <label class="routine-pick">
         <input type="checkbox" name="chores" value="{{ c.key }}" {% if c.have %}checked disabled{% endif %}>

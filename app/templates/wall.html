@@ -12,11 +12,11 @@
 <div class="week-bar">
   <div class="actions">
     <a class="btn" href="/week?start={{ prev_start }}" aria-label="Previous week">&lsaquo;</a>
-    <a class="btn{% if on_this_week %} is-current{% endif %}" href="/week">This week</a>
+    <a class="btn{% if on_this_week %} is-current{% endif %}" href="/week">This Week</a>
     <a class="btn" href="/week?start={{ next_start }}" aria-label="Next week">&rsaquo;</a>
     <span class="week-title">{{ week_title }}</span>
   </div>
-  <a class="btn primary" href="/events/new?day={{ add_day }}&next={{ here | urlencode }}">+ Add event</a>
+  <a class="btn primary" href="/events/new?day={{ add_day }}&next={{ here | urlencode }}">+ Add Event</a>
 </div>
 
 <main class="week fridge">

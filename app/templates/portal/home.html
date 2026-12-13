@@ -1,23 +1,30 @@
 {% extends "portal/_layout.html" %}
 {% from "_macros.html" import avatar %}
-{% block title %}Parent portal{% endblock %}
+{% block title %}Parent Portal{% endblock %}
 
 {% block portal %}
 <div class="page-head hello-row">
   <h1 class="portal-hello">Hi {{ parent.name }}</h1>
-  <a class="add-round" href="/events/new?next=/portal" aria-label="Add event" title="Add event">+</a>
+  <a class="add-round" href="/portal/add" data-opens="add-sheet" aria-label="Add something" title="Add">+</a>
 </div>
+<dialog class="add-sheet" id="add-sheet" aria-labelledby="add-sheet-title">
+  <div class="add-sheet-head">
+    <h2 id="add-sheet-title">Add…</h2>
+    <button class="add-sheet-close" type="button" data-closes="add-sheet" aria-label="Close">&times;</button>
+  </div>
+  {% include "portal/_add_tiles.html" %}
+</dialog>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
 {% set count = needs.approvals | length + needs.reconnect | length + (1 if needs.jar else 0) %}
 {% if count %}
 <section class="needs" aria-labelledby="needs-title">
   <div class="card-head">
-    <h2 id="needs-title">Needs you <span class="needs-count">{{ count }}</span></h2>
+    <h2 id="needs-title">Needs You <span class="needs-count">{{ count }}</span></h2>
     {% if needs.approvals | length > 1 %}
     <form method="post" action="/portal/approvals/approve-all">
       <input type="hidden" name="next" value="/portal">
-      <button class="btn primary" type="submit">Approve all</button>
+      <button class="btn primary" type="submit">Approve All</button>
     </form>
     {% endif %}
   </div>
@@ -32,7 +39,7 @@
       </span>
       <form method="post" action="/portal/approvals/{{ inst.id }}/send-back">
         <input type="hidden" name="next" value="/portal">
-        <button class="btn" type="submit" title="Put it back on their list">Not yet</button>
+        <button class="btn" type="submit" title="Put it back on their list">Not Yet</button>
       </form>
       <form method="post" action="/portal/approvals/{{ inst.id }}/approve">
         <input type="hidden" name="next" value="/portal">
@@ -46,7 +53,7 @@
       <span class="need-text"><span>The <strong>family jar</strong> is full!</span>
         <span class="need-sub">Time for {{ needs.jar.reward }}. Start a new jar once you've had it.</span></span>
       <form method="post" action="/portal/stars/new-jar">
-        <button class="btn primary" type="submit">Start a new jar</button>
+        <button class="btn primary" type="submit">Start a New Jar</button>
       </form>
     </li>
     {% endif %}

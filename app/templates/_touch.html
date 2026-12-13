@@ -1,0 +1,37 @@
+{# Touch-friendly form pieces for Parents pages (see .touch-page in app.css). #}
+
+{# A number with big − and + buttons. Typing still works. #}
+{% macro stepper(name, value, min=0, max=10, label="", unit="", step=1) -%}
+<div class="stepper" data-stepper>
+  <button class="step-btn" type="button" data-step="-1" aria-label="Fewer{{ ' ' ~ label if label }}">&minus;</button>
+  <input type="number" name="{{ name }}" value="{{ value }}" min="{{ min }}" max="{{ max }}" step="{{ step }}" inputmode="numeric"
+         {% if label %}aria-label="{{ label }}"{% endif %}>
+  {% if unit %}<span class="step-unit" aria-hidden="true">{{ unit }}</span>{% endif %}
+  <button class="step-btn" type="button" data-step="1" aria-label="More{{ ' ' ~ label if label }}">+</button>
+</div>
+{%- endmacro %}
+
+{# Buttons that fill a box with a common value, e.g. $1. #}
+{% macro quick_fill(target, choices) -%}
+<div class="quick-fill">
+  {% for value, label in choices %}<button class="pill" type="button" data-fill="{{ target }}" data-value="{{ value }}">{{ label }}</button>{% endfor %}
+</div>
+{%- endmacro %}
+
+{# Save and Cancel, stuck to the bottom of the screen while the form is long. #}
+{% macro save_bar(save_label="Save", cancel_href="") -%}
+<div class="save-bar">
+  {% if cancel_href %}<a class="btn ghost" href="{{ cancel_href }}">Cancel</a>{% endif %}
+  <button class="btn primary" type="submit">{{ save_label }}</button>
+</div>
+{%- endmacro %}
+
+{# Two to five choices as equal-width buttons instead of a dropdown. choices: [(value, label)]. #}
+{% macro segmented(name, choices, current, label="") -%}
+<div class="who-picker segmented{% if choices | map(attribute=1) | map("length") | max > 14 %} long{% endif %}" role="radiogroup" {% if label %}aria-label="{{ label }}"{% endif %}>
+  {% for value, text in choices %}
+  <label class="who-chip"><input type="radio" name="{{ name }}" value="{{ value }}" {% if current|string == value|string %}checked{% endif %}>
+    <span class="who-inner pad">{{ text }}</span></label>
+  {% endfor %}
+</div>
+{%- endmacro %}

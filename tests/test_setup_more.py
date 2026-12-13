@@ -32,14 +32,14 @@ def family(settings):
 
 def test_all_set_offers_more_or_the_wall(family, settings):
     page = family.get("/setup/done").text
-    assert 'name="more" value="1"' in page and "Go to the wall" in page
+    assert 'name="more" value="1"' in page and "Go to the Wall" in page
     resp = family.post("/setup/done", data={"more": "1"}, follow_redirects=False)
     assert resp.headers["location"] == "/setup/more"
     assert rows(settings, "SELECT setup_done FROM household") == [(1,)]  # the basics count as done
     hub = family.get("/setup/more").text
     for name in ("School days off", "Two homes", "Starter chores", "Stars and pets", "Another parent"):
         assert name in hub
-    assert "Go to the wall" in hub and 'aria-label="Done"' not in hub
+    assert "Go to the Wall" in hub and 'aria-label="Done"' not in hub
     assert family.get("/").url.path == "/"  # the wall works while the extras are open
 
 
@@ -117,7 +117,7 @@ def test_stars_and_pets(family, settings):
 def test_another_parent(family, settings):
     family.post("/setup/done", data={"more": "1"})
     page = family.post("/setup/more/parent", data={"name": "Jordan", "color": BLUE}).text
-    assert "Pick a passcode, Jordan" in page and 'action="/setup/more/parent/save"' in page
+    assert "Pick a Passcode, Jordan" in page and 'action="/setup/more/parent/save"' in page
     assert 'name="wizard"' not in page
     bad = family.post("/setup/more/parent/save", data={"name": "Jordan", "color": BLUE,
                                                        "passcode": "1357", "passcode_confirm": "1111"})

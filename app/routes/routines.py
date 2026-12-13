@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.deps import get_db, redirect, render, require_parent, safe_next
+from app.deps import after_add, get_db, redirect, render, require_parent, safe_next
 from app.models import BEDTIME, BOTH, MORNING, Member, RoutineStep
 from app.routines import ICON_CHOICES, PERIOD_NAMES, ROUTINE_ICONS, all_steps, periods_of, suggest_icon, toggle
 from app.services import active_members, bump_version, get_active_member, get_household
@@ -120,7 +120,7 @@ async def step_create(request: Request, parent: Member = Depends(require_parent)
                        sort_order=last + 1, members=people))
     bump_version(db)
     db.commit()
-    return redirect("/portal/routines?notice=added")
+    return after_add(request, "/portal/routines?notice=added")
 
 
 @router.post("/portal/routines/times")

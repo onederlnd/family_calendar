@@ -67,7 +67,7 @@ def test_trash_night_banner(client, settings):
     # Only this week's pickup; the banner waits for the evening (the clock script shows it).
     assert "Tonight: take out the <strong>trash</strong>" in html and "recycling" not in html.lower().split("tonight")[1][:80]
     assert f'data-pickup="tonight-{tomorrow}" data-show-from="17:00" hidden' in html
-    assert "It's out" in html
+    assert "It's Out" in html
     client.post("/portal/pickups/time", data={"reminder_from": "18:30"})
     assert 'data-show-from="18:30"' in client.get("/chores").text  # on every wall screen
     # The House tile says what's next.
@@ -182,3 +182,12 @@ def test_house_pages_need_a_parent_but_guests_screen_does_not(client, settings):
     assert rows(settings, "SELECT wifi_name FROM household") == [(None,)]
     assert rows(settings, "SELECT count(*) FROM pickup") == [(0,)]
     assert client.get("/guests").status_code == 200
+
+
+def test_old_house_pages_redirect_to_their_section(client):
+    setup(client)
+    for old, section in [("/portal/pickups", "#trash"), ("/portal/wifi", "#wifi"),
+                         ("/portal/guests", "#guests"), ("/portal/sitter", "#codes")]:
+        resp = client.get(old, follow_redirects=False)
+        assert resp.status_code == 303 and resp.headers["location"].endswith(section), old
+        assert resp.headers["location"].startswith("/portal/house"), old

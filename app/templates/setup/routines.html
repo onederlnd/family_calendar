@@ -1,7 +1,7 @@
 {% extends "setup/_layout.html" %}
 {% block setup %}
 <form method="post" action="/setup/routines" class="setup-card wide">
-  <h1>Mornings and bedtimes</h1>
+  <h1>Mornings and Bedtimes</h1>
   <p class="setup-lede">Pick the steps {{ kids|map(attribute="name")|join(", ") }} tick off each day. Pictures help kids who can't read yet.</p>
   <div class="routine-picks">
     {% for label, when, items in [("☀️ Morning", "until noon", morning), ("🌙 Bedtime", "from 5 PM", bedtime)] %}

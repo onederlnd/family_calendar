@@ -14,7 +14,7 @@ from app.crypto import InvalidToken, fernet_for
 from app.models import Household, Pickup, SitterContact
 
 MORNING_UNTIL = "10:00"  # the pickup-day reminder ("Trash day!") shows until then
-WIFI_SECURITY = {"WPA": "WPA / WPA2 / WPA3", "WEP": "WEP (older routers)", "nopass": "No password"}
+WIFI_SECURITY = {"WPA": "WPA / WPA2 / WPA3", "WEP": "WEP (Older Routers)", "nopass": "No Password"}
 
 
 # ---------- Pickups ----------

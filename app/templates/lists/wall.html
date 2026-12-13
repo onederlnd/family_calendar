@@ -12,7 +12,7 @@
     <button class="item-check" type="submit" aria-label="Check off {{ item.text }}">
       <span class="box" aria-hidden="true"></span><span class="item-text">{{ item.text }}</span>
       {% if aisle %}<span class="aisle-tag">Aisle {{ aisle }}</span>{% endif %}
-      {% if item.member %}<span class="item-who" title="For {{ item.member.name }}">{{ avatar(item.member, "sm") }}<span class="visually-hidden">for {{ item.member.name }}</span></span>{% endif %}
+      {% if item.member %}<span class="item-who" title="For {{ item.member.name }}">{{ avatar(item.member, "Sm") }}<span class="visually-hidden">for {{ item.member.name }}</span></span>{% endif %}
     </button>
   </form>
   <details class="item-more">
@@ -25,7 +25,7 @@
         <form method="post" action="/lists/items/{{ item.id }}/who">
           <input type="hidden" name="member_id" value="{{ '' if item.member_id == m.id else m.id }}">
           <button class="who-btn{% if item.member_id == m.id %} is-on{% endif %}" type="submit" aria-pressed="{{ 'true' if item.member_id == m.id else 'false' }}"
-                  title="{{ m.name }}" aria-label="For {{ m.name }}">{{ avatar(m, "sm") }}</button>
+                  title="{{ m.name }}" aria-label="For {{ m.name }}">{{ avatar(m, "Sm") }}</button>
         </form>
         {% endfor %}
       </div>
@@ -41,7 +41,7 @@
       </div>
       {% endif %}
       <form method="post" action="/lists/items/{{ item.id }}/delete">
-        <button class="btn" type="submit">&times; Remove from the list</button>
+        <button class="btn" type="submit">&times; Remove from the List</button>
       </form>
     </div>
   </details>
@@ -67,7 +67,7 @@
       <input type="text" name="text" maxlength="{{ max_item }}" placeholder="Add to {{ current.name }}…"
              aria-label="Add to {{ current.name }}" autocomplete="off" enterkeyhint="done" data-caps="sentences"
              data-osk-enter="submit" required {% if added %}autofocus{% endif %}>
-      <button type="button" class="osk-toggle" id="osk-toggle" aria-pressed="false" title="On-screen keyboard">&#9000;<span class="visually-hidden">On-screen keyboard</span></button>
+      <button type="button" class="osk-toggle" id="osk-toggle" aria-pressed="false" title="On-screen keyboard">&#9000;<span class="visually-hidden">On-screen Keyboard</span></button>
       <button class="btn primary" type="submit">Add</button>
     </form>
 
@@ -82,14 +82,14 @@
         <form method="post" action="/lists/{{ current.id }}/store">
           <input type="hidden" name="store_id" value="{{ st.id if st else '' }}">
           {% set on = (store and st and st.id == store.id) or (not store and not st) %}
-          <button class="chip store-chip{% if on %} is-on{% endif %}" type="submit" aria-pressed="{{ 'true' if on else 'false' }}">{{ st.name if st else "Any store" }}</button>
+          <button class="chip store-chip{% if on %} is-on{% endif %}" type="submit" aria-pressed="{{ 'true' if on else 'false' }}">{{ st.name if st else "Any Store" }}</button>
         </form>
         {% endfor %}
       </div>
       {% endif %}
       {% if staples %}
       <form method="post" action="/lists/{{ current.id }}/staples" class="staples-form">
-        <button class="btn" type="submit">&#9733; Add staples ({{ staples }})</button>
+        <button class="btn" type="submit">&#9733; Add Staples ({{ staples }})</button>
       </form>
       {% endif %}
     </div>
@@ -113,7 +113,7 @@
     {% if quick %}
     <div class="quick">
       <div class="card-head">
-        <h2>Quick add</h2>
+        <h2>Quick Add</h2>
         <details class="quick-edit"><summary class="btn">Edit</summary>
           <div class="quick-forget">
             {% for u in quick %}
@@ -139,7 +139,7 @@
     {% if done %}
     <div class="got">
       <div class="card-head">
-        <h2>Got it ({{ done | length }})</h2>
+        <h2>Got It ({{ done | length }})</h2>
         <form method="post" action="/lists/{{ current.id }}/clear-done"
               data-confirm="Clear {{ done | length }} checked item{{ 's' if done | length != 1 }}?">
           <button class="btn" type="submit">Clear</button>

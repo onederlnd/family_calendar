@@ -39,7 +39,7 @@ def flat(html):
 
 def test_sitter_unlocks_their_page_and_nothing_else(client, settings):
     setup(client)
-    assert add_sitter(client).headers["location"] == "/portal/sitter?notice=saved#codes"
+    assert add_sitter(client).headers["location"] == "/portal/house?notice=saved#codes"
     [(hash_,)] = rows(settings, "SELECT passcode_hash FROM sitter")
     assert hash_.startswith("$argon2") and "1357" not in hash_
     client.post("/portal/lock")
@@ -52,7 +52,7 @@ def test_sitter_unlocks_their_page_and_nothing_else(client, settings):
     assert ok.headers["location"] == "/sitter"
     html = flat(client.get("/sitter").text)
     assert "12 Example Lane" in html and "555-010-0100" in html and "bed at 7:30 PM" in html
-    assert "Sarah" in html and "Lock &amp; exit" in html
+    assert "Sarah" in html and "Lock &amp; Exit" in html
     assert rows(settings, "SELECT last_unlocked_at IS NOT NULL FROM sitter") == [(1,)]
 
     # The sitter's session opens nothing in the parent portal.

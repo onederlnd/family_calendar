@@ -2,8 +2,10 @@
 {% block title %}Weather{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal/screen">&lsaquo; Wall screen</a>
-<h1>Weather</h1>
+<div class="touch-head">
+  <a class="back" href="/portal/screen">&lsaquo; Wall screen</a>
+  <h1>Weather</h1>
+</div>
 <p class="lede">Shows today's weather at the top of the wall, from Open-Meteo (free, no account needed).</p>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
@@ -39,13 +41,13 @@
     </div>
   </fieldset>
   {% if places or household.weather_place %}
-  <div class="actions"><button class="btn primary" type="submit">{{ "Use this place" if places else "Save" }}</button></div>
+  <div class="actions"><button class="btn primary" type="submit">{{ "Use This Place" if places else "Save" }}</button></div>
   {% endif %}
 </form>
 
 {% if household.weather_place %}
 <form method="post" action="/portal/weather/off" class="danger-zone">
-  <button class="btn danger" type="submit">Turn weather off</button>
+  <button class="btn danger" type="submit">Turn Weather Off</button>
 </form>
 {% endif %}
 {% endblock %}

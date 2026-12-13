@@ -1,0 +1,16 @@
+{# The things a parent can add, as big tiles. Used by the + sheet on the Parents home and the /portal/add page. #}
+<ul class="add-tiles">
+  {% for href, icon, name in [
+    ("/events/new?next=/portal", "📅", "Event"),
+    ("/portal/chores/new?from=add", "🧹", "Chore"),
+    ("/lists", "📝", "List Item"),
+    ("/portal/routines?from=add#add-step", "🌅", "Routine Step"),
+    ("/portal/members/new?from=add", "👤", "Family Member"),
+    ("/portal/money", "🪙", "Money"),
+    ("/portal/sitters/new?from=add", "🔑", "Sitter Code"),
+    ("/portal/house?from=add#add-pickup", "🗑️", "Pickup"),
+    ("/portal/stores", "🏪", "Store"),
+  ] %}
+  <li><a class="add-tile" href="{{ href }}"><span class="add-tile-icon" aria-hidden="true">{{ icon }}</span><span>{{ name }}</span></a></li>
+  {% endfor %}
+</ul>

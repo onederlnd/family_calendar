@@ -192,7 +192,7 @@ def test_only_the_wall_runs_night_mode_and_hides_the_pointer(client):
 def test_friendly_not_found_page_for_people(client):
     resp = client.get("/people/999", headers=HTML)
     assert resp.status_code == 404
-    assert "Not found" in resp.text and "Back to the calendar" in resp.text
+    assert "Not found" in resp.text and "Back to the Calendar" in resp.text
     assert client.get("/people/999").json() == {"detail": "Not found"}  # scripts still get JSON
     assert client.get("/no/such/page", headers=HTML).status_code == 404
 

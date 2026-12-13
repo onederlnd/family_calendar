@@ -1,26 +1,43 @@
 {% extends "portal/_layout.html" %}
 {% from "_macros.html" import avatar_picker, color_picker, passcode_fields %}
+{% from "_touch.html" import save_bar %}
 {% set is_new = member is none %}
 {% set is_parent_role = values.role == "parent" %}
-{% block title %}{{ "Add" if is_new else "Edit" }} member{% endblock %}
+{% block title %}{{ "Add" if is_new else "Edit" }} Member{% endblock %}
 
 {% block portal %}
-<a class="back" href="/portal/family">&lsaquo; Family</a>
-<h1>{% if is_new %}Add {{ "parent" if is_parent_role else "kid" }}{% else %}{{ member.name }}{% endif %}</h1>
+<div class="touch-head">
+  <a class="back" href="/portal/family">&lsaquo; Family</a>
+  <h1>{% if is_new %}Add {{ "Parent" if is_parent_role else "Kid" }}{% else %}{{ member.name }}{% endif %}</h1>
+</div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
-<form method="post" action="{{ '/portal/members/new' if is_new else '/portal/members/' ~ member.id }}" class="card form">
+{% set kid_extras = member and not member.is_parent %}
+{% set can_remove = not is_new and member.id != parent.id %}
+{% set has_homes = home is defined and home %}
+{% macro remove_button() %}{% if can_remove %}
+<div class="danger-zone section-gap">
+  <h2>Remove {{ member.name }}</h2>
+  <button class="btn danger" type="submit" form="remove-member">Remove {{ member.name }}</button>
+</div>
+{% endif %}{% endmacro %}
+<div class="pager" data-pager aria-label="{{ member.name if member else 'New member' }} sections">
+<form method="post" action="{{ '/portal/members/new' ~ add_query(request) if is_new else '/portal/members/' ~ member.id }}" class="form pager-group" id="member-form">
+  <section class="card form wide-form touch-section" id="basics" data-tab="Basics">
   {% if is_new %}<input type="hidden" name="role" value="{{ values.role }}">{% endif %}
 
   <label class="field">
     <span>Name</span>
-    <input type="text" name="name" value="{{ values.name or '' }}" maxlength="40" required {% if is_new %}autofocus{% endif %}>
+    <input type="text" name="name" value="{{ values.name or '' }}" maxlength="40" required>
     {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
   </label>
 
   {{ color_picker(colors, values.color, errors.color) }}
 
-  {{ avatar_picker(avatars, avatar_images, values.avatar, errors.avatar) }}
+  <details class="more-options picture-fold" {% if errors.avatar %}open{% endif %}>
+    <summary>Change Picture</summary>
+    {{ avatar_picker(avatars, avatar_images, values.avatar, errors.avatar) }}
+  </details>
 
   <label class="field">
     <span>Birthday <span class="optional">(optional)</span></span>
@@ -35,8 +52,11 @@
     {% if errors.pet_name %}<p class="field-error">{{ errors.pet_name }}</p>{% else %}<p class="hint">{{ values.name }} picks their pet on the wall: tap the pet on their card.</p>{% endif %}
   </label>
   {% endif %}
+  {{ save_bar("Add" if is_new else "Save", "/portal/family") }}
+  </section>
 
-  {% if member and not member.is_parent %}
+  <section class="card form wide-form touch-section" id="wall" data-tab="{{ 'Rewards &amp; Wall' | safe if kid_extras else ('Wall &amp; Passcode' | safe if is_parent_role else 'Wall') }}">
+  {% if kid_extras %}
   <fieldset class="field">
     <legend>Rewards</legend>
     <div class="who-picker">
@@ -45,35 +65,37 @@
         <span class="who-inner pad">{{ label }}</span></label>
       {% endfor %}
     </div>
-    <p class="hint">Stars: {{ values.name or "they" }} spend stars on their pet's room and clothes, on the pet page. Money: chore money only (Parents → Money). Both: the two together. Spending stars never lowers the pet's level.</p>
     <input type="hidden" name="gifts_form" value="1">
     <label class="check"><input type="checkbox" name="pet_gifts" value="1" {% if values.pet_gifts %}checked{% endif %}> &#127873; A free gift for {{ values.name or "their" }}'s pet every Sunday</label>
-    <p class="hint">Something new from the pet shop, wrapped in the pet room, for Stars or Both. It costs no stars.</p>
+    <details class="more-options">
+      <summary>What These Mean</summary>
+      <p class="hint">Stars: {{ values.name or "they" }} spend stars on their pet's room and clothes, on the pet page. Money: chore money only (Parents → Money). Both: the two together. Spending stars never lowers the pet's level.</p>
+      <p class="hint">The gift is something new from the pet shop, wrapped in the pet room, for Stars or Both. It costs no stars.</p>
+    </details>
   </fieldset>
   {% endif %}
 
   <fieldset class="field show-on">
-    <legend>Show on the wall</legend>
+    <legend>Show on the Wall</legend>
     <input type="hidden" name="show_on_form" value="1">
     <label class="check"><input type="checkbox" name="show_today" value="1" {% if values.show_today %}checked{% endif %}> Today: a card for {{ values.name or "them" }}</label>
     <label class="check"><input type="checkbox" name="show_chores" value="1" {% if values.show_chores %}checked{% endif %}> Chores: a column for {{ values.name or "them" }}</label>
     <label class="check"><input type="checkbox" name="show_chip" value="1" {% if values.show_chip %}checked{% endif %}> Name buttons: a button for {{ values.name or "them" }} along the top</label>
-    <p class="hint">Untick to keep the wall tidy, for example a parent on the Chores page or the name buttons. They stay on the calendar and everywhere else.</p>
+    <p class="hint">Turn off to keep the wall tidy. They stay on the calendar.</p>
   </fieldset>
 
   {% if is_parent_role %}
   {{ passcode_fields(errors.passcode, optional=not is_new) }}
   {% endif %}
-
-  <div class="actions">
-    <button class="btn primary" type="submit">{{ "Add" if is_new else "Save" }}</button>
-    <a class="btn ghost" href="/portal/family">Cancel</a>
-  </div>
+  {{ save_bar("Add" if is_new else "Save", "/portal/family") }}
+  {% if not has_homes %}{{ remove_button() }}{% endif %}
+  </section>
 </form>
 
-{% if home is defined and home %}
-<form method="post" action="/portal/members/{{ member.id }}/homes" class="card form" id="homes">
-  <h2>Two homes</h2>
+{% if has_homes %}
+<section class="card" id="homes" data-tab="Two Homes">
+<form method="post" action="/portal/members/{{ member.id }}/homes" class="form wide-form">
+  <h2 class="span-all">Two Homes</h2>
   <label class="check"><input type="checkbox" name="enabled" value="1" {% if home.enabled %}checked{% endif %}> {{ member.name }} lives in two homes</label>
   {% if home_now %}<p class="hint">Right now: {{ home_now }}.</p>{% endif %}
   <div class="field-row">
@@ -89,7 +111,7 @@
     </label>
   </div>
   <fieldset class="field">
-    <legend>How they switch</legend>
+    <legend>How They Switch</legend>
     <div class="who-picker">
       {% for key, label in patterns.items() %}
       <label class="who-chip"><input type="radio" name="pattern" value="{{ key }}" {% if key == home.pattern %}checked{% endif %}>
@@ -97,14 +119,14 @@
       {% endfor %}
     </div>
     {% if home_errors.pattern %}<p class="field-error">{{ home_errors.pattern }}</p>
-    {% else %}<p class="hint">Week on, week off: a week at each. 2-2-3: two days, two days, three days, flipping each week. Every other weekend: Friday to Sunday at the second home. Custom: the dates you list below.</p>{% endif %}
+    {% else %}<p class="hint">Week on, week off: a week at each. 2-2-3: two days, two days, three days, flipping each week. Every other weekend: Friday to Sunday at the second home.</p>{% endif %}
   </fieldset>
   <div class="field-row">
     <label class="field">
       <span>Starting</span>
       <input type="date" name="start" value="{{ home.start }}" class="date-input" required>
       {% if home_errors.start %}<p class="field-error">{{ home_errors.start }}</p>
-      {% else %}<p class="hint">A day the pattern begins at the first home. For every other weekend, a Friday they go to the second home.</p>{% endif %}
+      {% else %}<p class="hint">When the pattern starts at the first home (for every other weekend, a Friday they go).</p>{% endif %}
     </label>
     <label class="field">
       <span>Handoff time</span>
@@ -114,18 +136,19 @@
   </div>
   <label class="field">
     <span>Custom dates at the second home <span class="optional">(for Custom dates)</span></span>
-    <textarea name="custom" rows="3" maxlength="2000" placeholder="2026-12-20 to 2026-12-27">{{ home.custom }}</textarea>
+    <textarea name="custom" rows="2" maxlength="2000" placeholder="2026-12-20 to 2026-12-27">{{ home.custom }}</textarea>
     {% if home_errors.custom %}<p class="field-error">{{ home_errors.custom }}</p>
     {% else %}<p class="hint">One stay per line. They go at the handoff time on the first date and come back at the handoff time on the last.</p>{% endif %}
   </label>
-  <div class="actions"><button class="btn primary" type="submit">Save two homes</button></div>
+  <div class="actions"><button class="btn primary" type="submit">Save Two Homes</button></div>
 </form>
+{{ remove_button() }}
+</section>
 {% endif %}
+</div>
 
-{% if not is_new and member.id != parent.id %}
-<form method="post" action="/portal/members/{{ member.id }}/remove" class="danger-zone"
-      data-confirm="Remove {{ member.name }} from the family?">
-  <button class="btn danger" type="submit">Remove {{ member.name }}</button>
-</form>
+{% if can_remove %}
+<form method="post" action="/portal/members/{{ member.id }}/remove" id="remove-member" hidden
+      data-confirm="Remove {{ member.name }} from the family?"></form>
 {% endif %}
 {% endblock %}
