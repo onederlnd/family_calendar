@@ -91,8 +91,9 @@ plain (Settings → System → About → Rename this PC) rather than after a per
   from a phone or the wall tablet.
 - **The PC must stay on** (and not go to sleep: Settings → System → Power → Sleep:
   Never when plugged in) for the calendar to work.
-- **Updates:** Parents → App → Updates. After an update, run
-  `scripts\windows-autostart.cmd restart` (or, without it, close the `dev.cmd` window and
-  start it again).
+- **Updates:** Parents → App → Updates. When the calendar starts at sign-in
+  (`scripts\windows-autostart.cmd`), it restarts by itself after an update. If you run
+  `dev.cmd` instead, close that window and start it again. Copies set up before this was
+  added need one `scripts\windows-autostart.cmd restart` (or a restart of the PC) first.
 - **Backups** are in the `data\backups` folder. Copy one somewhere safe now and then, and
   keep copies of `data\secret.key` and `.env` too.

@@ -60,6 +60,12 @@ def under_systemd() -> bool:
     return bool(os.environ.get("INVOCATION_ID"))
 
 
+def starts_again_by_itself() -> bool:
+    """Something starts the app again when it exits: systemd on the Pi, or the background
+    loop on Windows (scripts/windows-run.ps1 sets FC_RESTARTS_ITSELF)."""
+    return under_systemd() or os.environ.get("FC_RESTARTS_ITSELF") == "1"
+
+
 class Updater:
     def __init__(self, repo: Path, install_packages: list[str] | None = None, restart=None):
         self.repo = repo
@@ -164,8 +170,9 @@ class Updater:
                                       + FINISH_BY_HAND)
             new = self._version("HEAD")
             self.last_check = CheckResult(new)
-            if under_systemd():
-                self.state, self.message = "done", f"Updated to {new.commit}. Restarting…"
+            if starts_again_by_itself():
+                # "restarting" keeps the Updates page waiting until the new version answers.
+                self.state, self.message = "restarting", f"Updated to {new.commit}. Restarting…"
                 self.restart()
             else:
                 self.state, self.message = "done", f"Updated to {new.commit}. Restart the app to use it."
@@ -179,5 +186,5 @@ class Updater:
 
     @staticmethod
     def _restart_self() -> None:
-        """systemd starts the app again (Restart=always) once it exits."""
+        """systemd (Restart=always) or the Windows loop starts the app again once it exits."""
         threading.Timer(2.0, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()

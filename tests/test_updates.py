@@ -54,6 +54,7 @@ def test_up_to_date(repos):
 
 def test_finds_and_installs_new_versions(repos, monkeypatch):
     monkeypatch.delenv("INVOCATION_ID", raising=False)
+    monkeypatch.delenv("FC_RESTARTS_ITSELF", raising=False)
     dev, app = repos
     commit(dev, "app.txt", "v2", "Second version")
     commit(dev, "app.txt", "v3", "Third version")
@@ -73,8 +74,10 @@ def test_finds_and_installs_new_versions(repos, monkeypatch):
     assert restarts == []  # not run by systemd: asks for a restart instead
 
 
-def test_restarts_itself_under_systemd(repos, monkeypatch):
-    monkeypatch.setenv("INVOCATION_ID", "abc")
+@pytest.mark.parametrize("env", [("INVOCATION_ID", "abc"), ("FC_RESTARTS_ITSELF", "1")], ids=["pi", "windows"])
+def test_restarts_itself_when_something_starts_it_again(repos, monkeypatch, env):
+    monkeypatch.delenv("INVOCATION_ID", raising=False)
+    monkeypatch.setenv(*env)
     dev, app = repos
     commit(dev, "app.txt", "v2", "Second version")
     git(dev, "push", "-q", "origin", "main")
@@ -82,7 +85,7 @@ def test_restarts_itself_under_systemd(repos, monkeypatch):
     updater = Updater(app, install_packages=[], restart=lambda: restarts.append(1))
     updater.start_install()
     wait_for(updater)
-    assert updater.state == "done" and "Restarting" in updater.message
+    assert updater.state == "restarting" and "Restarting" in updater.message
     assert restarts == [1]
 
 

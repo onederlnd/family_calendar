@@ -14,7 +14,7 @@
   {% endif %}
 </section>
 
-{% if updater.state == "running" %}
+{% if updater.state in ("running", "restarting") %}
 <section class="card" id="update-progress" data-running>
   <h2>Updating…</h2>
   <p class="hint-line" id="update-message">{{ updater.message }}</p>
@@ -24,7 +24,7 @@
 <p class="notice {{ 'ok' if updater.state == 'done' else 'error' }}" role="status">{{ updater.message }}</p>
 {% endif %}
 
-{% if updater.state != "running" %}
+{% if updater.state not in ("running", "restarting") %}
 <section class="card">
   <div class="card-head">
     <h2>Check GitHub for a newer version</h2>
@@ -69,7 +69,7 @@
       if (r.redirected) return location.reload(); // portal locked meanwhile: show the keypad
       if (r.ok) {
         const s = await r.json();
-        if (s.state !== "running") return location.reload();
+        if (s.state !== "running" && s.state !== "restarting") return location.reload();
         msg.textContent = s.message;
       }
     } catch (e) {

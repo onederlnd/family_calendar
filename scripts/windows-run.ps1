@@ -7,6 +7,8 @@ Set-Location $Repo
 $Logs = Join-Path $Repo "data\logs"
 New-Item -ItemType Directory -Force -Path $Logs | Out-Null
 $Log = Join-Path $Logs "calendar.log"
+# Tells the app this loop will start it again, so Parents > Updates can restart it by itself.
+$env:FC_RESTARTS_ITSELF = "1"
 
 while ($true) {
     # Keep the log from growing without end: start a fresh one past 5 MB.
