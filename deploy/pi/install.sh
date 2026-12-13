@@ -53,7 +53,7 @@ echo "==> Setting up Family Calendar in $TARGET, run by its own user $APP_USER"
 echo "==> Installing system packages (Chromium, curl, git)"
 sudo apt-get update -qq
 if apt-cache show chromium >/dev/null 2>&1; then CHROMIUM=chromium; else CHROMIUM=chromium-browser; fi
-sudo apt-get install -y -qq "$CHROMIUM" curl git fonts-noto-color-emoji  # emoji: member pictures and weather
+sudo apt-get install -y -qq "$CHROMIUM" curl git fonts-noto-color-emoji wlr-randr  # emoji: pictures and weather; wlr-randr: screen size
 
 if [[ ! -x /usr/local/bin/uv ]]; then
   if ! command -v uv >/dev/null 2>&1 && [[ ! -x "$HOME/.local/bin/uv" ]]; then

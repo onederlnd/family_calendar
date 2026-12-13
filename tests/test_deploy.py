@@ -40,3 +40,13 @@ def test_installer_uses_a_limited_user_in_opt():
 def test_update_runs_git_as_the_folders_owner():
     script = (PI / "update.sh").read_text()
     assert 'AS_APP=(sudo -u "$OWNER" -H)' in script and '"${AS_APP[@]}" git pull --ff-only' in script
+
+
+def test_big_screens_show_the_wall_bigger():
+    """A 1920x1080 wall shows the 800-tall layout 1.35x as big, rather than tiny and spread out."""
+    kiosk = (PI / "kiosk.sh").read_text()
+    assert '--force-device-scale-factor="$SCALE"' in kiosk and "h / 800" in kiosk and "FC_WALL_SCALE" in kiosk
+    line = "    1920x1080 px, 60.000000 Hz (preferred, current)\n"
+    found = subprocess.run(["awk", '/current/ { split($1, s, "x"); print s[2]; exit }'],
+                           input="HDMI-A-1\n  Modes:\n    1280x720 px, 60 Hz\n" + line, capture_output=True, text=True)
+    assert found.stdout.strip() == "1080"
