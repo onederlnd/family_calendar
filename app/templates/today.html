@@ -15,11 +15,17 @@
   {% for panel in panels %}{% include "today_panels/" ~ panel.kind ~ ".html" %}{% endfor %}
 </aside>
 
-<main class="sticker-board{% if cards | length > 4 %} swipe{% endif %}"
-      style="--cols: repeat({{ cards | length }}, minmax(0, 1fr))">
+{# The full set of tiles, laid out by how many people are showing: up to 4 in one row, 5-6 three
+   across, then 4 across with more rows. Tapping a face makes that tile big (tiles.js). #}
+{% set n = cards | length %}
+{% set cols = n if n <= 4 else (3 if n <= 6 else 4) %}
+{% set rows = ((n + cols - 1) // cols) if n else 1 %}
+<main class="sticker-board tiles{% if rows > 1 %} multi-row{% endif %}" data-count="{{ n }}"
+      style="--cols: {{ cols or 1 }}; --rows: {{ rows }}">
   {% for c in cards %}
   {% set m = c.member %}
-  <section class="sticker" style="--member-color: {{ m.color }}" aria-label="{{ m.name }}'s day">
+  <section class="sticker" data-person="{{ m.id }}" style="--member-color: {{ m.color }}; view-transition-name: tile-{{ m.id }}" aria-label="{{ m.name }}'s day">
+    <button class="tile-close" type="button" aria-label="Back to everyone">&times;</button>
     {% set p = c.pet if c.game else {} %}
     {% set stars %}{% if c.game and c.stars_today %}<span class="stars-today">&#11088; {{ c.stars_today }} today</span>{% endif %}{% endset %}
     {# Top: the face (with today's count for kids), the whole name, and where they are. #}
@@ -27,8 +33,10 @@
       <span class="face">{{ avatar(m, "lg") }}{% if c.ring %}<span class="face-count" role="img" aria-label="{{ c.ring.done }} of {{ c.ring.total }} done today">{{ c.ring.done }}/{{ c.ring.total }}</span>{% endif %}</span>
       <span class="sticker-name">{{ m.name }}{% if c.birthday %} &#127874;{% endif %}</span>
       {% if c.game and not p.kind and c.stars_today %}<span class="sticker-sub">{{ stars }}</span>{% endif %}
+      {% if c.next_step %}<span class="tile-next">{{ c.next_step }}</span>{% endif %}
       {% if c.home or c.school %}<span class="sticker-sub">{{ c.home or "" }}{% if c.home and c.school %} · {% endif %}{% if c.school %}<span class="no-school">{{ c.school }}</span>{% endif %}</span>{% endif %}
     </a>
+    <div class="tile-body">
     {% if c.birthday %}<p class="sticker-note">Happy birthday!</p>{% endif %}
     {% if c.open %}{{ day_section(c, c.open) }}{% endif %}
     {{ chores_list(c) }}
@@ -44,6 +52,7 @@
     </div>
     {% endif %}
     {% for key in ["day", "extra", "night"] if key != c.open %}{{ day_section(c, key) }}{% endfor %}
+    </div>
     {# Bottom: the pet, or an egg to pick one. #}
     {% if p.kind %}
     <a class="pet-panel pet-strip" href="/pets/{{ m.id }}">
@@ -69,4 +78,5 @@
 {{ wall_nav('today', members) }}
 {% endblock %}
 
-{% block scripts %}{{ wall_scripts() }}{% endblock %}
+{% block scripts %}{{ wall_scripts() }}
+<script src="{{ static_url('js/tiles.js') }}"></script>{% endblock %}

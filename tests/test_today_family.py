@@ -71,6 +71,43 @@ def test_kids_get_a_ring_of_todays_jobs(client, settings):
     assert "no-today-bar" in html and "family-today" not in html  # the old Everyone row is gone
 
 
+# ---------- The tiles: laid out by head count, tap a face to make one big ----------
+
+def board(html):
+    return html.split('<main class="sticker-board')[1].split(">")[0]
+
+
+@pytest.mark.parametrize("people, cols, rows", [(3, 3, 1), (4, 4, 1), (5, 3, 2), (6, 3, 2), (7, 4, 2), (9, 4, 3)])
+def test_tiles_never_scroll_sideways_they_add_rows(client, people, cols, rows):
+    setup(client)  # Alex, Sam and Kim: 3 people
+    for i in range(people - 3):
+        client.post("/portal/members/new", data={"name": f"Kid{i}", "role": "kid", "color": "#2563eb"})
+    tag = board(client.get("/").text)
+    assert "swipe" not in tag and f'data-count="{people}"' in tag
+    assert f"--cols: {cols}; --rows: {rows}" in tag
+    assert ("multi-row" in tag) == (rows > 1)
+
+
+def test_each_tile_can_be_made_big_and_says_whats_next(client, settings):
+    setup(client)
+    morning(settings)
+    client.post("/portal/routines/new", data={"title": "Brush teeth", "periods": "morning", "member_ids": "2"})
+    daytime_html = client.get("/").text
+    sam = card(daytime_html, "Sam")
+    assert 'data-person="2"' in daytime_html and 'class="tile-close"' in sam and 'aria-label="Back to everyone"' in sam
+    assert '<span class="tile-next">Brush teeth</span>' in sam
+    assert "tile-next" not in card(daytime_html, "Alex")  # nothing on for a grown-up with no chores
+    assert "js/tiles.js" in daytime_html
+    client.post("/routines/1/toggle", data={"member_id": "2", "period": "morning", "next": "/"})
+    assert '<span class="tile-next">All done!</span>' in card(client.get("/").text, "Sam")
+
+
+def test_the_big_tile_goes_back_after_a_minute():
+    from pathlib import Path
+    js = (Path(__file__).parent.parent / "app/static/js/tiles.js").read_text()
+    assert "const IDLE_MS = 60 * 1000" in js and "prefers-reduced-motion" in js
+
+
 # ---------- Weather heads-ups ----------
 
 def hour(feels=50, code=1, rain=0, wind=5, snow=0):

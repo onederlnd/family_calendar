@@ -72,6 +72,7 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
         ring_done = done + (open_sec["done"] if open_sec else 0)
         card["ring"] = ({"done": ring_done, "total": ring_total, "pct": round(100 * ring_done / ring_total)}
                         if ring_total and not m.is_parent else None)
+        card["next_step"] = _next_step(open_sec, mine)
         if not card["items"]:
             card["next"] = _next_up(m, ahead_days, today)
         if card["game"]:
@@ -98,6 +99,18 @@ def _section(chores_total: int, chores_done: int, routine: dict | None) -> dict:
     total = chores_total + (routine["total"] if routine else 0)
     done = chores_done + (routine["done"] if routine else 0)
     return {"routine": routine, "total": total, "done": done, "finished": total > 0 and done == total}
+
+
+def _next_step(open_sec: dict | None, chores: list) -> str | None:
+    """What a small tile says is next: the first step of the routine that's on, else the first chore."""
+    routine = open_sec["routine"] if open_sec else None
+    for step, done in (routine["steps"] if routine else []):
+        if not done:
+            return step.title
+    for inst in chores:
+        if inst.status == "todo":
+            return inst.chore.title
+    return "All done!" if (routine and routine["steps"]) or chores else None
 
 
 def _next_up(member: Member, ahead_days: list, today) -> dict | None:
