@@ -325,7 +325,7 @@ def test_parents_pages_share_the_touch_layout(client, settings):
     assert 'data-tab="Basics"' in member and 'data-tab="Rewards &amp; Wall"' in member and 'data-tab="Two Homes"' in member
     assert 'form="remove-member"' in member and 'id="remove-member"' in member and "data-confirm=" in member
     # Pages with several sections get a menu of their sections (page.js), each with an icon.
-    for href, tabs in [("/portal/routines", ["Morning", "Bedtime", "Add a Step"]),
+    for href, tabs in [("/portal/routines", ["Morning", "Bedtime", "Add Routine"]),
                        ("/portal/house", ["Trash &amp; Recycling", "Add a Pickup", "Wi-Fi", "Guests Screen",
                                               "Tonight's Note", "Sitter Codes", "Kids' Notes", "Phone Numbers",
                                               "House Rules"]),

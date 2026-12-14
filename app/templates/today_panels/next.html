@@ -1,0 +1,7 @@
+{% from "today_panels/_dots.html" import names %}
+{# Up Next: the next thing on anyone's calendar, counting down. #}
+<a class="fam-panel fam-next" href="/events/{{ panel.event.id }}?next=/" aria-labelledby="fam-next-head">
+  <h2 class="fam-tag" id="fam-next-head">Up Next · <span data-starts="{{ panel.start.isoformat() }}">{{ panel.when }}</span></h2>
+  <p class="fam-big">{{ panel.event.title }}</p>
+  <p class="fam-sub">{{ panel.time }} · {{ names(panel.who) }}{% if panel.event.location %} · {{ panel.event.location }}{% endif %}</p>
+</a>

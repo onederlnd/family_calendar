@@ -44,7 +44,7 @@ def sitter_page(request: Request, db: Session = Depends(get_db)):
     today = now.date()
     members = active_members(db)
     kids = [m for m in members if not m.is_parent]
-    period = current_period(h, now) or BEDTIME
+    period = current_period(h, now, db) or BEDTIME
     routines = routines_for(db, period, today, kids)
     off = days_off_between(db, today, today + timedelta(days=1))
     events = items_for_day(events_between(db, today, today + timedelta(days=1), tz), today, tz)

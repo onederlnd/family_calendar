@@ -1,0 +1,19 @@
+{% from "today_panels/_dots.html" import dots %}
+{# Later Today: the rest of today for everyone, then the shopping lists and open jobs. Grows to
+   fill the column and scrolls on its own. #}
+{% set shopping = lists_open() %}
+<section class="fam-panel fam-later grows" aria-labelledby="fam-later-head">
+  <h2 class="fam-tag" id="fam-later-head">Later Today</h2>
+  <div class="fam-scroll">
+    {% for r in panel.rows %}
+    <a class="fam-row" href="/events/{{ r.event.id }}?next=/"><span class="fam-time">{{ r.time }}</span>{{ dots(r.who) }}<span class="fam-title">{{ r.event.title }}</span></a>
+    {% endfor %}
+    {% if not panel.rows %}<p class="fam-empty">Nothing else on the calendar today.</p>{% endif %}
+    {% for l in shopping %}
+    <a class="fam-row fam-list" href="/lists/{{ l.id }}"><span class="fam-time" aria-hidden="true">&#128722;</span><span class="fam-title">{{ l.name }} · {{ l.count }} item{{ "s" if l.count != 1 }}</span></a>
+    {% endfor %}
+    {% if panel.open_jobs %}
+    <a class="fam-row fam-list" href="/chores"><span class="fam-time" aria-hidden="true">&#129689;</span><span class="fam-title">{{ panel.open_jobs }} job{{ "s" if panel.open_jobs != 1 }} up for grabs</span></a>
+    {% endif %}
+  </div>
+</section>

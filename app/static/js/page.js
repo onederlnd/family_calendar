@@ -291,3 +291,153 @@
     sync();
   }
 })();
+
+// --- Member Basics: the chosen picture's ring follows the color picked.
+document.querySelectorAll(".basics-section").forEach((section) => {
+  section.addEventListener("change", (e) => {
+    if (e.target.name === "color") section.style.setProperty("--member-color", e.target.value);
+  });
+});
+
+// --- Scroll fades: areas that scroll without a scroll bar fade at the edge that has more.
+(() => {
+  const areas = document.querySelectorAll(".settings .pager, .basics-pics, .basics-fields, .today-layout .sticker, .fam-scroll, .family-col");
+  if (!areas.length) return;
+  const update = (el) => {
+    const scrolls = el.scrollHeight - el.clientHeight > 2 && getComputedStyle(el).overflowY !== "visible";
+    el.classList.toggle("fade-top", scrolls && el.scrollTop > 2);
+    el.classList.toggle("fade-bottom", scrolls && el.scrollTop < el.scrollHeight - el.clientHeight - 2);
+  };
+  const all = () => areas.forEach(update);
+  areas.forEach((el) => el.addEventListener("scroll", () => update(el), { passive: true }));
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(all);
+    areas.forEach((el) => { ro.observe(el); [...el.children].forEach((c) => ro.observe(c)); });
+  }
+  window.addEventListener("resize", all);
+  window.addEventListener("popstate", () => requestAnimationFrame(all));
+  document.addEventListener("click", () => requestAnimationFrame(all));
+  all();
+})();
+
+// --- Routines grid: a box gives a step to a kid or takes it away, with no page reload.
+document.querySelectorAll("form[data-who]").forEach((form) => {
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const box = form.querySelector(".who-box");
+    const was = box.getAttribute("aria-pressed") === "true";
+    box.setAttribute("aria-pressed", String(!was));  // show it at once; put it back if the save fails
+    try {
+      const resp = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
+      if (!resp.ok) throw new Error(resp.status);
+      const data = await resp.json();
+      box.setAttribute("aria-pressed", String(data.on));
+    } catch (err) {
+      box.setAttribute("aria-pressed", String(was));
+      if (String(err.message) === "401" || String(err.message) === "403") location.reload();
+    }
+  });
+});
+
+// --- Routines grid: drag ⋮⋮ to put the steps in a new order.
+document.querySelectorAll(".who-grid").forEach((table) => {
+  const body = table.tBodies[0];
+  let row = null;
+  const save = () => {
+    const data = new URLSearchParams({ ids: [...body.rows].map((r) => r.dataset.step).join(",") });
+    fetch("/portal/routines/order", { method: "POST", body: data, headers: { Accept: "application/json" } });
+  };
+  // While dragging, a lifted copy of the row follows the finger and the row's place shows as a gap.
+  let ghost = null, offset = 0;
+  const lift = (r, y) => {
+    const box = r.getBoundingClientRect();
+    ghost = document.createElement("table");
+    ghost.className = table.className + " drag-ghost";
+    ghost.setAttribute("aria-hidden", "true");
+    const copy = r.cloneNode(true);
+    [...copy.cells].forEach((c, i) => { c.style.width = r.cells[i].getBoundingClientRect().width + "px"; });
+    ghost.createTBody().appendChild(copy);
+    Object.assign(ghost.style, { left: box.left + "px", top: box.top + "px", width: box.width + "px" });
+    document.body.appendChild(ghost);
+    offset = y - box.top;
+  };
+  body.addEventListener("pointerdown", (e) => {
+    const handle = e.target.closest("[data-drag]");
+    if (!handle) return;
+    e.preventDefault();
+    row = handle.closest("tr");
+    lift(row, e.clientY);
+    row.classList.add("dragging");
+    handle.setPointerCapture(e.pointerId);
+  });
+  body.addEventListener("pointermove", (e) => {
+    if (!row) return;
+    if (ghost) ghost.style.top = e.clientY - offset + "px";
+    const over = [...body.rows].find((r) => {
+      const b = r.getBoundingClientRect();
+      return r !== row && e.clientY > b.top && e.clientY < b.bottom;
+    });
+    if (!over) return;
+    const b = over.getBoundingClientRect();
+    body.insertBefore(row, e.clientY < b.top + b.height / 2 ? over : over.nextSibling);
+  });
+  const drop = () => {
+    if (!row) return;
+    row.classList.remove("dragging");
+    row = null;
+    if (ghost) { ghost.remove(); ghost = null; }
+    save();
+  };
+  body.addEventListener("pointerup", drop);
+  body.addEventListener("pointercancel", drop);
+  // Keyboard: arrow keys on the handle move the step up or down.
+  body.addEventListener("keydown", (e) => {
+    const handle = e.target.closest("[data-drag]");
+    if (!handle || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    const r = handle.closest("tr");
+    if (e.key === "ArrowUp" && r.previousElementSibling) body.insertBefore(r, r.previousElementSibling);
+    else if (e.key === "ArrowDown" && r.nextElementSibling) body.insertBefore(r.nextElementSibling, r);
+    else return;
+    handle.focus();
+    save();
+  });
+});
+
+// --- Routines grid: with many kids it scrolls sideways, fading at the side that has more.
+document.querySelectorAll(".who-grid-wrap").forEach((wrap) => {
+  const update = () => {
+    const step = wrap.querySelector(".step-col");
+    wrap.style.setProperty("--stick", (step ? step.offsetWidth : 0) + "px");
+    const more = wrap.scrollWidth - wrap.clientWidth > 2;
+    wrap.classList.toggle("fade-left", more && wrap.scrollLeft > 2);
+    wrap.classList.toggle("fade-right", more && wrap.scrollLeft < wrap.scrollWidth - wrap.clientWidth - 2);
+  };
+  wrap.addEventListener("scroll", update, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(update).observe(wrap);
+  window.addEventListener("popstate", () => requestAnimationFrame(update));
+  document.addEventListener("click", () => requestAnimationFrame(update));
+  update();
+});
+
+// --- A routine's days: the day buttons show only for "Pick Days".
+document.querySelectorAll(".day-picks").forEach((picks) => {
+  const field = picks.closest("fieldset");
+  const show = () => { picks.hidden = (field.querySelector("input[name=days]:checked") || {}).value !== "pick"; };
+  field.addEventListener("change", show);
+  show();
+});
+
+// --- Today: "Up Next · in 25 min" counts down; when it's time, the wall reloads to move on.
+(() => {
+  const spots = document.querySelectorAll("[data-starts]");
+  if (!spots.length) return;
+  const tick = () => spots.forEach((el) => {
+    const mins = Math.floor((new Date(el.dataset.starts) - Date.now()) / 60000);
+    if (mins >= 12 * 60) return;  // far off: it says "Tomorrow 8 AM" or the like already
+    if (mins < 0) { location.reload(); return; }
+    if (new Date(el.dataset.starts).toDateString() !== new Date().toDateString()) return;
+    el.textContent = mins < 1 ? "now" : mins < 60 ? `in ${mins} min` : `in ${Math.floor(mins / 60)} hr${mins % 60 ? ` ${mins % 60} min` : ""}`;
+  });
+  setInterval(tick, 30000);
+})();

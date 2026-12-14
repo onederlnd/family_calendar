@@ -1,22 +1,23 @@
 {% extends "portal/_layout.html" %}
 {% from "portal/_routine_fields.html" import routine_fields %}
-{% block title %}Edit Step{% endblock %}
+{% from "_touch.html" import save_bar %}
+{% block title %}{{ "Edit Step" if step else "Add a Step" }}{% endblock %}
 
 {% block portal %}
+{% set back = "/portal/routines#" ~ (values.periods[0] if values.periods else "morning") %}
 <div class="touch-head">
-  <a class="back" href="/portal/routines">&lsaquo; Routines</a>
-  <h1>{{ step.title }}</h1>
+  <a class="back" href="{{ back }}">&lsaquo; Routines</a>
+  <h1>{{ step.title if step else "Add a Step" }}</h1>
 </div>
 
-<form method="post" action="/portal/routines/{{ step.id }}" class="card form">
-  {{ routine_fields(values, errors, members, icons) }}
-  <div class="actions">
-    <button class="btn primary" type="submit">Save</button>
-    <a class="btn ghost" href="/portal/routines">Cancel</a>
-  </div>
+<form method="post" action="{{ '/portal/routines/' ~ step.id if step else '/portal/routines/new' ~ add_query(request) }}" class="card form touch-section" id="add-step">
+  {{ routine_fields(values, errors, members, icons, routines) }}
+  {{ save_bar("Save" if step else "Add Step", back) }}
 </form>
 
-<form method="post" action="/portal/routines/{{ step.id }}/remove" class="danger-zone" data-confirm="Remove &quot;{{ step.title }}&quot;?">
+{% if step %}
+<form method="post" action="/portal/routines/{{ step.id }}/remove" class="danger-zone section-gap" data-confirm="Remove &quot;{{ step.title }}&quot;?">
   <button class="btn danger" type="submit">Remove Step</button>
 </form>
+{% endif %}
 {% endblock %}

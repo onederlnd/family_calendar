@@ -47,8 +47,8 @@
 {% set streak = c.streak if c.streak and ((c.streak[0] == "bedtime") == (key == "night")) else none %}
 <div class="day-sec{% if is_open %} is-open{% endif %}{% if s.finished %} is-finished{% endif %}">
   <div class="day-sec-head">
-    <span aria-hidden="true">{{ "&#9728;&#65039;" | safe if key == "day" else "&#127769;" | safe }}</span>
-    <span class="day-sec-name">{{ "Morning" if key == "day" else "Bedtime" }}</span>
+    <span aria-hidden="true">{% if key == "extra" %}{{ s.routine.icon or "&#9989;" | safe }}{% else %}{{ "&#9728;&#65039;" | safe if key == "day" else "&#127769;" | safe }}{% endif %}</span>
+    <span class="day-sec-name">{% if key == "extra" %}{{ s.routine.name }}{% else %}{{ "Morning" if key == "day" else "Bedtime" }}{% endif %}</span>
     {% if streak %}<span class="streak">&#128293; {{ streak[1] }} {{ "nights" if key == "night" else "mornings" }}</span>{% endif %}
     <span class="day-sec-count">{% if s.finished %}&#10003; all done{% else %}{{ s.done }} of {{ s.total }}{% endif %}</span>
   </div>

@@ -48,12 +48,12 @@
 </div>
 {%- endmacro %}
 
-{# Today's morning or bedtime steps for one person, as tap-to-tick pills. A step with a
+{# Today's steps of the routine on now (morning, bedtime or one the family added) for one person, as tap-to-tick pills. A step with a
    picture shows just the picture, unless words=True (the babysitter's page). #}
 {% macro routine_block(r, member, back, stars=False, words=False) -%}
 <div class="routine" style="--member-color: {{ member.color }}">
   <div class="routine-label">
-    <span aria-hidden="true">{{ "&#127749;" | safe if r.period == "morning" else "&#127769;" | safe }}</span>
+    <span aria-hidden="true">{{ r.icon or "&#9989;" | safe }}</span>
     {{ r.name }} · {% if r.done == r.total %}all done! &#127881;{% else %}{{ r.done }} of {{ r.total }}{% endif %}
   </div>
   <div class="routine-steps">

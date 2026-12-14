@@ -1,0 +1,5 @@
+{# Colored dots for who something is for; nobody named means everyone (one green dot). #}
+{% macro dots(who) -%}
+<span class="fam-dots" aria-hidden="true">{% for m in who[:3] %}<span class="fam-dot" style="--member-color: {{ m.color }}"></span>{% else %}<span class="fam-dot"></span>{% endfor %}</span>
+{%- endmacro %}
+{% macro names(who) -%}{% if who %}{% for m in who %}{{ m.name }}{{ ", " if loop.revindex > 2 else " and " if loop.revindex == 2 }}{% endfor %}{% else %}Everyone{% endif %}{%- endmacro %}

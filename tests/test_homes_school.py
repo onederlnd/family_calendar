@@ -322,7 +322,7 @@ def test_school_days_only_morning_steps(settings):
         client.post("/portal/routines/new", data={"title": "Brush teeth", "periods": "morning", "member_ids": ["2"]})
         assert rows(settings, "SELECT title, school_days_only FROM routine_step ORDER BY id") == [
             ("Pack backpack", 1), ("Brush teeth", 0)]
-        assert "school days only" in client.get("/portal/routines").text
+        assert "School Days</span>" in client.get("/portal/routines").text
         assert 'name="school_days_only" value="1" checked' in client.get("/portal/routines/1").text
 
     def steps(day, who):

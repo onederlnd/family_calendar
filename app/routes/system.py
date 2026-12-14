@@ -1,6 +1,8 @@
 """Screen (night mode), weather, backups and updates in the parent portal."""
 
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -170,7 +172,9 @@ def weather_now(request: Request, db: Session = Depends(get_db)):
     reading = request.app.state.weather.current(h.weather_lat, h.weather_lon, h.weather_units, h.timezone)
     if not reading:
         return {"ok": False, "reason": "unavailable"}
-    return {**reading.as_json(), "place": (h.weather_place or "").split(",")[0]}
+    now = datetime.now(ZoneInfo(h.timezone))
+    alerts = request.app.state.weather.alerts(h.weather_lat, h.weather_lon)
+    return {**reading.as_json(now), "alerts": alerts, "place": (h.weather_place or "").split(",")[0]}
 
 
 def _weather_page(request, db, parent, *, query="", places=None, error=None, notice=None, status_code=200):

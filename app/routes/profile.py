@@ -37,7 +37,7 @@ def profile(request: Request, member_id: int, db: Session = Depends(get_db)):
     today = now.date()
     if not member.is_parent:
         return _kid_page(request, db, household, member, now)
-    routine = routines_for(db, current_period(household, now), today, [member]).get(member.id)
+    routine = routines_for(db, current_period(household, now, db), today, [member]).get(member.id)
 
     instances = chores_for_day(db, today)
     mine = [i for i in instances if i.member_id == member.id]
@@ -91,7 +91,7 @@ def _kid_page(request: Request, db: Session, household, member, now: datetime):
 
     money = balance(db, member.id)
     goal = db.scalar(select(SavingsGoal).where(SavingsGoal.member_id == member.id))
-    period = current_period(household, now)
+    period = current_period(household, now, db)
     now_routine = next((s.routine for s in stops if s.routine and s.period == period), None)
     left = sum(1 for s in stops if not s.done and s.kind != "event")
     return render(

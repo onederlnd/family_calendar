@@ -1,63 +1,94 @@
 {% extends "portal/_layout.html" %}
 {% from "_macros.html" import avatar %}
-{% from "portal/_routine_fields.html" import routine_fields %}
+{% from "portal/_routine_settings_fields.html" import routine_fields %}
 {% block title %}Routines{% endblock %}
 
 {% block portal %}
 <div class="touch-head">
   <a class="back" href="/portal">&lsaquo; Home</a>
-  <h1>Morning and Bedtime Routines</h1>
+  <h1>Routines</h1>
 </div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
-{% macro time_field(name, label, hidden=false) -%}
-{% if hidden %}<input type="hidden" name="{{ name }}" value="{{ times[name] }}">
-{% else %}<label class="field">
-  <span>{{ label }}</span>
-  <input class="time-input" type="time" name="{{ name }}" value="{{ times[name] }}" required>
-  {% if time_errors[name] %}<p class="field-error">{{ time_errors[name] }}</p>{% endif %}
-</label>{% endif %}
-{%- endmacro %}
-<div class="pager" data-pager aria-label="Routine sections">
-{% for period, name, steps in groups %}
-{% set morning = period == "morning" %}
-<section class="card routine-period" id="{{ period }}" data-tab="{{ name }}" data-icon="{{ '🌅' if period == 'morning' else '🌙' }}">
-  <div class="card-head">
-    <h2>{{ "&#127749;" | safe if morning else "&#127769;" | safe }} {{ name }}</h2>
-    <a class="btn primary" href="#add-step">Add a Step</a>
+<div class="pager" data-pager aria-label="Routines">
+{% for r in routines %}
+<section class="card routine-pane" id="{{ r.key }}" data-tab="{{ r.name }}" data-icon="{{ r.icon }}" data-count="{{ r.steps | length }}">
+  <div class="card-head routine-head">
+    <h2><span aria-hidden="true">{{ r.icon }}</span> {{ r.name }}</h2>
+    <a class="when-pill" href="/portal/routines/settings/{{ r.key }}">Shows {{ r.when }} <span class="chev" aria-hidden="true">&rsaquo;</span></a>
+    <a class="btn primary" href="/portal/routines/new?routine={{ r.key }}">+ Add a Step</a>
   </div>
-  {% if steps %}
-  <ul class="step-list">
-    {% for s in steps %}
-    <li>
-      <span class="avatar-stack">{% for m in s.members[:3] %}{{ avatar(m, "sm") }}{% endfor %}</span>
-      {% if s.icon %}<span class="step-icon" aria-hidden="true">{{ s.icon }}</span>{% endif %}
-      <span class="member-name">{{ s.title }}<span class="hint-line block">{{ s.members | map(attribute="name") | join(", ") }}{% if s.period == "both" %} · morning and bedtime{% endif %}{% if s.school_days_only and morning %} · school days only{% endif %}</span></span>
-      <a class="btn" href="/portal/routines/{{ s.id }}">Edit</a>
-    </li>
-    {% endfor %}
-  </ul>
+  {% if r.steps %}
+  <div class="who-grid-wrap">
+    <table class="who-grid" style="--cols: {{ r.cols | length }}" data-routine="{{ r.key }}">
+      <thead>
+        <tr>
+          <th scope="col" class="step-col"><span class="visually-hidden">Step</span></th>
+          {% for m in r.cols %}
+          <th scope="col" class="kid-col" style="--member-color: {{ m.color }}">{{ avatar(m, "sm") }}<span>{{ m.name }}</span></th>
+          {% endfor %}
+          <th scope="col"><span class="visually-hidden">Edit</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in r.steps %}
+        <tr data-step="{{ s.id }}">
+          <th scope="row" class="step-col">
+            <span class="step-cell">
+              <button class="drag-handle" type="button" aria-label="Move {{ s.title }}" data-drag>&#8942;&#8942;</button>
+              {% if s.icon %}<span class="step-icon" aria-hidden="true">{{ s.icon }}</span>{% endif %}
+              <span class="step-title">{{ s.title }}
+                {% if s.school_days_only and r.key != "bedtime" %}<span class="tag">School Days</span>{% endif %}
+                {% if s.period == "both" %}<span class="tag">{{ "Bedtime too" if r.key == "morning" else "Morning too" }}</span>{% endif %}
+              </span>
+            </span>
+          </th>
+          {% for m in r.cols %}
+          {% set on = m in s.members %}
+          <td style="--member-color: {{ m.color }}">
+            <form method="post" action="/portal/routines/{{ s.id }}/who" data-who>
+              <input type="hidden" name="member_id" value="{{ m.id }}">
+              <input type="hidden" name="back" value="{{ r.key }}">
+              <button class="who-box" type="submit" aria-pressed="{{ 'true' if on else 'false' }}" aria-label="{{ s.title }}: {{ m.name }}"><span aria-hidden="true">&#10003;</span></button>
+            </form>
+          </td>
+          {% endfor %}
+          <td class="edit-col"><a class="btn" href="/portal/routines/{{ s.id }}">Edit</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hint-line">Tap a box to give a step to someone, or take it away. Drag &#8942;&#8942; to change the order.</p>
   {% else %}
-  <p class="hint-line">No {{ name | lower }} steps yet. Routines are little checklists on the Chores screen. They start fresh every day and don't pay.</p>
+  <p class="hint-line">No {{ r.name | lower }} steps yet. Routines are little checklists on the wall's Chores screen and each kid's page. They start fresh every day and don't pay.</p>
   {% endif %}
-
-  <form method="post" action="/portal/routines/times" class="routine-times">
-    <h3>When {{ name }} Shows</h3>
-    <div class="field-row">
-      {{ time_field("morning_from", "Shows from", not morning) }}
-      {{ time_field("morning_until", "Shows until", not morning) }}
-      {{ time_field("bedtime_from", "Shows from", morning) }}
-    </div>
-    <p class="hint">{% if morning %}Outside these times, the routine boxes fold to one line and the Chores screen shows only chores.{% else %}Bedtime steps show from then until bedtime is over.{% endif %}</p>
-    <div class="actions"><button class="btn" type="submit">Save Times</button></div>
-  </form>
 </section>
 {% endfor %}
 
-<form method="post" action="/portal/routines/new{{ add_query(request) }}" class="card form wide-form" id="add-step" data-tab="Add a Step" data-icon="➕">
-  <h2 class="span-all">Add a Step</h2>
-  {{ routine_fields(values, errors, members, icons) }}
-  <div class="actions"><button class="btn primary" type="submit">Add Step</button></div>
+<form method="post" action="/portal/routines/add-routine" class="card form wide-form" id="add-routine" data-tab="Add Routine" data-icon="➕">
+  <h2 class="span-all">Add Routine</h2>
+  {{ routine_fields(values, errors, pictures, day_choices, weekdays) }}
+  <fieldset class="field">
+    <legend>Start From</legend>
+    <div class="who-picker">
+      {% for value, label in [("empty", "Empty"), ("morning", "Copy Morning"), ("bedtime", "Copy Bedtime")] %}
+      <label class="who-chip"><input type="radio" name="start" value="{{ value }}" {% if values.start == value %}checked{% endif %}>
+        <span class="who-inner pad">{{ label }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <fieldset class="field">
+    <legend>Who</legend>
+    <div class="who-picker">
+      {% for m in members %}
+      <label class="who-chip"><input type="checkbox" name="member_ids" value="{{ m.id }}" {% if m.id|string in values.member_ids %}checked{% endif %}>
+        <span class="who-inner" style="--member-color: {{ m.color }}">{{ avatar(m, "sm") }}{{ m.name }}</span></label>
+      {% endfor %}
+    </div>
+    <p class="hint">Who gets the copied steps. Pick who does each new step as you add it.</p>
+  </fieldset>
+  <div class="actions"><button class="btn primary" type="submit">Add Routine</button></div>
 </form>
 </div>
 {% endblock %}

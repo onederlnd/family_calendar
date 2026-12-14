@@ -1310,7 +1310,7 @@ html.kiosk body { -webkit-touch-callout: none; }
   text-decoration: underline; cursor: pointer;
 }
 .cal-edit { margin-left: 0.5rem; font-weight: 700; font-size: 0.9rem; color: var(--accent); }
-.danger-zone { border: 2px solid #f3c2c2; }
+.danger-zone.card { border: 2px solid #f3c2c2; }  /* a bare remove button needs no box around it */
 .danger-zone h2 { color: #a32d2d; }
 
 /* ---------- Today cards fit their space ----------
@@ -2340,7 +2340,7 @@ body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
   flex: 0 0 clamp(14.5rem, 22vw, 17rem); display: flex; flex-direction: column; gap: 0.15rem;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0.2rem 0.1rem;
 }
-.settings-menu::-webkit-scrollbar, .settings .pager::-webkit-scrollbar { display: none; }
+.settings-menu::-webkit-scrollbar, .settings .pager::-webkit-scrollbar, .basics-pics::-webkit-scrollbar, .basics-fields::-webkit-scrollbar { display: none; }
 .settings-group { font-size: 0.8rem; font-weight: 800; color: var(--muted); text-transform: none; padding: 0.3rem 1rem 0; }
 .settings-item {
   display: flex; align-items: center; gap: 0.75rem; min-height: 58px; padding: 0.4rem 1rem; width: 100%;
@@ -2398,8 +2398,6 @@ body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
 @media (max-width: 899px) { .chore-cards > li.waiting { padding: 0 0.3rem 0.5rem; } .chore-cards > li.waiting .member-row { gap: 0.6rem; padding-right: 0; } }
 .pager .section-gap { margin-top: 1.75rem; }
 .pager .account-block + .account-block { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
-.pager .routine-times { margin-top: 1.75rem; }
-.pager .routine-times h3 { margin: 0; }
 
 /* Sections laid out across the full width so they don't grow tall. */
 .pager .kid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 0.75rem 2rem; }
@@ -2411,12 +2409,6 @@ body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
 .pager .step-list li { padding: 0.35rem 0; }
 .pager .step-list li:first-child { border-top: 0; }
 .pager .step-list li { border-top: 0; border-bottom: 1px solid var(--line); }
-.pager .routine-times { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 1.25rem; margin-top: 0.6rem; }
-.pager .routine-times h3 { flex: 1 1 100%; margin: 0; }
-.pager .routine-times .field-row { display: contents; }
-.pager .routine-times .field { margin: 0; }
-.pager .routine-times .hint { flex: 1 1 16rem; margin: 0; }
-.pager .routine-times .actions { margin: 0; }
 @media (min-width: 1100px) {
   .pager #add-step.wide-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pager #add-step [data-icon-picker] { grid-column: span 2; }
@@ -2441,15 +2433,10 @@ body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
 /* Parents pages on a wide but short screen (1422x800): size the text by the height too, so
    each section fits without scrolling. */
 html:has(.touch-page .pager) { font-size: clamp(16px, min(1.4vw, 2.25vh), 22px); }
-@media (max-width: 599px) {
-  .pager .routine-times .field { flex: 1 1 8rem; min-width: 0; }
-  .pager .routine-times .field input { width: 100%; min-width: 0; }
-}
 /* A section that is itself a form fills the page height: keep its fields their own size. */
 .pager .form > .field { flex: 0 0 auto; }
 /* Two Homes: the custom dates box only shows when Custom Dates is picked (or it has a problem). */
 .pager #homes .wide-form:not(:has(input[name="pattern"][value="custom"]:checked)) > label.field:has(textarea[name="custom"]):not(:has(.field-error)) { display: none; }
-.pager .routine-times .time-input { min-width: 9.5rem; }
 /* Chore cards: the star and money tags stack at the right so the name gets the room; cards
    keep their own height, and chores waiting for an OK run the full width at the top with
    their OKs side by side. */
@@ -2462,3 +2449,205 @@ html:has(.touch-page .pager) { font-size: clamp(16px, min(1.4vw, 2.25vh), 22px);
   .pager .chore-cards > li.waiting > .approval-strip .approval-text { flex: 1 1 auto; }
 }
 .pager .chore-cards > li.waiting > .approval-strip .btn { padding-inline: 1rem; white-space: nowrap; }
+
+/* Member Basics: the picture chooser is always open. Tablet and PC: fields on the left, the
+   pictures fill the right column at full height (scrolling inside if they don't fit).
+   Phone: the pictures come below the fields. The chosen one is ringed in the member's color. */
+.basics-split { display: flex; flex-direction: column; gap: 0.9rem; min-height: 0; }
+.basics-fields { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.basics-pics .pics { gap: 0.6rem; }
+.basics-pics .pic-dot { width: 68px; height: 68px; font-size: 2.2rem; }
+.basics-pics .pic-dot img { width: 58px; height: 58px; }
+.basics-pics .pic-choice input:checked + .pic-dot {
+  border-color: var(--member-color, var(--accent));
+  box-shadow: 0 0 0 3px var(--member-color, var(--accent));
+}
+@media (min-width: 760px) {
+  .settings .basics-section { height: 100%; box-sizing: border-box; }
+  .basics-section .basics-split { flex-direction: row; flex: 1 1 auto; align-items: stretch; }
+  .basics-section .basics-fields { flex: 1 1 0; }
+  .basics-section .basics-pics { flex: 1.3 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 4px; }
+  .settings .basics-section .basics-split { min-height: 0; }
+}
+.pager .form.wide-form.basics-section { display: flex; flex-direction: column; align-items: stretch; }
+.basics-section .basics-split { width: 100%; }
+.basics-fields > .field, .basics-pics > .field { flex: 0 0 auto; margin: 0; }
+@media (min-width: 760px) {
+  .settings .basics-section .basics-split { flex: 1 1 0; }
+  .settings .basics-section .save-bar { margin-top: auto; }
+}
+@media (min-width: 760px) {
+  .basics-section .basics-fields { min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 4px; margin: -4px; }
+}
+.basics-pics, .basics-fields { position: relative; }
+@media (min-width: 760px) { .basics-section .basics-fields { min-width: 15.5rem; } }
+
+/* Scroll areas with no scroll bar show there's more with a soft fade at the edge that has more
+   (page.js sets fade-top / fade-bottom while there's something to scroll to). */
+.fade-top { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 2.5rem); mask-image: linear-gradient(to bottom, transparent 0, #000 2.5rem); }
+.fade-bottom { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 2.5rem); mask-image: linear-gradient(to top, transparent 0, #000 2.5rem); }
+.fade-top.fade-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 2.5rem, #000 calc(100% - 2.5rem), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 2.5rem, #000 calc(100% - 2.5rem), transparent 100%);
+}
+
+/* Routines: a pane per routine, with a who-does-what grid (steps down, kids across). */
+.routine-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+.routine-head h2 { margin: 0; flex: 1 1 auto; font-size: 1.4rem; }
+.when-pill { display: inline-flex; align-items: center; gap: .4rem; min-height: 48px; padding: 0 1rem; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.when-pill .chev { font-size: 1.3rem; line-height: 1; }
+.who-grid-wrap { overflow-x: auto; scrollbar-width: none; margin-top: .9rem; }
+.who-grid-wrap::-webkit-scrollbar { display: none; }
+.who-grid { border-collapse: collapse; width: 100%; }
+.who-grid th, .who-grid td { padding: .35rem .4rem; border-top: 1px solid var(--line); text-align: center; vertical-align: middle; }
+.who-grid thead th { border-top: 0; font-size: .85rem; font-weight: 800; }
+.who-grid .step-col { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; min-width: 12rem; }
+.who-grid .kid-col { color: color-mix(in srgb, var(--member-color) 75%, black); min-width: 4.5rem; }
+.who-grid .kid-col .avatar { display: block; margin: 0 auto .2rem; }
+.who-grid .kid-col > span:last-child { display: block; white-space: nowrap; }
+.step-cell { display: flex; align-items: center; gap: .55rem; }
+.step-icon { font-size: 1.5rem; }
+.step-title { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .45rem; }
+.step-title .tag { font-size: .7rem; font-weight: 800; padding: .1rem .45rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.drag-handle { border: 0; background: none; color: var(--muted); font-size: 1.1rem; letter-spacing: -.35em; padding: 0 .55rem 0 .2rem;
+  min-height: 48px; min-width: 36px; cursor: grab; touch-action: none; }
+.who-grid tr.dragging > * { background: var(--accent-soft); }
+tr.dragging > * > * { visibility: hidden; }  /* the row's place shows as an empty slot while its copy is carried */
+.drag-ghost { position: fixed; z-index: 50; pointer-events: none; background: var(--surface); border-radius: 14px;
+  box-shadow: 0 10px 28px rgb(60 45 25 / .22), 0 2px 6px rgb(60 45 25 / .12); transform: scale(1.02); }
+.drag-ghost th, .drag-ghost td { border-top: 0; }
+.drag-ghost .drag-handle { cursor: grabbing; }
+.who-grid form { margin: 0; display: inline-block; }
+.who-box { width: 52px; height: 52px; border-radius: 14px; border: 2px solid color-mix(in srgb, var(--member-color) 40%, white);
+  background: #fff; color: transparent; font-size: 1.5rem; font-weight: 900; cursor: pointer; }
+.who-box[aria-pressed="true"] { background: var(--member-color); border-color: var(--member-color); color: #fff; }
+.who-box:focus-visible { outline: 3px solid var(--member-color); outline-offset: 2px; }
+.who-grid .edit-col { text-align: right; white-space: nowrap; }
+.hint-line { color: var(--muted); font-size: .9rem; margin: .8rem 0 0; }
+.fade-right { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 2.5rem); mask-image: linear-gradient(to left, transparent 0, #000 2.5rem); }
+.fade-left { -webkit-mask-image: linear-gradient(to right, #000 var(--stick, 0px), transparent var(--stick, 0px), #000 calc(var(--stick, 0px) + 2.5rem));
+  mask-image: linear-gradient(to right, #000 var(--stick, 0px), transparent var(--stick, 0px), #000 calc(var(--stick, 0px) + 2.5rem)); }
+.fade-left.fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 var(--stick, 0px), transparent var(--stick, 0px), #000 calc(var(--stick, 0px) + 2.5rem), #000 calc(100% - 2.5rem), transparent 100%);
+  mask-image: linear-gradient(to right, #000 var(--stick, 0px), transparent var(--stick, 0px), #000 calc(var(--stick, 0px) + 2.5rem), #000 calc(100% - 2.5rem), transparent 100%); }
+.day-picks { margin-top: .5rem; }
+@media (max-width: 759px) {
+  .who-grid .step-col { min-width: 9rem; }
+  .when-pill { white-space: normal; flex: 1 1 100%; }
+  .routine-hours .field { flex: 1 1 8rem; min-width: 0; }
+  .routine-hours input { width: 100%; min-width: 0; }
+  .routine-head .btn { flex: 1 1 auto; }
+}
+
+/* ---------- Today: Now & Next ----------
+   A family column on the left (pluggable panels, today_panels/*.html), one card per person on
+   the right. Each card and the Later Today list scroll on their own, with fades, no bars. */
+.today-layout {
+  display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(0, 2.15fr); grid-template-rows: minmax(0, 1fr);
+  gap: 0.9rem; min-height: 0;
+}
+/* When the panels are more than fits, the whole column scrolls (Later Today keeps a few rows). */
+.family-col {
+  display: flex; flex-direction: column; gap: 0.75rem; min-height: 0;
+  overflow-y: auto; scrollbar-width: none; padding-bottom: 0.2rem;
+}
+.family-col::-webkit-scrollbar, .fam-scroll::-webkit-scrollbar, .today-layout .sticker::-webkit-scrollbar { display: none; }
+.fam-scroll, .today-layout .sticker { scrollbar-width: none; }
+.fam-panel {
+  flex: none; display: flex; flex-direction: column; gap: 0.2rem; min-height: 0;
+  background: var(--surface); border-radius: 22px; padding: 0.8rem 1.05rem; box-shadow: var(--soft-shadow);
+  color: var(--ink); text-decoration: none;
+}
+.fam-panel.grows { flex: 1 0 9rem; }
+.fam-tag { margin: 0; font-size: 0.9rem; font-weight: 900; color: var(--accent); }
+.fam-big { margin: 0; font-size: 1.45rem; font-weight: 900; line-height: 1.2; overflow-wrap: anywhere; }
+.fam-sub { margin: 0; font-weight: 700; color: var(--muted); font-size: 0.95rem; }
+.fam-kids { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-weight: 700; }
+.fam-kids li { display: flex; align-items: center; gap: 0.35rem; }
+.fam-kids strong { color: color-mix(in srgb, var(--member-color) 70%, #3a3329); }
+.fam-next { background: #fff8e6; }
+.fam-next .fam-tag { color: #8a5a10; }
+.fam-dots { display: inline-flex; flex: none; }
+.fam-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--member-color, var(--accent)); flex: none; }
+.fam-dots .fam-dot + .fam-dot { margin-left: -0.2rem; box-shadow: 0 0 0 2px var(--surface); }
+.fam-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; margin-top: 0.2rem; }
+.fam-row {
+  display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.2rem 0;
+  border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 700;
+}
+.fam-row:first-child { border-top: 0; }
+.fam-time { flex: none; width: 4.6rem; font-weight: 900; color: var(--muted); font-size: 0.92rem; white-space: nowrap; }
+.fam-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fam-empty { margin: 0.3rem 0; color: var(--muted); font-weight: 700; }
+
+/* The person cards: white, with a band of the person's color on top. */
+.today-layout .sticker {
+  background: var(--surface); border: 0; border-top: 0.45rem solid var(--member-color);
+  border-radius: 22px; box-shadow: var(--soft-shadow); overflow-y: auto; overflow-x: hidden;
+}
+.today-layout .sticker-body { flex: none; min-height: 0; overflow: visible; }
+.today-layout .sticker-ev { background: color-mix(in srgb, var(--member-color) 8%, #fff); }
+.today-layout .job { background: color-mix(in srgb, var(--member-color) 7%, #fff); }
+.today-layout .day-sec { background: color-mix(in srgb, var(--member-color) 7%, #fff); }
+.today-layout .day-sec.is-open { background: #fff; }
+.card-sec-head { font-size: 0.85rem; font-weight: 800; color: var(--muted); padding: 0 0.3rem; }
+.ring {
+  --p: 0; flex: none; width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--member-color) calc(var(--p) * 1%), #f1ebe1 0);
+}
+.ring i { font-style: normal; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 0.75rem; font-weight: 900; }
+@container (max-width: 14rem) {
+  .ring { width: 2.5rem; height: 2.5rem; }
+  .ring i { width: 1.85rem; height: 1.85rem; font-size: 0.68rem; }
+}
+@media (min-width: 701px) and (min-height: 501px) {
+  .today-layout .sticker-board { grid-auto-rows: minmax(0, 1fr); overflow-y: hidden; }
+  .today-layout .sticker-board.swipe { grid-auto-columns: calc((100% - 2.5 * 0.9rem) / 3.3); }
+}
+/* An upright tablet: the family column across the top, the cards two by two below. */
+@media (min-width: 701px) and (min-height: 501px) and (orientation: portrait) {
+  .today-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 0.8fr) minmax(0, 2fr); }
+  .family-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; }
+  .family-col .fam-panel.grows { grid-column: 2; grid-row: 1 / span 3; min-height: 0; }
+  .today-layout .sticker-board.swipe { grid-auto-columns: calc((100% - 1.5 * 0.9rem) / 2.3); }
+}
+/* Phones: everything stacks and the page scrolls. */
+@media (max-width: 700px), (max-height: 500px) {
+  .today-layout { display: flex; flex-direction: column; }
+  .fam-panel.grows { flex: none; min-height: 0; }
+  .fam-scroll { overflow: visible; }
+  .today-layout .sticker { overflow: visible; }
+}
+/* The card scrolls as a whole, so nothing inside it squashes to fit. */
+.today-layout .sticker > *, .today-layout .sticker .day-sec .chore-pills { flex-shrink: 0; max-height: none; overflow: visible; }
+.sticker-sub .stars-today { background: none; padding: 0; margin: 0; font-size: inherit; color: #854f0b; }
+
+/* Weather heads-ups: a dot on the circle (red for an official warning, amber for a tip),
+   a panel on Today, and the full warning text in the forecast. */
+.weather[data-badge]::after {
+  content: ""; position: absolute; top: 0.1rem; right: 0.1rem; width: 1rem; height: 1rem; border-radius: 50%;
+  background: #e0a400; box-shadow: 0 0 0 3px var(--surface);
+}
+.weather[data-badge="alert"]::after { background: #d23b3b; }
+.fam-weather { font: inherit; text-align: left; border: 0; cursor: pointer; gap: 0.4rem; }
+.fam-weather[hidden] { display: none; }
+.fam-alerts, .fam-tips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.fam-alerts:empty, .fam-tips:empty { display: none; }
+.fam-alert {
+  flex: 1 1 100%; display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline;
+  background: #fde8e8; color: #8a1f1f; border-radius: 14px; padding: 0.45rem 0.7rem; font-weight: 700;
+}
+.fam-alert.sev-minor, .fam-alert.sev-moderate { background: #fff1d6; color: #7a4a06; }
+.fam-alert span { font-size: 0.85rem; }
+.fam-chip { background: #eef5fb; border-radius: 999px; padding: 0.3rem 0.75rem; font-weight: 800; font-size: 0.95rem; }
+.fam-chip-day { color: var(--muted); font-weight: 900; font-size: 0.8rem; }
+.wx-alerts { display: flex; flex-direction: column; gap: 0.4rem; max-height: 30vh; overflow-y: auto; scrollbar-width: none; }
+.wx-alerts[hidden], .wx-heads[hidden] { display: none; }
+.wx-alert { background: #fde8e8; color: #5c1414; border-radius: 16px; padding: 0.5rem 0.9rem; }
+.wx-alert summary { display: flex; gap: 0.6rem; align-items: baseline; cursor: pointer; font-size: 1.05rem; min-height: 32px; }
+.wx-sev { font-size: 0.85rem; font-weight: 700; color: #8a1f1f; }
+.wx-alert-head { margin: 0.3rem 0 0; font-weight: 700; }
+.wx-alert-text { margin: 0.3rem 0 0; white-space: pre-line; font-size: 0.92rem; line-height: 1.4; }
+.wx-heads { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.wx-head-chip { background: #eef5fb; border-radius: 999px; padding: 0.3rem 0.85rem; font-weight: 800; }

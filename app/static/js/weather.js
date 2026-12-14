@@ -45,6 +45,7 @@
     add("Sunset", w.sunset);
     $("wx-tip").textContent = w.tip || "";
     $("wx-tip").hidden = !w.tip;
+    warnings(w.alerts || [], w.heads_up || []);
 
     const hours = $("wx-hours");
     hours.replaceChildren(...(w.hours || []).map((h) => {
@@ -74,11 +75,56 @@
     $("wx-days").previousElementSibling.hidden = $("wx-days").hidden = !days.length;
   }
 
+  // Official warnings and "Wear a Coat!" heads-ups: a dot on the circle, a panel on Today,
+  // and the full text in the forecast view.
+  function warnings(alerts, heads) {
+    const worst = alerts.length ? "alert" : heads.length ? "tip" : "";
+    if (worst) box.dataset.badge = worst; else delete box.dataset.badge;
+    const say = alerts.map((a) => a.event).concat(heads.map((h) => h.day + ": " + h.text));
+    if (say.length) box.setAttribute("aria-label", box.getAttribute("aria-label") + ". " + say.join(". "));
+
+    const full = $("wx-alerts");
+    full.replaceChildren(...alerts.map((a) => {
+      const d = el("details", "wx-alert");
+      const s = el("summary");
+      s.append(el("strong", "", a.event), el("span", "wx-sev", a.severity));
+      d.append(s);
+      if (a.headline) d.append(el("p", "wx-alert-head", a.headline));
+      if (a.text) d.append(el("p", "wx-alert-text", a.text));
+      return d;
+    }));
+    full.hidden = !alerts.length;
+    const list = $("wx-heads");
+    list.replaceChildren(...heads.map((h) => el("li", "wx-head-chip", h.emoji + " " + h.day + ": " + h.text)));
+    list.hidden = !heads.length;
+    if (heads.length) $("wx-tip").hidden = true;  // the heads-ups say it better
+
+    const panel = $("fam-weather");
+    if (!panel) return;
+    $("fam-alerts").replaceChildren(...alerts.slice(0, 2).map((a) => {
+      const c = el("span", "fam-alert sev-" + (a.severity || "").toLowerCase());
+      c.append(el("strong", "", "⚠️ " + a.event), el("span", "", a.severity));
+      return c;
+    }));
+    $("fam-tips").replaceChildren(...heads.slice(0, 4).map((h) => {
+      const c = el("span", "fam-chip");
+      c.append(el("span", "fam-chip-day", h.day), " " + h.emoji + " " + h.text);
+      return c;
+    }));
+    panel.hidden = !say.length;
+    panel.setAttribute("aria-label", "Weather: " + say.join(". ") + ". Show the forecast");
+  }
+
   async function load() {
     try {
       const resp = await fetch("/api/weather", { cache: "no-store" });
       const w = await resp.json();
-      if (!w.ok) { box.hidden = true; if (!view.hidden) close(); return; }
+      if (!w.ok) {
+        box.hidden = true;
+        if ($("fam-weather")) $("fam-weather").hidden = true;
+        if (!view.hidden) close();
+        return;
+      }
       fill(w);
       box.hidden = false;
     } catch (e) {
@@ -122,6 +168,7 @@
 
   box.setAttribute("aria-expanded", "false");
   box.addEventListener("click", open);
+  if ($("fam-weather")) $("fam-weather").addEventListener("click", open);
   $("wx-close").addEventListener("click", close);
   view.addEventListener("click", (e) => { if (!e.target.closest(".wx-card")) close(); });
   view.addEventListener("pointerdown", nudge);

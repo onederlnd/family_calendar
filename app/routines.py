@@ -1,4 +1,4 @@
-"""Morning and bedtime routines: small daily checklists, reset every day, never paid."""
+"""Routines: small daily checklists (Morning, Bedtime and any the family adds), reset every day, never paid."""
 
 import re
 from datetime import date, datetime
@@ -6,10 +6,18 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import BEDTIME, BOTH, MORNING, Household, Member, RoutineCheck, RoutineStep
+from app.models import BEDTIME, BOTH, MORNING, Household, Member, Routine, RoutineCheck, RoutineStep
 from app.school import days_off_between, is_school_day
 
 PERIOD_NAMES = {MORNING: "Morning", BEDTIME: "Bedtime"}
+BUILT_IN_ICONS = {MORNING: "🌅", BEDTIME: "🌙"}
+
+# Pictures for a routine the family adds.
+ROUTINE_PICTURES = ["🎒", "📚", "🏠", "⚽", "🎹", "🧹", "🍽️", "🛁", "🐶", "🌳", "☀️", "⭐"]
+
+# Which days a routine shows: (value, label). Any other value is weekday digits, Monday = 0.
+DAY_CHOICES = [("school", "School Days"), ("every", "Every Day"), ("weekends", "Weekends"), ("pick", "Pick Days")]
+WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 # Pictures for routine steps, so kids who can't read yet know what each one is.
 # (picture, name for screen readers, words in a step's name that pick it)
@@ -51,14 +59,55 @@ def suggest_icon(title: str) -> str:
 
 
 def periods_of(step: RoutineStep) -> list[str]:
-    """When a step shows: [MORNING], [BEDTIME] or both."""
+    """Which routines a step is in: [MORNING], [BEDTIME], both, or [a custom routine's key]."""
     return [MORNING, BEDTIME] if step.period == BOTH else [step.period]
 
 
-def current_period(household: Household, now: datetime) -> str | None:
-    """Morning from morning_from until morning_until, bedtime from bedtime_from until
-    midnight, nothing otherwise."""
+def custom_routines(db: Session) -> list[Routine]:
+    return list(db.scalars(select(Routine).order_by(Routine.sort_order, Routine.id)))
+
+
+def routine_by_key(db: Session, key: str) -> Routine | None:
+    if not (key.startswith("r") and key[1:].isdigit()):
+        return None
+    return db.get(Routine, int(key[1:]))
+
+
+def period_name(db: Session, key: str) -> str:
+    if key in PERIOD_NAMES:
+        return PERIOD_NAMES[key]
+    r = routine_by_key(db, key)
+    return r.name if r else "Routine"
+
+
+def days_text(days: str) -> str:
+    """"School days", "Every day", "Weekends", "Mon, Wed, Fri"."""
+    named = {"school": "School days", "every": "Every day", "weekends": "Weekends"}
+    if days in named:
+        return named[days]
+    return ", ".join(WEEKDAYS[int(d)] for d in days if d.isdigit() and int(d) < 7) or "No days"
+
+
+def runs_on(routine: Routine, day: date, member: Member | None = None, off: dict | None = None) -> bool:
+    """Whether a routine shows on a day (for a kid with school days off, if given)."""
+    if routine.days == "every":
+        return True
+    if routine.days == "weekends":
+        return day.weekday() >= 5
+    if routine.days == "school":
+        return is_school_day(day, member, off or {}) if member is not None else day.weekday() < 5
+    return str(day.weekday()) in routine.days
+
+
+def current_period(household: Household, now: datetime, db: Session | None = None) -> str | None:
+    """The routine on the wall right now: one the family added, during its hours on its days;
+    else Morning from morning_from until morning_until, Bedtime from bedtime_from until
+    midnight; nothing otherwise."""
     hhmm = now.strftime("%H:%M")
+    if db is not None:
+        for r in custom_routines(db):
+            if r.from_time <= hhmm < r.until_time and runs_on(r, now.date()):
+                return r.key
     if household.morning_from <= hhmm < household.morning_until:
         return MORNING
     if hhmm >= household.bedtime_from:
@@ -86,14 +135,21 @@ def routines_for(db: Session, period: str | None, day: date, members: list[Membe
             )
         )
     )
-    off = days_off_between(db, day, day) if any(s.school_days_only for s in steps) else {}
+    custom = routine_by_key(db, period)
+    if period not in PERIOD_NAMES and custom is None:
+        return {}
+    off = days_off_between(db, day, day) if any(s.school_days_only for s in steps) or (custom and custom.days == "school") else {}
+    name = PERIOD_NAMES.get(period) or custom.name
+    icon = BUILT_IN_ICONS.get(period) or (custom.icon if custom else "")
     out = {}
     for m in members:
+        if custom is not None and not runs_on(custom, day, m, off):
+            continue
         school_day = is_school_day(day, m, off)
         mine = [(s, (s.id, m.id) in ticked) for s in steps if any(x.id == m.id for x in s.members)
-                and not (s.school_days_only and period == MORNING and not school_day)]
+                and not (s.school_days_only and period != BEDTIME and not school_day)]
         if mine:
-            out[m.id] = {"period": period, "name": PERIOD_NAMES[period], "steps": mine,
+            out[m.id] = {"period": period, "name": name, "icon": icon, "steps": mine,
                          "done": sum(1 for _, d in mine if d), "total": len(mine)}
     return out
 

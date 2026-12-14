@@ -1,0 +1,51 @@
+{# A routine's name, picture, hours and days: for Add Routine and a routine's settings. #}
+{% macro routine_fields(values, errors, pictures, day_choices, weekdays) -%}
+<label class="field">
+  <span>Name</span>
+  <input type="text" name="name" value="{{ values.name }}" maxlength="30" placeholder="After School" required>
+  {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+</label>
+
+<fieldset class="field">
+  <legend>Picture</legend>
+  <div class="pics">
+    {% for icon in pictures %}
+    <label class="pic-choice">
+      <input type="radio" name="icon" value="{{ icon }}" {% if icon == values.icon %}checked{% endif %}>
+      <span class="pic-dot">{{ icon }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  {% if errors.icon %}<p class="field-error">{{ errors.icon }}</p>{% endif %}
+</fieldset>
+
+<fieldset class="field">
+  <legend>On the Wall</legend>
+  <div class="field-row routine-hours">
+    <label class="field"><span>From</span>
+      <input class="time-input" type="time" name="from_time" value="{{ values.from_time }}" required>
+      {% if errors.from_time %}<p class="field-error">{{ errors.from_time }}</p>{% endif %}</label>
+    <label class="field"><span>Until</span>
+      <input class="time-input" type="time" name="until_time" value="{{ values.until_time }}" required>
+      {% if errors.until_time %}<p class="field-error">{{ errors.until_time }}</p>{% endif %}</label>
+  </div>
+</fieldset>
+
+<fieldset class="field">
+  <legend>Days</legend>
+  <div class="who-picker">
+    {% for value, label in day_choices %}
+    <label class="who-chip"><input type="radio" name="days" value="{{ value }}" {% if values.days == value %}checked{% endif %}>
+      <span class="who-inner pad">{{ label }}</span></label>
+    {% endfor %}
+  </div>
+  <div class="who-picker day-picks">
+    {% for d in weekdays %}
+    <label class="who-chip"><input type="checkbox" name="picked_days" value="{{ loop.index0 }}" {% if loop.index0|string in values.picked_days %}checked{% endif %}>
+      <span class="who-inner pad">{{ d }}</span></label>
+    {% endfor %}
+  </div>
+  {% if errors.days %}<p class="field-error">{{ errors.days }}</p>
+  {% else %}<p class="hint">School Days skips weekends and each kid's days off from the school calendar.</p>{% endif %}
+</fieldset>
+{%- endmacro %}

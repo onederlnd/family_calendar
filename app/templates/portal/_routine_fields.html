@@ -1,5 +1,5 @@
 {% from "_macros.html" import avatar %}
-{% macro routine_fields(values, errors, members, icons) -%}
+{% macro routine_fields(values, errors, members, icons, routines) -%}
 <label class="field">
   <span>Step</span>
   <input type="text" name="title" value="{{ values.title }}" maxlength="60" placeholder="Brush teeth" required>
@@ -26,16 +26,16 @@
 </fieldset>
 
 <fieldset class="field">
-  <legend>When</legend>
+  <legend>Routine</legend>
   <div class="who-picker">
-    <label class="who-chip"><input type="checkbox" name="periods" value="morning" {% if "morning" in values.periods %}checked{% endif %}>
-      <span class="who-inner pad">&#127749; Morning</span></label>
-    <label class="who-chip"><input type="checkbox" name="periods" value="bedtime" {% if "bedtime" in values.periods %}checked{% endif %}>
-      <span class="who-inner pad">&#127769; Bedtime</span></label>
+    {% for r in routines %}
+    <label class="who-chip"><input type="checkbox" name="periods" value="{{ r.key }}" {% if r.key in values.periods %}checked{% endif %}>
+      <span class="who-inner pad">{{ r.icon }} {{ r.name }}</span></label>
+    {% endfor %}
   </div>
   {% if errors.period %}<p class="field-error">{{ errors.period }}</p>
-  {% else %}<p class="hint">Tick both for things done twice a day, like brushing teeth. Each gets ticked off separately.</p>{% endif %}
-  <label class="check"><input type="checkbox" name="school_days_only" value="1" {% if values.school_days_only %}checked{% endif %}> School days only (mornings)</label>
+  {% else %}<p class="hint">Tick Morning and Bedtime for things done twice a day, like brushing teeth. Each gets ticked off separately.</p>{% endif %}
+  <label class="check"><input type="checkbox" name="school_days_only" value="1" {% if values.school_days_only %}checked{% endif %}> School days only</label>
   <p class="hint">For steps like "Pack backpack": skipped on weekends and on days off from the school calendar (Parents → School).</p>
 </fieldset>
 

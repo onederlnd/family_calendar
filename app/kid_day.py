@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.agenda import agenda_for, items_for_day, events_between, is_for, is_for_everyone
 from app.chores import chores_for_day
 from app.models import BEDTIME, MORNING, Household, Member
-from app.routines import current_period, routines_for
+from app.routines import current_period, custom_routines, routines_for
 
 AFTER_SCHOOL = 15 * 60 + 30  # chores sit on the path after school (they have no time of their own)
 WEEK_AHEAD = 7
@@ -85,12 +85,15 @@ def path_for(db: Session, household: Household, member: Member, now: datetime) -
     minute_now = now.hour * 60 + now.minute
     stops: list[Stop] = []
 
-    for period, start, icon in ((MORNING, household.morning_from, "🌅"), (BEDTIME, household.bedtime_from, "🌙")):
+    routines = [(MORNING, household.morning_from, household.morning_until, "🌅"),
+                (BEDTIME, household.bedtime_from, None, "🌙")]
+    routines += [(r.key, r.from_time, r.until_time, r.icon or "✅") for r in custom_routines(db)]
+    for period, start, until, icon in routines:
         r = routines_for(db, period, today, [member]).get(member.id)
         if not r:
             continue
         begins = min(_hhmm(start), 23 * 60 + 59) if start != "00:00" else 6 * 60
-        over = period == MORNING and minute_now >= _hhmm(household.morning_until)
+        over = until is not None and minute_now >= _hhmm(until)
         stops.append(Stop(
             kind="routine", title=f"{r['name']} routine", icon=icon, minutes=begins, time=_clock(begins),
             sub="All done!" if r["done"] == r["total"] else f"{r['done']} of {r['total']}",
@@ -122,7 +125,7 @@ def path_for(db: Session, household: Household, member: Member, now: datetime) -
 
     # Where the pet stands: the routine of right now, else what's happening, else the next thing to do.
     for s in stops:
-        if s.kind == "routine" and not s.done and s.routine and s.period == current_period(household, now):
+        if s.kind == "routine" and not s.done and s.routine and s.period == current_period(household, now, db):
             s.now = True
     if not any(s.now for s in stops):
         later = [s for s in stops if not s.done and (s.minutes >= minute_now or s.kind == "chore")]

@@ -174,7 +174,7 @@ def test_a_step_can_be_morning_and_bedtime(client, settings):
     assert add_step(client, "Brush teeth", periods=("morning", "bedtime"), who=("2",)).status_code == 303
     assert rows(settings, "SELECT title, period FROM routine_step") == [("Brush teeth", "both")]
     page = client.get("/portal/routines").text
-    assert page.count(">Brush teeth<") == 2 and "morning and bedtime" in page  # listed under both
+    assert page.count('data-step="1"') == 2 and "Bedtime too" in page and "Morning too" in page  # listed under both
     form = " ".join(client.get("/portal/routines/1").text.split())
     assert 'value="morning" checked' in form and 'value="bedtime" checked' in form
 
@@ -231,7 +231,8 @@ def test_routine_settings(client, settings):
     assert resp.status_code == 400 and "Morning has to end after it starts." in resp.text
     client.post("/portal/routines/times", data={"morning_from": "05:00", "morning_until": "12:00", "bedtime_from": "17:00"})
     assert rows(settings, "SELECT morning_from, morning_until, bedtime_from FROM household") == [("05:00", "12:00", "17:00")]
-    assert 'name="morning_from" value="05:00"' in client.get("/portal/routines").text
+    assert 'name="morning_from" value="05:00"' in client.get("/portal/routines/settings/morning").text
+    assert "Shows 5:00 AM to 12:00 PM" in client.get("/portal/routines").text
 
     add_step(client, "Brush teeth")
     client.post("/portal/routines/1", data={"title": "Brush teeth well", "periods": "bedtime", "member_ids": ["3"]})

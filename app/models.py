@@ -501,7 +501,7 @@ class RoutineStep(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(60))
-    period: Mapped[str] = mapped_column(String(10))  # MORNING, BEDTIME or BOTH
+    period: Mapped[str] = mapped_column(String(10))  # MORNING, BEDTIME, BOTH or a Routine.key
     # A picture shown on the wall instead of the words (see app.routines.ROUTINE_ICONS); "" = words.
     icon: Mapped[str] = mapped_column(String(16), default="", server_default="")
     # Only on school days: hidden on weekends and on a kid's days off (app.school).
@@ -514,6 +514,27 @@ class RoutineStep(Base):
     )
 
 
+class Routine(Base):
+    """A routine the family made besides Morning and Bedtime ("After School"). Its steps carry
+    period = its key ("r<id>"), and it shows on the wall from from_time until until_time on its days."""
+
+    __tablename__ = "routine"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(30))
+    icon: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    from_time: Mapped[str] = mapped_column(String(5))  # "15:30"
+    until_time: Mapped[str] = mapped_column(String(5))  # "17:30"
+    # "every", "school" (a kid's school days), "weekends", or weekday digits ("024" = Mon, Wed, Fri).
+    days: Mapped[str] = mapped_column(String(10), default="every", server_default="every")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+    @property
+    def key(self) -> str:
+        return f"r{self.id}"
+
+
 class RoutineCheck(Base):
     """Someone ticked a routine step on a day, in the morning or at bedtime
     (a step in both is ticked separately for each)."""
@@ -523,7 +544,7 @@ class RoutineCheck(Base):
     step_id: Mapped[int] = mapped_column(ForeignKey("routine_step.id", ondelete="CASCADE"), primary_key=True)
     member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
-    period: Mapped[str] = mapped_column(String(10), primary_key=True)  # MORNING or BEDTIME
+    period: Mapped[str] = mapped_column(String(10), primary_key=True)  # MORNING, BEDTIME or a Routine.key
 
 
 PICKUP_ICONS = ["🗑️", "♻️", "🍂", "📦", "🧴", "📰"]

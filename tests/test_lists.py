@@ -217,7 +217,7 @@ def test_counts_on_the_wall(client, settings, parent):
     add(client, settings, "Milk")
     add(client, settings, "Eggs")
     today = client.get("/").text
-    assert 'class="nav-count"' in today and "Groceries <strong>2</strong>" in today
+    assert 'class="nav-count"' in today and "Groceries · 2 items" in today  # in Later Today
 
 
 def test_parents_turn_sections_on_and_off(client, settings, parent):

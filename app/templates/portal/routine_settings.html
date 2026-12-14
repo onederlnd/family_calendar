@@ -1,0 +1,47 @@
+{% extends "portal/_layout.html" %}
+{% from "portal/_routine_settings_fields.html" import routine_fields %}
+{% from "_touch.html" import save_bar %}
+{% block title %}{{ name }} · Times &amp; Days{% endblock %}
+
+{% block portal %}
+<div class="touch-head">
+  <a class="back" href="/portal/routines#{{ key }}">&lsaquo; Routines</a>
+  <h1>{{ name }}</h1>
+</div>
+
+{% if routine %}
+<form method="post" action="/portal/routines/settings/{{ key }}" class="card form wide-form touch-section">
+  {{ routine_fields(values, errors, pictures, day_choices, weekdays) }}
+  {{ save_bar("Save", "/portal/routines#" ~ key) }}
+</form>
+<form method="post" action="/portal/routines/settings/{{ key }}/remove" id="remove-routine" class="danger-zone section-gap"
+      data-confirm="Remove {{ name }} and its {{ steps }} step{{ '' if steps == 1 else 's' }}?">
+  <h2>Remove {{ name }}</h2>
+  <button class="btn danger" type="submit">Remove {{ name }}</button>
+</form>
+{% else %}
+{% macro time_field(field, label) -%}
+<label class="field">
+  <span>{{ label }}</span>
+  <input class="time-input" type="time" name="{{ field }}" value="{{ values[field] }}" required>
+  {% if errors[field] %}<p class="field-error">{{ errors[field] }}</p>{% endif %}
+</label>
+{%- endmacro %}
+<form method="post" action="/portal/routines/times" class="card form touch-section routine-hours">
+  <input type="hidden" name="back" value="{{ key }}">
+  {% if key == "morning" %}
+  <div class="field-row">{{ time_field("morning_from", "Shows from") }}{{ time_field("morning_until", "Shows until") }}</div>
+  {% if errors.bedtime_from %}<p class="field-error">{{ errors.bedtime_from }} Bedtime starts at {{ values.bedtime_from | hhmm }}.</p>{% endif %}
+  <input type="hidden" name="bedtime_from" value="{{ values.bedtime_from }}">
+  <p class="hint">Outside these times the morning steps fold away and the Chores screen shows only chores.</p>
+  {% else %}
+  <input type="hidden" name="morning_from" value="{{ values.morning_from }}">
+  <input type="hidden" name="morning_until" value="{{ values.morning_until }}">
+  <div class="field-row">{{ time_field("bedtime_from", "Shows from") }}</div>
+  {% if errors.morning_until %}<p class="field-error">{{ errors.morning_until }}</p>{% endif %}
+  <p class="hint">Bedtime steps show from then until midnight, every night.</p>
+  {% endif %}
+  {{ save_bar("Save", "/portal/routines#" ~ key) }}
+</form>
+{% endif %}
+{% endblock %}

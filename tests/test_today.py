@@ -56,14 +56,14 @@ def card(html, name):
 def test_a_card_for_everyone_with_their_own_events(client):
     setup(client)
     add_event(client, "Soccer", [2])
-    add_event(client, "Grandma visits", [])  # a whole-family event
+    add_event(client, "Grandma visits", [], all_day=True)  # a whole-family event
     html = client.get("/").text
     for name in ["Alex", "Sam", "Kim"]:
         assert f"aria-label=\"{name}'s day\"" in html
     assert "Soccer" in card(html, "Sam") and "3:30 PM" in card(html, "Sam")
     assert "Soccer" not in card(html, "Kim") and "Nothing planned" in card(html, "Kim")
-    everyone = html.split('class="family-today"')[1].split("</div>")[0]
-    assert "Everyone:" in everyone and "Grandma visits" in everyone
+    family = html.split('class="family-col"')[1].split("</aside>")[0]
+    assert "Later Today" in family and "Grandma visits" in family and "All Day" in family
     assert 'href="/people/2"' in card(html, "Sam")
     assert "member-chips" not in html  # the cards replace the name chips here
     for nav in ['href="/">Today', 'href="/week">Week']:
@@ -91,8 +91,8 @@ def test_kid_card_has_chores_to_tap_and_stars_today(client, settings):
     assert "&#11088; 1 today" in sam
     # No pet yet: a small egg by the name, not a big panel, and the stars beside it
     egg = sam.split('class="pet-egg-btn"')[1]
-    assert 'href="/pets/2"' in egg and 'aria-label="Pick a pet for Sam"' in egg
-    assert egg.index("&#11088; 1 today") < egg.index("sticker-body") and "pet-panel" not in sam
+    assert 'href="/pets/2"' in egg and 'aria-label="Pick a pet for Sam"' in egg and "pet-panel" not in sam
+    assert sam.index("&#11088; 1 today") < sam.index("pet-egg-btn")  # under the name
     alex = card(client.get("/").text, "Alex")
     assert "pet-egg-btn" not in alex and "today</span>" not in alex  # parents' cards stay simple
 
@@ -120,12 +120,15 @@ def test_finished_chores_leave_the_card(client, settings):
     assert "today-chores" not in sam and "Chores" not in sam and "Make bed" not in sam
 
 
+def section(sam, name):
+    """One routine section of a card: from its name to the end of its box."""
+    return sam.split(f'class="day-sec-name">{name}</span>')[1].split('<div class="day-sec')[0].split('class="today-chores"')[0]
+
+
 def parts(sam):
     """A card's chores list, Morning section and Bedtime section."""
-    chores = sam.split('class="today-chores"')[1].split('class="day-sec')[0] if 'class="today-chores"' in sam else ""
-    rest = sam.split("Morning</span>")[1] if "Morning</span>" in sam else sam
-    morning, night = rest.split("Bedtime</span>")
-    return chores, morning, night
+    chores = sam.split('class="today-chores"')[1].split('class="sticker-body"')[0] if 'class="today-chores"' in sam else ""
+    return chores, section(sam, "Morning"), section(sam, "Bedtime")
 
 
 def test_chores_list_and_morning_and_bedtime_sections(client, settings):
@@ -147,7 +150,7 @@ def test_chores_list_and_morning_and_bedtime_sections(client, settings):
     assert "Feed cat" in chores and "Pajamas" in night
     # Ticking a bedtime step from the card counts it.
     client.post("/routines/2/toggle", data={"member_id": "2", "period": "bedtime", "next": "/"})
-    assert "&#10003; all done" in card(client.get("/").text, "Sam").split("Bedtime</span>")[1]
+    assert "&#10003; all done" in section(card(client.get("/").text, "Sam"), "Bedtime")
 
 
 def test_empty_day_peeks_at_whats_next(client):
@@ -313,11 +316,11 @@ def test_the_parents_plus_adds_more_than_events(client):
     home = client.get("/portal").text
     assert 'class="add-round" href="/portal/add" data-opens="add-sheet"' in home and 'id="add-sheet"' in home
     page = client.get("/portal/add").text  # the same tiles as a page, for browsers without the sheet
-    for href in ["/events/new?next=/portal", "/portal/chores/new?from=add", "/lists", "/portal/routines?from=add#add-step",
+    for href in ["/events/new?next=/portal", "/portal/chores/new?from=add", "/lists", "/portal/routines/new?from=add",
                  "/portal/members/new?from=add", "/portal/money", "/portal/sitters/new?from=add",
                  "/portal/house?from=add#add-pickup", "/portal/stores"]:
         assert f'href="{href}"' in home and f'href="{href}"' in page
-    assert 'id="add-step"' in client.get("/portal/routines").text
+    assert 'id="add-step"' in client.get("/portal/routines/new").text
     assert 'id="add-pickup"' in client.get("/portal/pickups").text
     # started from the "+" panel, saving goes back to the Parents home; the usual add buttons don't
     assert 'action="/portal/pickups/new?from=add"' in client.get("/portal/pickups?from=add").text
@@ -331,7 +334,7 @@ def test_the_parents_plus_adds_more_than_events(client):
     assert 'action="/portal/chores/new?from=add"' in client.get("/portal/chores/new?from=add").text
     assert 'action="/portal/members/new?from=add"' in client.get("/portal/members/new?from=add").text
     assert "/portal/sitters/new?from=add" in client.get("/portal/sitters/new?from=add").text
-    assert 'action="/portal/routines/new?from=add"' in client.get("/portal/routines?from=add").text
+    assert 'action="/portal/routines/new?from=add"' in client.get("/portal/routines/new?from=add").text
     bad = client.post("/portal/routines/new?from=add", data={"title": ""}, follow_redirects=False)
     assert bad.status_code == 400 and 'action="/portal/routines/new?from=add"' in bad.text  # kept on a retry
     client.post("/portal/lock")
