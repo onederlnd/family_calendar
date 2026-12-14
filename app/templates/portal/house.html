@@ -11,7 +11,7 @@
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
 <div class="pager" data-pager aria-label="House sections">
-<section class="card" id="trash" data-tab="Trash &amp; Recycling">
+<section class="card" id="trash" data-tab="Trash &amp; Recycling" data-icon="🗑️" data-group="Home">
   <h2>Trash and Recycling</h2>
   {% if pickups %}
   <ul class="pickup-list">
@@ -39,7 +39,7 @@
 </form>
 </section>
 
-<section class="card" id="pickup" data-tab="Add a Pickup">
+<section class="card" id="pickup" data-tab="Add a Pickup" data-icon="➕">
   <h2>Add a Pickup</h2>
   <form method="post" action="/portal/pickups/new{{ add_query(request) }}" class="form" id="add-pickup">
   <label class="field">
@@ -73,7 +73,7 @@
 </form>
 </section>
 
-<section class="card" id="wifi-page" data-tab="Wi-Fi">
+<section class="card" id="wifi-page" data-tab="Wi-Fi" data-icon="📶">
   <h2>Guest Wi-Fi</h2>
   <form method="post" action="/portal/wifi" class="form wide-form" id="wifi" autocomplete="off">
   <p class="hint-line span-all">Guests scan a QR code on the wall's <strong>Guests</strong> screen to join. If your router has a separate guest network, use that one.</p>
@@ -105,7 +105,7 @@
 {% endif %}
 </section>
 
-<section class="card" id="guests" data-tab="Guests Screen">
+<section class="card" id="guests" data-tab="Guests Screen" data-icon="👋">
   <h2>Guests Screen</h2>
   <p class="hint-line">Shows next to the Wi-Fi code on the wall's <strong>Guests</strong> button. Anyone can see it, so keep private things (address, phone numbers, allergies) on the Babysitter pages.</p>
   <form method="post" action="/portal/guests" class="form">
@@ -118,7 +118,7 @@
 </form>
 </section>
 
-<section class="card" id="tonight" data-tab="Tonight's Note">
+<section class="card" id="tonight" data-tab="Tonight's Note" data-icon="🌙" data-group="Babysitter">
   <p class="hint-line">Sitters open this from the wall's <strong>Guests</strong> screen (or on their phone on your Wi-Fi) with their own code. <a href="/sitter">See what they see &rsaquo;</a></p>
   <form method="post" action="/portal/sitter/tonight" class="form">
   <h2>Tonight's Note</h2>
@@ -128,7 +128,7 @@
 </form>
 </section>
 
-<section class="card" id="codes" data-tab="Babysitter Codes">
+<section class="card" id="codes" data-tab="Sitter Codes" data-icon="🔑">
   <div class="card-head">
     <h2>Babysitter Codes</h2>
     <a class="btn primary" href="/portal/sitters/new">Add a Babysitter</a>
@@ -152,7 +152,7 @@
   {% endif %}
 </section>
 
-<form method="post" action="/portal/sitter" class="card form" id="kids" data-tab="Kids' Notes">
+<form method="post" action="/portal/sitter" class="card form" id="kids" data-tab="Kids' Notes" data-icon="🧒">
   <div>
   <h2>Kids' Notes</h2>
   <p class="hint-line">Bedtimes and anything a sitter should know. Only sitters see this, behind their own code.</p>
@@ -179,7 +179,7 @@
   <div class="actions"><button class="btn primary" type="submit">Save Kids' Notes</button></div>
 </form>
 
-<section class="card" id="contacts" data-tab="Phone Numbers">
+<section class="card" id="contacts" data-tab="Phone Numbers" data-icon="📞">
   <h2>Phone Numbers</h2>
   {% if contacts %}
   <ul class="pickup-list">
@@ -210,7 +210,7 @@
   </form>
 </section>
 
-<section class="card form" id="rules" data-tab="House Rules">
+<section class="card form" id="rules" data-tab="House Rules" data-icon="📋">
   <h2>House Rules</h2>
   <label class="field">
     <span>Home address (to give 911)</span>

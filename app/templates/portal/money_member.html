@@ -26,7 +26,7 @@
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
 <div class="pager" data-pager aria-label="{{ member.name }}'s money sections">
-<section class="card" id="record" data-tab="Record">
+<section class="card" id="record" data-tab="Record" data-icon="✏️">
   <h2>Record</h2>
   {{ amount_form("payout", "Paid out", "Record payout", "How (cash, card…)", "btn primary") }}
   {{ amount_form("bonus", "Bonus", "Add bonus", "What for") }}
@@ -37,7 +37,7 @@
   </details>
 </section>
 
-<section class="card" id="goal" data-tab="Savings Goal">
+<section class="card" id="goal" data-tab="Savings Goal" data-icon="🎯">
   <h2>Savings Goal</h2>
   {% if goal %}
   {% set pct = [100, [0, balance * 100 // goal.target_cents] | max] | min %}
@@ -63,7 +63,7 @@
   {% endif %}
 </section>
 
-<section class="card" id="history" data-tab="History">
+<section class="card" id="history" data-tab="History" data-icon="📜">
   <h2>History</h2>
   {% if entries %}
   <table class="ledger">

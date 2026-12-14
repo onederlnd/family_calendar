@@ -21,7 +21,7 @@
 <div class="pager" data-pager aria-label="Routine sections">
 {% for period, name, steps in groups %}
 {% set morning = period == "morning" %}
-<section class="card routine-period" id="{{ period }}" data-tab="{{ name }}">
+<section class="card routine-period" id="{{ period }}" data-tab="{{ name }}" data-icon="{{ '🌅' if period == 'morning' else '🌙' }}">
   <div class="card-head">
     <h2>{{ "&#127749;" | safe if morning else "&#127769;" | safe }} {{ name }}</h2>
     <a class="btn primary" href="#add-step">Add a Step</a>
@@ -54,7 +54,7 @@
 </section>
 {% endfor %}
 
-<form method="post" action="/portal/routines/new{{ add_query(request) }}" class="card form wide-form" id="add-step" data-tab="Add a Step">
+<form method="post" action="/portal/routines/new{{ add_query(request) }}" class="card form wide-form" id="add-step" data-tab="Add a Step" data-icon="➕">
   <h2 class="span-all">Add a Step</h2>
   {{ routine_fields(values, errors, members, icons) }}
   <div class="actions"><button class="btn primary" type="submit">Add Step</button></div>

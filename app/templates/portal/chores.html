@@ -32,7 +32,7 @@
   </div>
 </div>
 {% endmacro %}
-<section class="card" data-tab="Chores">
+<section class="card" id="chores" data-tab="Chores" data-icon="🧹" data-count="{{ pending | length }}">
   <div class="card-head">
     <h2>Chores{% if pending %} <span class="waiting-count">{{ pending | length }} waiting</span>{% endif %}</h2>
     {% if pending %}
@@ -58,8 +58,10 @@
         <span class="member-name">{{ c.title }}
           <span class="hint-line block">{{ c.assignees | map(attribute="name") | join(", ") if c.assignees else "Open job, anyone" }} · {{ schedule_text(c) }}</span>
         </span>
+        {% if (household.stars_on and c.stars) or c.reward_cents %}<span class="chore-tags">
         {% if household.stars_on and c.stars %}<span class="tag star-tag">+{{ c.stars }}&#11088;</span>{% endif %}
         {% if c.reward_cents %}<span class="tag money-tag">{{ c.reward_cents | money }}</span>{% endif %}
+        </span>{% endif %}
         <span class="chev" aria-hidden="true">&rsaquo;</span>
       </a>
       {% for inst in pending if inst.chore_id == c.id %}{{ waiting_strip(inst) }}{% endfor %}
@@ -71,7 +73,7 @@
   {% endif %}
 </section>
 
-<section class="card" id="stars" data-tab="Stars &amp; Jar">
+<section class="card" id="stars" data-tab="Stars &amp; Jar" data-icon="⭐">
   <h2>Stars &amp; Family Jar</h2>
   <p class="hint-line">Kids earn stars for chores and routine steps. Stars grow their pet and fill the family jar;
     when it's full, everyone gets the treat. Stars never go down, except when a chore is undone.</p>

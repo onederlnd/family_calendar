@@ -2329,77 +2329,64 @@ body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
 .touch-page .when { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .touch-page .when > input { min-width: 0; flex: 1 1 9rem; }
 
-/* Pager (reusable): <div class="pager" data-pager> around a page's sections. Each section
-   (give it data-tab="Short Name") becomes one full-width, full-height page; you move between
-   them sideways with big arrows, a swipe, or the tabs on top (page.js adds those). The page
-   itself doesn't scroll; a section taller than the screen scrolls inside itself. */
+/* Section menu (reusable), like iPad Settings: <div class="pager" data-pager> around a page's
+   sections. Each section (data-tab="Short Name", optional data-icon="📶" and data-group="Home")
+   gets a row in a menu down the left; the right pane shows only the chosen section and scrolls
+   inside itself if it must. page.js builds the menu. On a phone the menu is a full-screen list
+   and a section opens full screen with a back arrow to the list. */
 .portal-main:has(.pager) { max-width: none; padding-bottom: 0.75rem; }
-.pager-wrap { position: relative; }
-.pager {
-  display: flex; height: var(--pager-height, 70vh);
-  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth;
-  overscroll-behavior-x: contain; scrollbar-width: none;
+.settings { display: flex; gap: 1.1rem; height: var(--pager-height, 70vh); min-height: 0; }
+.settings-menu {
+  flex: 0 0 clamp(14.5rem, 22vw, 17rem); display: flex; flex-direction: column; gap: 0.15rem;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0.2rem 0.1rem;
 }
-.pager::-webkit-scrollbar, .pager > *::-webkit-scrollbar, .pager > .pager-group > *::-webkit-scrollbar { display: none; }
+.settings-menu::-webkit-scrollbar, .settings .pager::-webkit-scrollbar { display: none; }
+.settings-group { font-size: 0.8rem; font-weight: 800; color: var(--muted); text-transform: none; padding: 0.3rem 1rem 0; }
+.settings-item {
+  display: flex; align-items: center; gap: 0.75rem; min-height: 58px; padding: 0.4rem 1rem; width: 100%;
+  border: 0; border-radius: 16px; background: transparent; color: var(--ink); font: inherit; font-weight: 700;
+  font-size: 1.05rem; text-align: left; cursor: pointer; line-height: 1.2;
+}
+.settings-item:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.settings-item[aria-current="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--soft-shadow); }
+.settings-item .settings-icon { flex: 0 0 1.75rem; font-size: 1.35rem; text-align: center; line-height: 1; }
+.settings-item .settings-name { flex: 1 1 auto; min-width: 0; }
+.settings-item .settings-count { flex: 0 0 auto; font-size: 0.85rem; font-weight: 800; color: #fff; background: var(--accent); border-radius: 999px; padding: 0.1rem 0.55rem; }
+.settings-item .settings-chev { display: none; color: var(--muted); font-size: 1.4rem; }
+.settings .pager { flex: 1 1 auto; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .pager > .pager-group { display: contents; }
-.touch-page .pager.pager > :not(.pager-group), .touch-page .pager.pager > .pager-group > * {
-  flex: 0 0 100%; margin: 0; position: relative; scroll-snap-align: start;
-  overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; box-sizing: border-box;
-  padding: 1.25rem 4.75rem; box-shadow: none;
+.settings .pager > :not(.pager-group):not(.is-current), .settings .pager > .pager-group > :not(.is-current) { display: none !important; }
+.touch-page .settings .pager > .is-current { margin: 0; min-height: 100%; box-sizing: border-box; position: relative; }
+.settings-back { display: none; }
+/* The page's back link is a round button, beside the title. */
+.touch-page:has(.settings) .touch-head { flex-wrap: nowrap; margin-bottom: 0.4rem; }
+.touch-page:has(.settings) .touch-head h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.touch-page:has(.settings) .touch-head > .back {
+  flex: 0 0 auto; min-height: 52px; padding: 0 1.1rem; border-radius: 999px; background: var(--surface); box-shadow: var(--soft-shadow);
 }
-/* A section with more below fades out at the bottom so it's clear it scrolls. */
-.pager .pager-more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent); }
-/* The section tabs share the title row: back link, title, tabs, then any button. */
-.touch-head:has(.pager-nav) { flex-wrap: nowrap; margin-bottom: 0.5rem; }
-.touch-head:has(.pager-nav) h1 { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.6rem; }
-.touch-head:has(.pager-nav) > :not(.pager-nav, h1) { flex: 0 0 auto; }
-.pager-nav { position: relative; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; }
-.pager-nav[hidden] { display: none; }
-.pager-tabs { display: flex; gap: 0.4rem; min-width: 0; overflow: hidden; }
-.pager-tab {
-  flex: 0 0 auto; min-height: 48px; padding: 0 1rem; border-radius: 999px; border: 2px solid var(--line);
-  background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap;
+.touch-page:has(.settings) .touch-head > :last-child:not(h1):not(.back) { margin-left: auto; }
+/* Phones: the menu is the whole screen; a section opens full screen with a back arrow. */
+.settings.phone { display: block; height: auto; }
+.settings.phone .settings-menu { padding: 0; overflow: visible; }
+.settings.phone .settings-item { background: var(--surface); border-radius: 0; border-bottom: 1px solid var(--line); box-shadow: none; color: var(--ink); }
+.settings.phone .settings-group + .settings-item, .settings.phone .settings-menu > .settings-item:first-child { border-radius: 16px 16px 0 0; }
+.settings.phone .settings-item:has(+ .settings-group), .settings.phone .settings-item:last-child { border-radius: 0 0 16px 16px; border-bottom: 0; }
+.settings.phone .settings-group + .settings-item:has(+ .settings-group), .settings.phone .settings-menu > .settings-item:only-child { border-radius: 16px; }
+.settings.phone .settings-item .settings-chev { display: block; }
+.settings.phone.show-list .pager, .settings.phone.show-section .settings-menu { display: none; }
+.settings.phone .pager { overflow: visible; }
+.touch-page:has(.settings.phone.show-section) .touch-head > .back,
+.touch-page:has(.settings.phone.show-section) .touch-head > h1 { display: none; }
+.touch-page:has(.settings.phone.show-section) .settings-back {
+  display: inline-flex; align-items: center; gap: 0.3rem; min-height: 52px; padding: 0 1.1rem 0 0.8rem;
+  border: 0; border-radius: 999px; background: var(--surface); box-shadow: var(--soft-shadow); color: var(--accent);
+  font: inherit; font-weight: 800; cursor: pointer;
 }
-.pager-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-.pager-menu {
-  display: none; min-height: 48px; max-width: 100%; padding: 0 1rem; border-radius: 999px; border: 2px solid var(--accent);
-  background: var(--surface); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.pager-menu::after { content: " \25BE"; }
-.pager-nav.folded .pager-menu { display: block; }
-.pager-nav.folded .pager-tabs {
-  display: none; position: absolute; top: calc(100% + 0.4rem); left: 50%; transform: translateX(-50%); z-index: 20;
-  flex-direction: column; gap: 0.35rem; padding: 0.5rem; min-width: 14rem; overflow: visible;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 30px rgba(0,0,0,.18);
-}
-.pager-nav.folded.open .pager-tabs { display: flex; }
-.pager-nav.folded .pager-tab { text-align: left; }
-.pager-arrow {
-  position: absolute; top: 50%; z-index: 5; width: 64px; height: 64px; margin-top: -32px;
-  display: grid; place-items: center; border-radius: 50%; border: 0; cursor: pointer;
-  background: color-mix(in srgb, var(--accent) 80%, transparent); color: #fff; font-size: 2.4rem; line-height: 1;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); transition: opacity 0.2s;
-}
-.pager-arrow.prev { left: 0.6rem; }
-.pager-arrow.next { right: 0.6rem; }
-.pager-arrow:disabled { opacity: 0; pointer-events: none; }
-.pager-arrow[hidden] { display: none; }
 /* Inside a page, lists spread out across the width instead of running down one long column. */
-.pager .member-list, .pager .approval-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); column-gap: 1.5rem; }
+.pager .member-list, .pager .approval-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); column-gap: 1.5rem; }
 .pager .member-list li:first-child .member-row { border-top: 1px solid var(--line); }
 .pager .form.wide-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1rem 2rem; align-items: start; }
 .pager .form.wide-form > .actions { grid-column: 1 / -1; }
-/* Phones: the same pager, with smaller arrows down in the corners so they don't cover the text. */
-@media (max-width: 899px) {
-  .touch-page .pager.pager > :not(.pager-group), .touch-page .pager.pager > .pager-group > * { padding: 1rem 1rem 5rem; }
-  .pager-arrow { top: auto; bottom: 0.75rem; margin-top: 0; width: 56px; height: 56px; font-size: 2rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pager { scroll-behavior: auto; }
-  .pager-arrow { transition: none; }
-}
 /* Chores waiting for a parent's OK sit at the top of the list, with the OK right on the chore. */
 .chore-cards > li.waiting { background: var(--accent-soft); border-radius: 14px; padding: 0 0.6rem 0.6rem; margin: 0.35rem 0; }
 .chore-cards > li.waiting .member-row { border-top: 0; }
@@ -2415,11 +2402,7 @@ body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
 .pager .routine-times h3 { margin: 0; }
 
 /* Sections laid out across the full width so they don't grow tall. */
-.pager .kid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr)); gap: 0.75rem 2rem; }
-@media (max-width: 599px) {
-  .touch-head:has(.pager-nav) { flex-wrap: wrap; }
-  .touch-head:has(.pager-nav) .pager-nav { order: 5; flex: 1 1 100%; }
-}
+.pager .kid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 0.75rem 2rem; }
 .pager .kid-grid .kid-fields .field-row { display: grid; grid-template-columns: 9.5rem 1fr; gap: 0.75rem; }
 .pager .kid-grid .kid-fields textarea { min-height: 3.2rem; }
 .pager .wide-form > .span-all, .pager .wide-form > .save-bar, .pager .wide-form > .actions, .pager .wide-form > .notice { grid-column: 1 / -1; }
@@ -2459,9 +2442,23 @@ body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
    each section fits without scrolling. */
 html:has(.touch-page .pager) { font-size: clamp(16px, min(1.4vw, 2.25vh), 22px); }
 @media (max-width: 599px) {
-  .touch-head:has(.pager-nav) h1 { white-space: normal; overflow: visible; font-size: 1.4rem; }
   .pager .routine-times .field { flex: 1 1 8rem; min-width: 0; }
   .pager .routine-times .field input { width: 100%; min-width: 0; }
 }
 /* A section that is itself a form fills the page height: keep its fields their own size. */
 .pager .form > .field { flex: 0 0 auto; }
+/* Two Homes: the custom dates box only shows when Custom Dates is picked (or it has a problem). */
+.pager #homes .wide-form:not(:has(input[name="pattern"][value="custom"]:checked)) > label.field:has(textarea[name="custom"]):not(:has(.field-error)) { display: none; }
+.pager .routine-times .time-input { min-width: 9.5rem; }
+/* Chore cards: the star and money tags stack at the right so the name gets the room; cards
+   keep their own height, and chores waiting for an OK run the full width at the top with
+   their OKs side by side. */
+.chore-cards .chore-tags { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; flex: 0 0 auto; }
+.pager .chore-cards { align-items: start; }
+.pager .chore-cards > li.waiting { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); column-gap: 1.5rem; align-items: center; }
+.pager .chore-cards > li.waiting > .approval-strip { border-top: 0; padding-top: 0.25rem; }
+@media (min-width: 760px) {
+  .pager .chore-cards > li.waiting > .approval-strip { flex-wrap: nowrap; }
+  .pager .chore-cards > li.waiting > .approval-strip .approval-text { flex: 1 1 auto; }
+}
+.pager .chore-cards > li.waiting > .approval-strip .btn { padding-inline: 1rem; white-space: nowrap; }

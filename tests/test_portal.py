@@ -324,10 +324,10 @@ def test_parents_pages_share_the_touch_layout(client, settings):
     assert 'class="form pager-group"' in member and member.count('class="save-bar"') == 2
     assert 'data-tab="Basics"' in member and 'data-tab="Rewards &amp; Wall"' in member and 'data-tab="Two Homes"' in member
     assert 'form="remove-member"' in member and 'id="remove-member"' in member and "data-confirm=" in member
-    # Pages with several sections are pagers too.
+    # Pages with several sections get a menu of their sections (page.js), each with an icon.
     for href, tabs in [("/portal/routines", ["Morning", "Bedtime", "Add a Step"]),
                        ("/portal/house", ["Trash &amp; Recycling", "Add a Pickup", "Wi-Fi", "Guests Screen",
-                                              "Tonight's Note", "Babysitter Codes", "Kids' Notes", "Phone Numbers",
+                                              "Tonight's Note", "Sitter Codes", "Kids' Notes", "Phone Numbers",
                                               "House Rules"]),
                        ("/portal/lists", ["Lists", "Stores"]),
                        ("/portal/school", ["School Calendar"])]:
@@ -335,7 +335,8 @@ def test_parents_pages_share_the_touch_layout(client, settings):
         assert 'class="pager" data-pager' in html, href
         for t in tabs:
             assert f'data-tab="{t}"' in html, (href, t)
-    # Chores is a pager: one section per screen, with tabs and arrows (added by page.js).
+        assert html.count("data-icon=") >= len(tabs), href
+    # Chores is a section-menu page too (page.js adds the menu down the left).
     chores = client.get("/portal/chores").text
     assert 'class="pager" data-pager' in chores and 'data-tab="Chores"' in chores and 'data-tab="Stars &amp; Jar"' in chores
     assert 'data-tab="Approvals"' not in chores  # approvals sit on the chores themselves now

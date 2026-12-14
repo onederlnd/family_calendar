@@ -23,7 +23,7 @@
 {% endif %}{% endmacro %}
 <div class="pager" data-pager aria-label="{{ member.name if member else 'New member' }} sections">
 <form method="post" action="{{ '/portal/members/new' ~ add_query(request) if is_new else '/portal/members/' ~ member.id }}" class="form pager-group" id="member-form">
-  <section class="card form wide-form touch-section" id="basics" data-tab="Basics">
+  <section class="card form wide-form touch-section" id="basics" data-tab="Basics" data-icon="🙂">
   {% if is_new %}<input type="hidden" name="role" value="{{ values.role }}">{% endif %}
 
   <label class="field">
@@ -55,7 +55,7 @@
   {{ save_bar("Add" if is_new else "Save", "/portal/family") }}
   </section>
 
-  <section class="card form wide-form touch-section" id="wall" data-tab="{{ 'Rewards &amp; Wall' | safe if kid_extras else ('Wall &amp; Passcode' | safe if is_parent_role else 'Wall') }}">
+  <section class="card form wide-form touch-section" id="wall" data-tab="{{ 'Rewards &amp; Wall' | safe if kid_extras else ('Wall &amp; Passcode' | safe if is_parent_role else 'Wall') }}" data-icon="{{ '⭐' if kid_extras else '🖼️' }}">
   {% if kid_extras %}
   <fieldset class="field">
     <legend>Rewards</legend>
@@ -93,7 +93,7 @@
 </form>
 
 {% if has_homes %}
-<section class="card" id="homes" data-tab="Two Homes">
+<section class="card" id="homes" data-tab="Two Homes" data-icon="🏠">
 <form method="post" action="/portal/members/{{ member.id }}/homes" class="form wide-form">
   <h2 class="span-all">Two Homes</h2>
   <label class="check"><input type="checkbox" name="enabled" value="1" {% if home.enabled %}checked{% endif %}> {{ member.name }} lives in two homes</label>

@@ -12,7 +12,7 @@
 <div class="pager" data-pager aria-label="School sections">
 {% for c in calendars %}
 {% set cal = c.cal %}
-<section class="card school-cal" data-tab="{{ cal.name }}">
+<section class="card school-cal" id="school-{{ cal.id }}" data-tab="{{ cal.name }}" data-icon="🏫">
   <div class="card-head">
     <h2>{{ cal.name }}</h2>
     <form method="post" action="/portal/school/{{ cal.id }}/refresh"><button class="btn" type="submit">Read Again</button></form>
@@ -54,7 +54,7 @@
 </section>
 {% endfor %}
 
-<form method="post" action="/portal/school/new" class="card form wide-form" id="add-school" data-tab="{{ 'Add a School' if calendars else 'School Calendar' }}">
+<form method="post" action="/portal/school/new" class="card form wide-form" id="add-school" data-tab="{{ 'Add a School' if calendars else 'School Calendar' }}" data-icon="{{ '➕' if calendars else '🏫' }}">
   <h2 class="span-all">{{ "Add Another School" if calendars else "Add a School Calendar" }}</h2>
   {% if not calendars %}<p class="hint-line span-all">The wall says "No school today" (and the day before, "No school tomorrow") on each kid's card, and marks those days on the Week. Morning steps marked "School days only" skip those days too.</p>{% endif %}
   <label class="field">

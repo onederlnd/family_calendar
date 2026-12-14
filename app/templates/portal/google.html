@@ -23,7 +23,7 @@
 
 <div class="pager" data-pager aria-label="Google Calendar sections">
 {% if accounts %}
-<form method="post" action="/portal/google/calendars" class="card google-cals" id="calendars" data-tab="Calendars">
+<form method="post" action="/portal/google/calendars" class="card google-cals" id="calendars" data-tab="Calendars" data-icon="📅">
   {% for account in accounts %}
   <section class="account-block">
     <div class="card-head">
@@ -93,7 +93,7 @@
   </div>
 </form>
 
-<section class="card" id="new-calendar" data-tab="Add Calendar">
+<section class="card" id="new-calendar" data-tab="Add Calendar" data-icon="➕">
   <h2>Add a Calendar</h2>
   {% set ready = [] %}{% for a in accounts %}{% if can_manage(a.scopes) and a.status != "reconnect" %}{% set _ = ready.append(a) %}{% endif %}{% endfor %}
   {% if ready %}
@@ -127,7 +127,7 @@
 </section>
 {% endif %}
 
-<section class="card" id="accounts" data-tab="Accounts">
+<section class="card" id="accounts" data-tab="Accounts" data-icon="👤">
   <h2>Connect a Google Account</h2>
   <p>Each person can connect their own Google account. You'll sign in with Google and then
      come back here.</p>
