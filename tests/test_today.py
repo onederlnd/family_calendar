@@ -61,7 +61,7 @@ def test_a_card_for_everyone_with_their_own_events(client):
     for name in ["Alex", "Sam", "Kim"]:
         assert f"aria-label=\"{name}'s day\"" in html
     assert "Soccer" in card(html, "Sam") and "3:30 PM" in card(html, "Sam")
-    assert "Soccer" not in card(html, "Kim") and "Nothing planned" in card(html, "Kim")
+    assert "Soccer" not in card(html, "Kim") and "Nothing planned" not in card(html, "Kim")
     family = html.split('class="family-col"')[1].split("</aside>")[0]
     assert "Later Today" in family and "Grandma visits" in family and "All Day" in family
     assert 'href="/people/2"' in card(html, "Sam")
@@ -90,9 +90,10 @@ def test_kid_card_has_chores_to_tap_and_stars_today(client, settings):
     assert sam.count('data-stars="1"') == 2 and "+1&#11088;" in sam  # two left to tap, a star each
     assert "&#11088; 1 today" in sam
     # No pet yet: a small egg by the name, not a big panel, and the stars beside it
-    egg = sam.split('class="pet-egg-btn"')[1]
+    egg = sam.split('class="pet-egg-btn pet-strip"')[1]
     assert 'href="/pets/2"' in egg and 'aria-label="Pick a pet for Sam"' in egg and "pet-panel" not in sam
-    assert sam.index("&#11088; 1 today") < sam.index("pet-egg-btn")  # under the name
+    assert sam.index("&#11088; 1 today") < sam.index("pet-egg-btn")  # under the name; the egg at the bottom
+    assert "Tap to pick a pet" in egg
     alex = card(client.get("/").text, "Alex")
     assert "pet-egg-btn" not in alex and "today</span>" not in alex  # parents' cards stay simple
 
@@ -104,7 +105,7 @@ def test_kid_with_a_pet_has_the_stars_in_the_pet_panel(client, settings):
     client.post("/chores/1/done")
     client.post("/pets/2", data={"kind": next(iter(PETS))})
     sam = card(client.get("/").text, "Sam")
-    panel = sam.split('class="pet-panel"')[1].split("</a>")[0]
+    panel = sam.split('class="pet-panel pet-strip"')[1].split("</a>")[0]
     assert "&#11088; 1 today" in panel and "Level 1" in panel and "pet-egg-btn" not in sam
 
 
@@ -153,14 +154,14 @@ def test_chores_list_and_morning_and_bedtime_sections(client, settings):
     assert "&#10003; all done" in section(card(client.get("/").text, "Sam"), "Bedtime")
 
 
-def test_empty_day_peeks_at_whats_next(client):
+def test_an_empty_day_leaves_tomorrow_to_up_next(client):
     setup(client)
     tomorrow = (today() + timedelta(days=1)).isoformat()
     client.post("/events/new", data={"title": "Swim lesson", "start_date": tomorrow, "start_time": "16:00",
                                      "end_date": "", "end_time": "", "next": "/", "member_ids": ["2"]})
     html = client.get("/").text
-    assert "Tomorrow: Swim lesson, 4 PM" in card(html, "Sam")
-    assert "Swim lesson" not in card(html, "Kim") and "Nothing planned" in card(html, "Kim")
+    assert "Swim lesson" not in card(html, "Sam") and "Nothing planned" not in card(html, "Sam")
+    assert "Swim lesson" in html.split('class="family-col"')[1].split("</aside>")[0]
 
 
 def test_picking_a_pet_and_growing_it(client):
@@ -169,11 +170,11 @@ def test_picking_a_pet_and_growing_it(client):
     client.post("/pets/2", data={"kind": "puppy"})
     client.post("/pets/2", data={"kind": "nonsense"})  # ignored
     sam = card(client.get("/").text, "Sam")
-    assert "Biscuit" in sam and "Level 1" in sam and "10 more &#11088;" in sam
+    assert "Biscuit" in sam and "Level 1" in sam and "10&#11088; to " in sam
     add_chores(client, "Big job", stars=10)
     client.post("/chores/1/done")
     sam = card(client.get("/").text, "Sam")
-    assert "Level 2" in sam and "&rarr; a ball" in sam
+    assert "Level 2" in sam and "&#11088; to a ball" in sam
     page = client.get("/pets/2").text
     assert "Biscuit" in page and "Level 2" in page and "pet-room" in page  # the room and shop (rewards: stars)
     client.post("/pets/2", data={"kind": "fish"})  # switching keeps the stars, takes the new pet's name

@@ -15,55 +15,48 @@
   {% for panel in panels %}{% include "today_panels/" ~ panel.kind ~ ".html" %}{% endfor %}
 </aside>
 
-{% set wide = cards | selectattr("game") | list | length %}
 <main class="sticker-board{% if cards | length > 4 %} swipe{% endif %}"
-      style="--cols: {% for c in cards %}minmax(0, {{ '1.25fr' if wide and c.game else '1fr' }}) {% endfor %}">
+      style="--cols: repeat({{ cards | length }}, minmax(0, 1fr))">
   {% for c in cards %}
   {% set m = c.member %}
   <section class="sticker" style="--member-color: {{ m.color }}" aria-label="{{ m.name }}'s day">
     {% set p = c.pet if c.game else {} %}
     {% set stars %}{% if c.game and c.stars_today %}<span class="stars-today">&#11088; {{ c.stars_today }} today</span>{% endif %}{% endset %}
-    <div class="sticker-top">
-      <a class="sticker-head" href="/people/{{ m.id }}">
-        {{ avatar(m, "lg") }}
-        <span class="sticker-who">
-          <span class="sticker-name">{{ m.name }}{% if c.birthday %} &#127874;{% endif %}</span>
-          {% if c.game and not p.kind and c.stars_today %}<span class="sticker-sub">{{ stars }}</span>{% endif %}
-          {% if c.home or c.school %}<span class="sticker-sub">{{ c.home or "" }}{% if c.home and c.school %} · {% endif %}{% if c.school %}<span class="no-school">{{ c.school }}</span>{% endif %}</span>{% endif %}
-        </span>
-      </a>
-      {% if c.game and not p.kind %}
-      <a class="pet-egg-btn" href="/pets/{{ m.id }}" aria-label="Pick a pet for {{ m.name }}">&#129370;</a>
-      {% endif %}
-      {% if c.ring %}<span class="ring" style="--p: {{ c.ring.pct }}" role="img" aria-label="{{ c.ring.done }} of {{ c.ring.total }} done today"><i>{{ c.ring.done }}/{{ c.ring.total }}</i></span>{% endif %}
-    </div>
-    {% if p.kind %}
-    <a class="pet-panel" href="/pets/{{ m.id }}">
-      {{ pet_picture(p.kind, p.level, m.color, 72, p.name ~ ", level " ~ p.level) }}
-      <span class="pet-info">
-        <span class="pet-name">{{ p.name }} <span class="pet-level">· Level {{ p.level }}</span>{% if c.gift %} <span class="gift-dot" title="A gift is waiting">&#127873;<span class="visually-hidden"> A gift is waiting</span></span>{% endif %}</span>
-        <span class="pet-progress"><span class="pet-bar"><span style="width: {{ p.pct }}%"></span></span>{{ stars }}</span>
-        <span class="pet-next">{{ p.to_next }} more &#11088; &rarr; {{ p.next_unlock }}</span>
-      </span>
+    {# Top: the face (with today's count for kids), the whole name, and where they are. #}
+    <a class="sticker-head" href="/people/{{ m.id }}">
+      <span class="face">{{ avatar(m, "lg") }}{% if c.ring %}<span class="face-count" role="img" aria-label="{{ c.ring.done }} of {{ c.ring.total }} done today">{{ c.ring.done }}/{{ c.ring.total }}</span>{% endif %}</span>
+      <span class="sticker-name">{{ m.name }}{% if c.birthday %} &#127874;{% endif %}</span>
+      {% if c.game and not p.kind and c.stars_today %}<span class="sticker-sub">{{ stars }}</span>{% endif %}
+      {% if c.home or c.school %}<span class="sticker-sub">{{ c.home or "" }}{% if c.home and c.school %} · {% endif %}{% if c.school %}<span class="no-school">{{ c.school }}</span>{% endif %}</span>{% endif %}
     </a>
-    {% endif %}
     {% if c.birthday %}<p class="sticker-note">Happy birthday!</p>{% endif %}
     {% if c.open %}{{ day_section(c, c.open) }}{% endif %}
     {{ chores_list(c) }}
+    {% if c["items"] %}
     <div class="sticker-body">
-      {% if c["items"] %}<div class="card-sec-head">Today</div>{% endif %}
+      <div class="card-sec-head">Today</div>
       {% for item in c["items"] %}
       <a class="sticker-ev" href="/events/{{ item.event.id }}?next=/">
         <span class="sticker-time">{{ item.label }}</span>
         <span class="sticker-title">{{ item.event.title }}</span>
       </a>
-      {% else %}
-      {% if not c.birthday %}
-      <p class="sticker-free">Nothing planned{% if c.next %} · <a class="peek" href="/events/{{ c.next.item.event.id }}?next=/">{{ c.next.when }}: {{ c.next.item.event.title }}{% if not c.next.item.whole_day %}, {{ c.next.item.label }}{% endif %}</a>{% endif %}</p>
-      {% endif %}
       {% endfor %}
     </div>
+    {% endif %}
     {% for key in ["day", "extra", "night"] if key != c.open %}{{ day_section(c, key) }}{% endfor %}
+    {# Bottom: the pet, or an egg to pick one. #}
+    {% if p.kind %}
+    <a class="pet-panel pet-strip" href="/pets/{{ m.id }}">
+      {{ pet_picture(p.kind, p.level, m.color, 56, p.name ~ ", level " ~ p.level) }}
+      <span class="pet-info">
+        <span class="pet-name">{{ p.name }} <span class="pet-level">· Level {{ p.level }}</span>{% if c.gift %} <span class="gift-dot" title="A gift is waiting">&#127873;<span class="visually-hidden"> A gift is waiting</span></span>{% endif %}</span>
+        <span class="pet-progress"><span class="pet-bar"><span style="width: {{ p.pct }}%"></span></span>{{ stars }}</span>
+        <span class="pet-next">{{ p.to_next }}&#11088; to {{ p.next_unlock }}</span>
+      </span>
+    </a>
+    {% elif c.game %}
+    <a class="pet-egg-btn pet-strip" href="/pets/{{ m.id }}" aria-label="Pick a pet for {{ m.name }}"><span aria-hidden="true">&#129370;</span> Tap to pick a pet</a>
+    {% endif %}
   </section>
   {% else %}
   <section class="sticker sticker-empty">

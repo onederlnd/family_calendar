@@ -66,8 +66,8 @@ def test_kids_get_a_ring_of_todays_jobs(client, settings):
     add_chores(client, "Make bed", "Feed cat", "Set table")
     client.post("/chores/1/done")
     html = client.get("/").text
-    assert 'aria-label="1 of 3 done today"' in card(html, "Sam") and "--p: 33" in card(html, "Sam")
-    assert 'class="ring"' not in card(html, "Alex") and 'class="ring"' not in card(html, "Kim")
+    assert 'aria-label="1 of 3 done today">1/3<' in card(html, "Sam")
+    assert "face-count" not in card(html, "Alex") and "face-count" not in card(html, "Kim")
     assert "no-today-bar" in html and "family-today" not in html  # the old Everyone row is gone
 
 
