@@ -71,7 +71,7 @@ def test_kids_get_a_ring_of_todays_jobs(client, settings):
     assert "no-today-bar" in html and "family-today" not in html  # the old Everyone row is gone
 
 
-# ---------- The tiles: laid out by head count, tap a face to make one big ----------
+# ---------- The tiles: laid out by head count, each a short look at the day ----------
 
 def board(html):
     return html.split('<main class="sticker-board')[1].split(">")[0]
@@ -88,24 +88,30 @@ def test_tiles_never_scroll_sideways_they_add_rows(client, people, cols, rows):
     assert ("multi-row" in tag) == (rows > 1)
 
 
-def test_each_tile_can_be_made_big_and_says_whats_next(client, settings):
+def test_a_tile_is_one_link_to_their_page_with_no_buttons(client, settings):
+    setup(client)
+    morning(settings)
+    client.post("/portal/routines/new", data={"title": "Brush teeth", "icon": "🪥", "periods": "morning", "member_ids": "2"})
+    add_chores(client, "Feed the cat", "Make bed", "Sweep")
+    html = client.get("/").text
+    assert '<a class="sticker tile" href="/people/2" data-person="2" data-name="Sam"' in html
+    sam = card(html, "Sam")
+    assert "<button" not in sam and "<form" not in sam and "<a " not in sam
+    assert "Morning" in sam and "0 of 1" in sam and "🪥" in sam  # the routine on now, as small icons
+    assert "3 chores left" in sam and "Feed the cat, Make bed +1 more" in sam
+    assert "tiles.js" not in html and "tile-close" not in html  # no more tap-to-enlarge
+
+
+def test_a_tile_says_when_everything_is_done(client, settings):
     setup(client)
     morning(settings)
     client.post("/portal/routines/new", data={"title": "Brush teeth", "periods": "morning", "member_ids": "2"})
-    daytime_html = client.get("/").text
-    sam = card(daytime_html, "Sam")
-    assert 'data-person="2"' in daytime_html and 'class="tile-close"' in sam and 'aria-label="Back to everyone"' in sam
-    assert '<span class="tile-next">Brush teeth</span>' in sam
-    assert "tile-next" not in card(daytime_html, "Alex")  # nothing on for a grown-up with no chores
-    assert "js/tiles.js" in daytime_html
+    add_chores(client, "Feed the cat")
     client.post("/routines/1/toggle", data={"member_id": "2", "period": "morning", "next": "/"})
-    assert '<span class="tile-next">✓ Done</span>' in card(client.get("/").text, "Sam")
-
-
-def test_the_big_tile_goes_back_after_a_minute():
-    from pathlib import Path
-    js = (Path(__file__).parent.parent / "app/static/js/tiles.js").read_text()
-    assert "const IDLE_MS = 60 * 1000" in js and "prefers-reduced-motion" in js
+    inst = client.get("/chores").text
+    client.post("/chores/1/done", data={"member_id": "2", "next": "/"})
+    sam = card(client.get("/").text, "Sam")
+    assert "&#10003; all done" in sam and "Chores done" in sam and "chores left" not in sam
 
 
 # ---------- Weather heads-ups ----------

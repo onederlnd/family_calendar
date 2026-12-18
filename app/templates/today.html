@@ -2,7 +2,7 @@
 {% from "_macros.html" import avatar %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
 {% from "_pets.html" import pet_picture %}
-{% from "_today_parts.html" import chores_list, day_section %}
+{% from "_today_parts.html" import routine_row, chores_row, events_rows %}
 {% block title %}{{ household.name }}{% endblock %}
 {% block body_class %}wall no-today-bar{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% endblock %}
@@ -15,8 +15,8 @@
   {% for panel in panels %}{% include "today_panels/" ~ panel.kind ~ ".html" %}{% endfor %}
 </aside>
 
-{# The full set of tiles, laid out by how many people are showing: up to 4 in one row, 5-6 three
-   across, then 4 across with more rows. Tapping a face makes that tile big (tiles.js). #}
+{# One tile per person, laid out by how many are showing: up to 4 in one row, 5-6 three across,
+   then 4 across with more rows. Each tile is a short look at their day and opens their page. #}
 {% set n = cards | length %}
 {% set cols = n if n <= 4 else (3 if n <= 6 else 4) %}
 {% set rows = ((n + cols - 1) // cols) if n else 1 %}
@@ -24,49 +24,34 @@
       style="--cols: {{ cols or 1 }}; --rows: {{ rows }}">
   {% for c in cards %}
   {% set m = c.member %}
-  <section class="sticker" data-person="{{ m.id }}" style="--member-color: {{ m.color }}; view-transition-name: tile-{{ m.id }}" aria-label="{{ m.name }}'s day">
-    <button class="tile-close" type="button" aria-label="Back to everyone">&times;</button>
-    {% set p = c.pet if c.game else {} %}
-    {% set stars %}{% if c.game and c.stars_today %}<span class="stars-today">&#11088; {{ c.stars_today }} today</span>{% endif %}{% endset %}
-    {# Top: the face (with today's count for kids), the whole name, and where they are. #}
-    <a class="sticker-head" href="/people/{{ m.id }}">
+  {% set p = c.pet if c.game else {} %}
+  <a class="sticker tile" href="/people/{{ m.id }}" data-person="{{ m.id }}" data-name="{{ m.name }}" style="--member-color: {{ m.color }}">
+    {# Left: the face (with today's count for kids), the whole name, and where they are. #}
+    <div class="sticker-head">
       <span class="face">{{ avatar(m, "lg") }}{% if c.ring %}<span class="face-count" role="img" aria-label="{{ c.ring.done }} of {{ c.ring.total }} done today">{{ c.ring.done }}/{{ c.ring.total }}</span>{% endif %}</span>
       <span class="sticker-name">{{ m.name }}{% if c.birthday %} &#127874;{% endif %}</span>
-      {% if c.game and not p.kind and c.stars_today %}<span class="sticker-sub">{{ stars }}</span>{% endif %}
-      {% if c.next_step %}<span class="tile-next">{{ c.next_step }}</span>{% endif %}
-      {% if c.home or c.school %}<span class="sticker-sub">{{ c.home or "" }}{% if c.home and c.school %} · {% endif %}{% if c.school %}<span class="no-school">{{ c.school }}</span>{% endif %}</span>{% endif %}
-    </a>
+      {% if c.home %}<span class="sticker-sub">{{ c.home }}</span>{% endif %}
+    </div>
+    {# Right: the highlights of their day. #}
     <div class="tile-body">
-    {% if c.birthday %}<p class="sticker-note">Happy birthday!</p>{% endif %}
-    {% if c.open %}{{ day_section(c, c.open) }}{% endif %}
-    {{ chores_list(c) }}
-    {% if c["items"] %}
-    <div class="sticker-body">
-      <div class="card-sec-head">Today</div>
-      {% for item in c["items"] %}
-      <a class="sticker-ev" href="/events/{{ item.event.id }}?next=/">
-        <span class="sticker-time">{{ item.label }}</span>
-        <span class="sticker-title">{{ item.event.title }}</span>
-      </a>
-      {% endfor %}
+      {% if c.birthday %}<div class="hl hl-note">&#127874; Happy birthday!</div>{% endif %}
+      {% if c.school %}<div class="hl hl-note no-school">&#127979; {{ c.school }}</div>{% endif %}
+      {{ routine_row(c) }}
+      {{ chores_row(c) }}
+      {{ events_rows(c) }}
+      {% if c.game and c.stars_today %}<div class="hl hl-note">&#11088; {{ c.stars_today }} star{{ "" if c.stars_today == 1 else "s" }} today</div>{% endif %}
+      {% if c.gift and not p.kind %}<div class="hl hl-note">&#127873; A gift is waiting</div>{% endif %}
     </div>
-    {% endif %}
-    {% for key in ["day", "extra", "night"] if key != c.open %}{{ day_section(c, key) }}{% endfor %}
-    </div>
-    {# Bottom: the pet, or an egg to pick one. #}
+    {# Bottom: the pet, or an egg waiting to be picked. #}
     {% if p.kind %}
-    <a class="pet-panel pet-strip" href="/pets/{{ m.id }}">
+    <div class="pet-strip pet-line">
       {{ pet_picture(p.kind, p.level, m.color, 56, p.name ~ ", level " ~ p.level) }}
-      <span class="pet-info">
-        <span class="pet-name">{{ p.name }} <span class="pet-level">· Level {{ p.level }}</span>{% if c.gift %} <span class="gift-dot" title="A gift is waiting">&#127873;<span class="visually-hidden"> A gift is waiting</span></span>{% endif %}</span>
-        <span class="pet-progress"><span class="pet-bar"><span style="width: {{ p.pct }}%"></span></span>{{ stars }}</span>
-        <span class="pet-next">{{ p.to_next }}&#11088; to {{ p.next_unlock }}</span>
-      </span>
-    </a>
+      <span class="pet-name">{{ p.name }} <span class="pet-level">· Level {{ p.level }}</span>{% if c.gift %} <span class="gift-dot" title="A gift is waiting">&#127873;<span class="visually-hidden"> A gift is waiting</span></span>{% endif %}</span>
+    </div>
     {% elif c.game %}
-    <a class="pet-egg-btn pet-strip" href="/pets/{{ m.id }}" aria-label="Pick a pet for {{ m.name }}"><span aria-hidden="true">&#129370;</span> Tap to pick a pet</a>
+    <div class="pet-strip pet-line is-egg"><span aria-hidden="true">&#129370;</span> Pick a pet</div>
     {% endif %}
-  </section>
+  </a>
   {% else %}
   <section class="sticker sticker-empty">
     <p>Add your family under <strong>Parents</strong> and everyone gets their own card here.</p>
@@ -78,5 +63,4 @@
 {{ wall_nav('today', members) }}
 {% endblock %}
 
-{% block scripts %}{{ wall_scripts() }}
-<script src="{{ static_url('js/tiles.js') }}"></script>{% endblock %}
+{% block scripts %}{{ wall_scripts() }}{% endblock %}

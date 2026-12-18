@@ -159,8 +159,8 @@ def test_two_homes_form_and_card_line(client, settings):
 
     line = f"At Mom&#39;s · Dad picks up {first.strftime('%a')} 5 PM"
     html = client.get("/").text
-    sam = html.split("aria-label=\"Sam's day\"")[1].split("</section>")[0]
-    kim = html.split("aria-label=\"Kim's day\"")[1].split("</section>")[0]
+    sam = html.split('data-name="Sam"')[1].split("</a>")[0]
+    kim = html.split('data-name="Kim"')[1].split("</a>")[0]
     assert line in sam and "picks up" not in kim
     assert line in client.get("/people/2").text
     assert "Right now: " + line in client.get("/portal/members/2").text
