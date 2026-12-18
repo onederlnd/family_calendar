@@ -21,7 +21,7 @@ def family(html):
 
 
 def test_panels_are_a_list_to_add_to():
-    assert [f.__name__ for f in FAMILY_PANELS] == ["right_now", "weather", "later_today"]
+    assert [f.__name__ for f in FAMILY_PANELS] == ["right_now", "later_today"]
 
 
 def test_right_now_shows_the_open_routine_with_how_far_along(client, settings):
@@ -207,7 +207,6 @@ def sky(settings):
 
 def test_weather_api_has_heads_ups_and_warnings(sky):
     client, fake = sky
-    assert 'id="fam-weather"' not in client.get("/").text  # weather off: no panel
     client.post("/portal/weather", data={"place": "Springfield, Illinois, United States|39.8|-89.65", "units": "F"})
     w = client.get("/api/weather").json()
     assert w["alerts"][0]["event"] == "Winter Storm Warning" and w["alerts"][0]["severity"] == "Severe"
@@ -222,7 +221,7 @@ def test_weather_api_has_heads_ups_and_warnings(sky):
     client.get("/api/weather")
     assert len([r for r in fake.calls if r.url.host == "api.weather.gov"]) == 1  # kept for a while
     html = client.get("/").text
-    assert 'id="fam-weather"' in family(html) and 'id="wx-alerts"' in html
+    assert 'id="wx-alerts"' in html and 'id="wx-heads"' in html and "fam-weather" not in html  # no Today card
 
 
 def test_warnings_fail_quietly(sky):

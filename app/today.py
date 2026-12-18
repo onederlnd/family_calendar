@@ -316,15 +316,6 @@ def names_of(who: list[Member]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def weather(day: FamilyDay, above: list[dict]) -> dict | None:
-    """Official warnings and heads-ups ("Wear a Coat!"). The wall's weather script fills it in
-    from /api/weather, so the page never waits on the weather services; it stays hidden while
-    there's nothing to say."""
-    if day.household.weather_lat is None or day.household.weather_lon is None:
-        return None
-    return {"kind": "weather"}
-
-
 def later_today(day: FamilyDay, above: list[dict]) -> dict:
     """The rest of today for everyone: all-day things, then what starts later (but not what
     Right Now already shows), then the lists."""
@@ -363,4 +354,4 @@ def family_panels(day: FamilyDay) -> list[dict]:
     return panels
 
 
-FAMILY_PANELS = [right_now, weather, later_today]
+FAMILY_PANELS = [right_now, later_today]  # the weather lives in its circle at the top

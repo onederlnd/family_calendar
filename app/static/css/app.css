@@ -2641,24 +2641,12 @@ tr.dragging > * > * { visibility: hidden; }  /* the row's place shows as an empt
 .sticker-sub .stars-today { background: none; padding: 0; margin: 0; font-size: inherit; color: #854f0b; }
 
 /* Weather heads-ups: a dot on the circle (red for an official warning, amber for a tip),
-   a panel on Today, and the full warning text in the forecast. */
+   and the heads-ups and full warning text at the top of the forecast. */
 .weather[data-badge]::after {
   content: ""; position: absolute; top: 0.1rem; right: 0.1rem; width: 1rem; height: 1rem; border-radius: 50%;
   background: #e0a400; box-shadow: 0 0 0 3px var(--surface);
 }
 .weather[data-badge="alert"]::after { background: #d23b3b; }
-.fam-weather { font: inherit; text-align: left; border: 0; cursor: pointer; gap: 0.4rem; }
-.fam-weather[hidden] { display: none; }
-.fam-alerts, .fam-tips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.fam-alerts:empty, .fam-tips:empty { display: none; }
-.fam-alert {
-  flex: 1 1 100%; display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline;
-  background: #fde8e8; color: #8a1f1f; border-radius: 14px; padding: 0.45rem 0.7rem; font-weight: 700;
-}
-.fam-alert.sev-minor, .fam-alert.sev-moderate { background: #fff1d6; color: #7a4a06; }
-.fam-alert span { font-size: 0.85rem; }
-.fam-chip { background: #eef5fb; border-radius: 999px; padding: 0.3rem 0.75rem; font-weight: 800; font-size: 0.95rem; }
-.fam-chip-day { color: var(--muted); font-weight: 900; font-size: 0.8rem; }
 .wx-alerts { display: flex; flex-direction: column; gap: 0.4rem; max-height: 30vh; overflow-y: auto; scrollbar-width: none; }
 .wx-alerts[hidden], .wx-heads[hidden] { display: none; }
 .wx-alert { background: #fde8e8; color: #5c1414; border-radius: 16px; padding: 0.5rem 0.9rem; }
@@ -2841,13 +2829,6 @@ tr.dragging > * > * { visibility: hidden; }  /* the row's place shows as an empt
 .is-now .now-title { font-size: 1.45rem; }
 .now-sub { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--muted); }
 .now-when { font-size: 0.88rem; font-weight: 900; color: var(--muted); }
-.fam-wx-top { display: flex; align-items: center; gap: 0.8rem; }
-.fam-wx-icon { font-size: 3.2rem; line-height: 1; }
-.fam-wx-temps { display: flex; flex-direction: column; }
-.fam-wx-temp { font-size: 2.6rem; font-weight: 900; line-height: 1; }
-.fam-wx-hilo { font-size: 0.95rem; font-weight: 800; color: var(--muted); }
-.fam-weather .fam-alert { flex: 0 1 auto; display: inline-flex; background: #fdecea; color: #a3261b; border-radius: 999px; padding: 0.3rem 0.75rem; }
-.fam-weather .fam-alert.sev-minor, .fam-weather .fam-alert.sev-moderate { background: #fdecea; color: #a3261b; }
 
 /* ---------- Event form: picture, repeat, calendar; scope sheet; copy page ---------- */
 .ev-icon { margin-right: 0.3em; }

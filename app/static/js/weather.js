@@ -75,8 +75,8 @@
     $("wx-days").previousElementSibling.hidden = $("wx-days").hidden = !days.length;
   }
 
-  // Official warnings and "Wear a Coat!" heads-ups: a dot on the circle, a panel on Today,
-  // and the full text in the forecast view.
+  // Official warnings and "Wear a Coat!" heads-ups: a dot on the circle, and the full text at
+  // the top of the forecast view.
   function warnings(alerts, heads, w) {
     const worst = alerts.length ? "alert" : heads.length ? "tip" : "";
     if (worst) box.dataset.badge = worst; else delete box.dataset.badge;
@@ -98,26 +98,6 @@
     list.replaceChildren(...heads.map((h) => el("li", "wx-head-chip", h.emoji + " " + h.day + ": " + h.text)));
     list.hidden = !heads.length;
     if (heads.length) $("wx-tip").hidden = true;  // the heads-ups say it better
-
-    const panel = $("fam-weather");
-    if (!panel) return;
-    $("fam-wx-icon").textContent = w.emoji;
-    $("fam-wx-temp").textContent = w.temp + "°";
-    $("fam-wx-hilo").textContent = "High " + w.high + "° · Low " + w.low + "°";
-    $("fam-tips").replaceChildren(...heads.slice(0, 4).map((h) => {
-      const c = el("span", "fam-chip");
-      // After 5 PM they're all about tomorrow: say so. Today's need no label.
-      if (h.day !== "Today") c.append(el("span", "fam-chip-day", h.day), " ");
-      c.append(h.emoji + " " + h.text);
-      return c;
-    }));
-    $("fam-alerts").replaceChildren(...alerts.slice(0, 2).map((a) => {
-      const c = el("span", "fam-chip fam-alert sev-" + (a.severity || "").toLowerCase(), "⚠️ " + a.event);
-      return c;
-    }));
-    panel.hidden = false;
-    panel.setAttribute("aria-label", "Weather: " + w.temp + "°, high " + w.high + "°, low " + w.low + "°. " +
-      (say.length ? say.join(". ") + ". " : "") + "Show the forecast");
   }
 
   async function load() {
@@ -126,7 +106,6 @@
       const w = await resp.json();
       if (!w.ok) {
         box.hidden = true;
-        if ($("fam-weather")) $("fam-weather").hidden = true;
         if (!view.hidden) close();
         return;
       }
@@ -173,7 +152,6 @@
 
   box.setAttribute("aria-expanded", "false");
   box.addEventListener("click", open);
-  if ($("fam-weather")) $("fam-weather").addEventListener("click", open);
   $("wx-close").addEventListener("click", close);
   view.addEventListener("click", (e) => { if (!e.target.closest(".wx-card")) close(); });
   view.addEventListener("pointerdown", nudge);
