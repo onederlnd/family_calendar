@@ -45,7 +45,7 @@
     add("Sunset", w.sunset);
     $("wx-tip").textContent = w.tip || "";
     $("wx-tip").hidden = !w.tip;
-    warnings(w.alerts || [], w.heads_up || []);
+    warnings(w.alerts || [], w.heads_up || [], w);
 
     const hours = $("wx-hours");
     hours.replaceChildren(...(w.hours || []).map((h) => {
@@ -77,7 +77,7 @@
 
   // Official warnings and "Wear a Coat!" heads-ups: a dot on the circle, a panel on Today,
   // and the full text in the forecast view.
-  function warnings(alerts, heads) {
+  function warnings(alerts, heads, w) {
     const worst = alerts.length ? "alert" : heads.length ? "tip" : "";
     if (worst) box.dataset.badge = worst; else delete box.dataset.badge;
     const say = alerts.map((a) => a.event).concat(heads.map((h) => h.day + ": " + h.text));
@@ -101,18 +101,23 @@
 
     const panel = $("fam-weather");
     if (!panel) return;
-    $("fam-alerts").replaceChildren(...alerts.slice(0, 2).map((a) => {
-      const c = el("span", "fam-alert sev-" + (a.severity || "").toLowerCase());
-      c.append(el("strong", "", "⚠️ " + a.event), el("span", "", a.severity));
-      return c;
-    }));
+    $("fam-wx-icon").textContent = w.emoji;
+    $("fam-wx-temp").textContent = w.temp + "°";
+    $("fam-wx-hilo").textContent = "High " + w.high + "° · Low " + w.low + "°";
     $("fam-tips").replaceChildren(...heads.slice(0, 4).map((h) => {
       const c = el("span", "fam-chip");
-      c.append(el("span", "fam-chip-day", h.day), " " + h.emoji + " " + h.text);
+      // After 5 PM they're all about tomorrow: say so. Today's need no label.
+      if (h.day !== "Today") c.append(el("span", "fam-chip-day", h.day), " ");
+      c.append(h.emoji + " " + h.text);
       return c;
     }));
-    panel.hidden = !say.length;
-    panel.setAttribute("aria-label", "Weather: " + say.join(". ") + ". Show the forecast");
+    $("fam-alerts").replaceChildren(...alerts.slice(0, 2).map((a) => {
+      const c = el("span", "fam-chip fam-alert sev-" + (a.severity || "").toLowerCase(), "⚠️ " + a.event);
+      return c;
+    }));
+    panel.hidden = false;
+    panel.setAttribute("aria-label", "Weather: " + w.temp + "°, high " + w.high + "°, low " + w.low + "°. " +
+      (say.length ? say.join(". ") + ". " : "") + "Show the forecast");
   }
 
   async function load() {

@@ -1,16 +1,25 @@
-{# Right Now: the routine that's on, an event under way, or free time. #}
-{% from "today_panels/_dots.html" import names %}
+{# Right Now: a short path. What's on now (the routine, an event under way, or free time), then the
+   next two things on anyone's calendar, the first counting down. Later Today has the rest. #}
+{% from "today_panels/_dots.html" import dots %}
+{% set n = panel.now %}
 <section class="fam-panel fam-now" aria-labelledby="fam-now-head">
-  <h2 class="fam-tag" id="fam-now-head">Right Now</h2>
-  <p class="fam-big">{% if panel.icon %}<span aria-hidden="true">{{ panel.icon }}</span> {% endif %}{{ panel.title }}</p>
-  {% if panel.kids %}
-  <ul class="fam-kids">
-    {% for k in panel.kids %}
-    <li style="--member-color: {{ k.member.color }}"><span class="fam-dot"></span>{{ k.member.name }}
-      <strong>{% if k.finished %}All Done{% else %}{{ k.done }} of {{ k.total }}{% endif %}</strong></li>
+  <ol class="now-path">
+    <li class="now-step is-now">
+      <span class="now-dot" aria-hidden="true"></span>
+      <div class="now-text">
+        <h2 class="fam-tag" id="fam-now-head">Right Now{% if n.until %} <span class="now-until">· until {{ n.until }}</span>{% endif %}</h2>
+        <p class="now-title">{% if n.icon %}<span aria-hidden="true">{{ n.icon }}</span> {% endif %}{{ n.title }}</p>
+        {% if n.sub %}<p class="now-sub">{{ n.sub }}</p>{% endif %}
+      </div>
+    </li>
+    {% for s in panel.steps %}
+    <li class="now-step">
+      <span class="now-dot" aria-hidden="true"></span>
+      <a class="now-text" href="/events/{{ s.event.id }}?next=/">
+        <span class="now-when">{{ s.time }}{% if s.when %} · <span data-starts="{{ s.start.isoformat() }}">{{ s.when }}</span>{% endif %}</span>
+        <span class="now-title"><span aria-hidden="true">{{ s.icon }}</span> {{ s.event.title }} {{ dots(s.who) }}</span>
+      </a>
+    </li>
     {% endfor %}
-  </ul>
-  {% endif %}
-  {% if panel.until %}<p class="fam-sub">Until {{ panel.until }}{% if panel.event %} · {{ names(panel.who) }}{% endif %}</p>
-  {% elif panel.note %}<p class="fam-sub">{{ panel.note }}</p>{% endif %}
+  </ol>
 </section>

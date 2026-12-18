@@ -167,14 +167,14 @@ def test_a_free_gift_for_the_pet_every_week(client, settings):
     kid_with_stars(client, settings)
     page = client.get("/pets/2").text
     assert 'action="/pets/2/gift"' in page and "A gift!" in page
-    assert "A gift is waiting" in card(client.get("/").text, "Sam")
+    assert "Gift waiting" in card(client.get("/").text, "Sam")
     resp = client.post("/pets/2/gift", follow_redirects=False)
     got = resp.headers["location"].split("gift=")[1]
     assert sql(settings, "SELECT item, price FROM pet_item") == [(got, 0)]  # free
     page = client.get(resp.headers["location"]).text
     assert 'id="gift-reveal"' in page and "A new gift comes every Sunday" in page
     assert "&#11088; 10" in page and "Level 2" in page  # no stars spent, same level
-    assert 'action="/pets/2/gift"' not in page and "A gift is waiting" not in card(client.get("/").text, "Sam")
+    assert 'action="/pets/2/gift"' not in page and "Gift waiting" not in card(client.get("/").text, "Sam")
 
     # One a week: opening again gives nothing more
     assert client.post("/pets/2/gift", follow_redirects=False).headers["location"] == "/pets/2?tab=room"

@@ -21,21 +21,20 @@ def family(html):
 
 
 def test_panels_are_a_list_to_add_to():
-    assert [f.__name__ for f in FAMILY_PANELS] == ["right_now", "weather", "up_next", "later_today"]
+    assert [f.__name__ for f in FAMILY_PANELS] == ["right_now", "weather", "later_today"]
 
 
-def test_right_now_shows_the_open_routine_with_each_kids_count(client, settings):
+def test_right_now_shows_the_open_routine_with_how_far_along(client, settings):
     setup(client)
     client.post("/portal/routines/new", data={"title": "Brush teeth", "periods": "morning", "member_ids": "2"})
     morning(settings)
     col = " ".join(family(client.get("/").text).split())
-    assert "Right Now" in col and "Morning Routine" in col
-    assert "Sam <strong>0 of 1</strong>" in col and "Kim" not in col  # Kim has no morning steps
+    assert "Right Now" in col and "Morning Routine" in col and "0 of 1 steps done" in col
     client.post("/routines/1/toggle", data={"member_id": "2", "period": "morning", "next": "/"})
-    assert "Sam <strong>All Done</strong>" in " ".join(family(client.get("/").text).split())
+    assert "Everyone's done!" in " ".join(family(client.get("/").text).split()).replace("&#39;", "'")
 
 
-def test_up_next_counts_down_and_later_today_has_the_rest(client, settings):
+def test_right_now_leads_to_whats_next_and_later_today_has_the_rest(client, settings):
     setup(client)
     daytime(settings)
     tomorrow = (today() + timedelta(days=1)).isoformat()
@@ -44,11 +43,11 @@ def test_up_next_counts_down_and_later_today_has_the_rest(client, settings):
     client.post("/events/new", data={"title": "Pizza night", "start_date": today().isoformat(), "all_day": "1",
                                      "start_time": "", "end_date": "", "end_time": "", "next": "/"})
     col = " ".join(family(client.get("/").text).split())
-    nxt = col.split('class="fam-panel fam-next"')[1].split("</a>")[0]
-    assert "Up Next" in nxt and "Swim lesson" in nxt and "4 PM · Sam" in nxt
+    path = col.split('class="now-path"')[1].split("</ol>")[0]
+    assert "Free Time" in path and "Swim lesson" in path and "Tomorrow 4 PM" in path and "🏊" in path
+    assert "fam-next" not in col and "Up Next" not in col  # the path took its place
     later = col.split('class="fam-panel fam-later')[1]
     assert "All Day" in later and "Pizza night" in later and "Swim lesson" not in later
-    assert "Right Now" in col and "Free Time" in col
 
 
 def test_countdown_words():
@@ -97,8 +96,10 @@ def test_a_tile_is_one_link_to_their_page_with_no_buttons(client, settings):
     assert '<a class="sticker tile" href="/people/2" data-person="2" data-name="Sam"' in html
     sam = card(html, "Sam")
     assert "<button" not in sam and "<form" not in sam and "<a " not in sam
-    assert "Morning" in sam and "0 of 1" in sam and "🪥" in sam  # the routine on now, as small icons
-    assert "3 chores left" in sam and "Feed the cat, Make bed +1 more" in sam
+    assert "🪥</span> Brush teeth" in sam and "Morning · 0 of 1 done" in sam  # the next step, big
+    assert "3 chores left" in sam and 'class="tile-go"' in sam
+    # The little day line: a mark for the morning routine, and a Now mark
+    assert 'class="day-line-now"' in sam and "☀️" in sam and "7 AM" in sam and "9 PM" in sam
     assert "tiles.js" not in html and "tile-close" not in html  # no more tap-to-enlarge
 
 
@@ -108,13 +109,20 @@ def test_a_tile_says_when_everything_is_done(client, settings):
     client.post("/portal/routines/new", data={"title": "Brush teeth", "periods": "morning", "member_ids": "2"})
     add_chores(client, "Feed the cat")
     client.post("/routines/1/toggle", data={"member_id": "2", "period": "morning", "next": "/"})
-    inst = client.get("/chores").text
     client.post("/chores/1/done", data={"member_id": "2", "next": "/"})
     sam = card(client.get("/").text, "Sam")
-    assert "&#10003; all done" in sam and "Chores done" in sam and "chores left" not in sam
+    assert "next-up is-done" in sam and "All done" in sam and "Chores done" in sam and "chores left" not in sam
 
 
-# ---------- Weather heads-ups ----------
+def test_a_tile_shows_the_next_event_and_marks_it_on_the_day_line(client, settings):
+    setup(client)
+    daytime(settings)
+    client.post("/events/new", data={"title": "Soccer practice", "start_date": today().isoformat(), "start_time": "23:00",
+                                     "end_date": "", "end_time": "23:30", "next": "/", "member_ids": ["2"]})
+    sam = card(client.get("/").text, "Sam")
+    nxt = sam.split('<div class="next-up')[1].split("</div>")[0]
+    assert "⚽</span> Soccer practice" in nxt
+    assert 'style="left: 100%" title="11 PM Soccer practice">⚽' in sam  # past 9 PM: at the end of the line
 
 def hour(feels=50, code=1, rain=0, wind=5, snow=0):
     return {"feels": feels, "code": code, "rain": rain, "wind": wind, "snow": snow}

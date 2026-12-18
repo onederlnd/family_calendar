@@ -428,7 +428,7 @@ document.querySelectorAll(".day-picks").forEach((picks) => {
   show();
 });
 
-// --- Today: "Up Next · in 25 min" counts down; when it's time, the wall reloads to move on.
+// --- Today: "in 25 min" on Right Now counts down; when it's time, the wall reloads to move on.
 (() => {
   const spots = document.querySelectorAll("[data-starts]");
   if (!spots.length) return;

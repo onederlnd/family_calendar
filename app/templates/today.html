@@ -2,7 +2,6 @@
 {% from "_macros.html" import avatar %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
 {% from "_pets.html" import pet_picture %}
-{% from "_today_parts.html" import routine_row, chores_row, events_rows %}
 {% block title %}{{ household.name }}{% endblock %}
 {% block body_class %}wall no-today-bar{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% endblock %}
@@ -32,25 +31,40 @@
       <span class="sticker-name">{{ m.name }}{% if c.birthday %} &#127874;{% endif %}</span>
       {% if c.home %}<span class="sticker-sub">{{ c.home }}</span>{% endif %}
     </div>
-    {# Right: the highlights of their day. #}
+    {# Right: the next thing to do, a little line of their day, and one line of notes. #}
+    {% set nu = c.next_up %}
     <div class="tile-body">
-      {% if c.birthday %}<div class="hl hl-note">&#127874; Happy birthday!</div>{% endif %}
-      {% if c.school %}<div class="hl hl-note no-school">&#127979; {{ c.school }}</div>{% endif %}
-      {{ routine_row(c) }}
-      {{ chores_row(c) }}
-      {{ events_rows(c) }}
-      {% if c.game and c.stars_today %}<div class="hl hl-note">&#11088; {{ c.stars_today }} star{{ "" if c.stars_today == 1 else "s" }} today</div>{% endif %}
-      {% if c.gift and not p.kind %}<div class="hl hl-note">&#127873; A gift is waiting</div>{% endif %}
+      <div class="next-up{% if nu.title == 'All done' %} is-done{% endif %}">
+        <span class="next-up-tag">Next up</span>
+        <span class="next-up-title">{% if nu.icon %}<span aria-hidden="true">{{ nu.icon }}</span> {% endif %}{{ nu.title }}</span>
+        {% if nu.sub %}<span class="next-up-sub">{{ nu.sub }}</span>{% endif %}
+      </div>
+      {% set dl = c.day_line %}
+      <div class="day-line" aria-hidden="true">
+        <div class="day-line-track"><i class="day-line-done" style="width: {{ dl.now }}%"></i><i class="day-line-now" style="left: {{ dl.now }}%"></i>
+          {% for mk in dl.marks %}<span class="day-line-mark{% if mk.past %} is-past{% endif %}" style="left: {{ mk.at }}%" title="{{ mk.label }}">{{ mk.icon }}</span>{% endfor %}
+        </div>
+        <div class="day-line-ticks"><span>7 AM</span><span>12</span><span>5</span><span>9 PM</span></div>
+      </div>
+      {% set notes = [] %}
+      {% if c.chores_left %}{% set _ = notes.append("🧹 " ~ c.chores_left ~ (" chore left" if c.chores_left == 1 else " chores left")) %}
+      {% elif c.chores %}{% set _ = notes.append("✓ Chores done") %}{% endif %}
+      {% if c.birthday %}{% set _ = notes.append("🎂 Happy birthday!") %}{% endif %}
+      {% if c.school %}{% set _ = notes.append("🏫 " ~ c.school) %}{% endif %}
+      {% if c.game and c.stars_today %}{% set _ = notes.append("⭐ " ~ c.stars_today ~ (" star today" if c.stars_today == 1 else " stars today")) %}{% endif %}
+      {% if c.gift %}{% set _ = notes.append("🎁 Gift waiting") %}{% endif %}
+      {% if notes %}<p class="tile-note">{{ notes | join(" · ") }}</p>{% endif %}
     </div>
     {# Bottom: the pet, or an egg waiting to be picked. #}
     {% if p.kind %}
     <div class="pet-strip pet-line">
       {{ pet_picture(p.kind, p.level, m.color, 56, p.name ~ ", level " ~ p.level) }}
-      <span class="pet-name">{{ p.name }} <span class="pet-level">· Level {{ p.level }}</span>{% if c.gift %} <span class="gift-dot" title="A gift is waiting">&#127873;<span class="visually-hidden"> A gift is waiting</span></span>{% endif %}</span>
+      <span class="pet-name">{{ p.name }} <span class="pet-level">· Level {{ p.level }}</span></span>
     </div>
     {% elif c.game %}
     <div class="pet-strip pet-line is-egg"><span aria-hidden="true">&#129370;</span> Pick a pet</div>
     {% endif %}
+    <span class="tile-go" aria-hidden="true">&rsaquo;</span>
   </a>
   {% else %}
   <section class="sticker sticker-empty">

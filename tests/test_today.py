@@ -85,9 +85,9 @@ def test_kid_tile_sums_up_chores_and_stars_today(client, settings):
     add_chores(client, "Make bed", "Feed cat", "Set table")
     client.post("/chores/1/done")
     sam = card(client.get("/").text, "Sam")
-    assert "2 chores left" in sam and "Feed cat, Set table" in sam and "Make bed" not in sam
+    assert "Next up" in sam and "Feed cat" in sam and "Chores · 2 left" in sam and "Make bed" not in sam
     assert "<form" not in sam and "<button" not in sam  # they check things off on their own page
-    assert "&#11088; 1 star today" in sam
+    assert "🧹 2 chores left · ⭐ 1 star today" in sam  # one line of notes
     # No pet yet: an egg line at the bottom
     assert "Pick a pet" in sam and sam.index("1 star today") < sam.index("pet-line is-egg")
     alex = card(client.get("/").text, "Alex")
@@ -112,7 +112,8 @@ def test_finished_chores_say_so(client, settings):
     assert "1 chore left" in sam and "Feed cat" in sam
     client.post("/chores/2/done")
     sam = card(client.get("/").text, "Sam")
-    assert "Chores done" in sam and "left" not in sam and "Make bed" not in sam
+    assert "Chores done" in sam and "chore left" not in sam and "Make bed" not in sam
+    assert "All done" in sam  # nothing next
 
 
 def test_the_tile_shows_the_routine_thats_on_now(client, settings):
@@ -122,15 +123,17 @@ def test_the_tile_shows_the_routine_thats_on_now(client, settings):
     client.post("/portal/routines/new", data={"title": "Pajamas", "periods": "bedtime", "member_ids": "2"})
     morning(settings)
     sam = card(client.get("/").text, "Sam")
-    assert "Morning" in sam and "0 of 1" in sam and "Brush teeth" in sam and "Bedtime" not in sam
+    nxt = sam.split('<div class="next-up')[1].split("</div>")[0]
+    assert "Brush teeth" in nxt and "Morning · 0 of 1 done" in nxt
     daytime(settings)
     sam = card(client.get("/").text, "Sam")
-    assert "Morning" not in sam and "Bedtime" not in sam and "1 chore left" in sam  # nothing on: just chores
+    nxt = sam.split('<div class="next-up')[1].split("</div>")[0]
+    assert "Feed cat" in nxt and "Brush teeth" not in nxt  # nothing on: the next chore
     bedtime(settings)
     sam = card(client.get("/").text, "Sam")
-    assert "Bedtime" in sam and "Pajamas" in sam
+    assert "Pajamas" in sam and "Bedtime · 0 of 1 done" in sam
     client.post("/routines/2/toggle", data={"member_id": "2", "period": "bedtime", "next": "/"})
-    assert "&#10003; all done" in card(client.get("/").text, "Sam")
+    assert "Pajamas" not in card(client.get("/").text, "Sam")
 
 
 def test_an_empty_day_shows_whats_next(client):

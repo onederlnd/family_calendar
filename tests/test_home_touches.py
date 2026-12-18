@@ -62,7 +62,7 @@ def test_birthday_on_the_wall(client, settings):
     client.post("/portal/members/2", data={"name": "Sam", "color": BLUE, "birthday": t.replace(year=t.year - 8).isoformat()})
     html = client.get("/").text
     assert "Happy birthday, Sam (8 today)!" in html
-    assert "&#127874; Happy birthday!</div>" in html  # on Sam's tile
+    assert "🎂 Happy birthday!" in html  # on Sam's tile
     html = client.get("/week").text
     assert "Sam&#39;s birthday" in html or "Sam's birthday" in html  # on today's square of the calendar
     assert "Happy birthday" in client.get("/chores").text
