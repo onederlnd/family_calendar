@@ -2,10 +2,11 @@
    that school's pop-up (school_pops), so add school_pops once on any page that uses a band. #}
 {% from "_macros.html" import avatar %}
 
-{% macro school_band(note, faces=True) -%}
-<button type="button" class="school-band is-{{ note.kind }}" data-open-dialog="school-pop-{{ note.cal.id }}"
+{% macro school_band(note, faces=True, small=False) -%}
+<button type="button" class="school-band is-{{ note.kind }}{% if small %} is-small{% endif %}" data-open-dialog="school-pop-{{ note.cal.id }}"
         aria-label="{{ note.text }}: {{ note.members | map(attribute='name') | join(', ') }}">
-  <span class="school-band-text">{% if note.kind == "school" %}&#127979; {% endif %}{{ note.text }}</span>
+  {% if small %}<span class="school-band-text">{% if note.kind == "school" %}&#127979;{% else %}&#127881;{% endif %} {{ note.short }}</span>
+  {% else %}<span class="school-band-text">{% if note.kind == "school" %}&#127979; {% endif %}{{ note.text }}</span>{% endif %}
   {% if faces %}<span class="school-band-who">{% for m in note.members %}<span class="dot" style="--member-color: {{ m.color }}" title="{{ m.name }}"></span>{% endfor %}</span>{% endif %}
 </button>
 {%- endmacro %}

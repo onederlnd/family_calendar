@@ -31,7 +31,7 @@
       {% for m in birthdays_on(members, d.date) %}
       <a class="ev ev-birthday" href="/people/{{ m.id }}"><span class="ev-title">&#127874; {{ m.name }}'s birthday</span></a>
       {% endfor %}
-      {% for n in schools.get(d.date, []) %}{{ school_band(n) }}{% endfor %}
+      {% for n in schools.get(d.date, []) %}{{ school_band(n, small=True) }}{% endfor %}
       {% for item in d["items"] %}
       {{ event_item(item, item.label, here) }}
       {% else %}

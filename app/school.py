@@ -258,6 +258,7 @@ def school_notes(db: Session, first: date, last: date, members: list[Member] | N
                     out.setdefault(d, []).append({
                         "kind": "school", "cal": cal, "members": at, "hours": hours,
                         "text": "School " + hours_text(hours) if hours else "School",
+                        "short": hours_text(hours).replace(" to ", "–") if hours else "School",  # the 🏫 says school
                     })
                 reasons: dict[str, list[Member]] = {}
                 for m in kids:
@@ -266,7 +267,8 @@ def school_notes(db: Session, first: date, last: date, members: list[Member] | N
                         reasons.setdefault(why, []).append(m)
                 for why, who in reasons.items():
                     out.setdefault(d, []).append({"kind": "off", "cal": cal, "members": who, "hours": None,
-                                                  "why": why, "text": off_pill(why)})
+                                                  "why": why, "text": off_pill(why),
+                                                  "short": _short_off(why)})
         d += timedelta(days=1)
     return out
 
@@ -277,6 +279,14 @@ def hours_text(hours: tuple[str, str]) -> str:
         h, m = map(int, hhmm.split(":"))
         return f"{(h % 12) or 12}:{m:02d}"
     return f"{clock(hours[0])} to {clock(hours[1])}"
+
+
+def _short_off(why: str) -> str:
+    """The Week's small note for a day off: "No School · Snow day" (the line cuts off what won't fit)."""
+    why = (why or "").strip()
+    if not why or any(w in why.lower() for w in ("no school", "day off")):
+        return "No School"
+    return f"No School · {why}"
 
 
 def off_pill(reason: str | None) -> str:

@@ -164,8 +164,9 @@ def test_school_shows_on_the_week_a_day_a_kid_and_the_sitter(settings):
         client.post("/portal/school/1/days-off", data={"dates": [(mon + timedelta(days=1)).isoformat()],
                                                        "reason": "Snow day"})
         week = client.get(f"/week?start={(mon - timedelta(days=1)).isoformat()}").text
-        assert week.count("&#127979; School 8:10 to 3:00") == 4  # Mon, Wed, Thu, Fri; not the weekend
-        assert week.count(">No School! Snow day 🎉<") == 1
+        assert week.count('aria-label="School 8:10 to 3:00: Sam, Kim"') == 4  # Mon, Wed, Thu, Fri; not the weekend
+        assert week.count("&#127979; 8:10–3:00") == 4  # a thin line: the time, short
+        assert week.count("&#127881; No School · Snow day") == 1
         assert 'id="school-pop-1"' in week and "Manage School" in week and 'data-open-dialog="school-pop-1"' in week
 
         day = client.get(f"/day/{mon.isoformat()}").text
