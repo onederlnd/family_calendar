@@ -19,13 +19,16 @@ from app.agenda import (
     sunday_of,
 )
 from app.deps import get_db, is_wall, redirect, render, safe_next
+from app.kid_day import EVENT_ICONS, ICON_CHOICES, event_icon
 from app.models import Event, GoogleCalendar
+from app.repeats import CHOICES, DAY_NAMES, add_exdate, describe, end_before, key_for, occurrence_of
 from app.services import active_members, bump_version, get_active_member, get_household
 from app.timeutil import utcnow
 
 router = APIRouter()
 
-WALL_IDLE_SECONDS = 180  # an abandoned form on the wall goes back to the calendar
+WALL_IDLE_SECONDS = 180
+ICON_WORDS = dict(EVENT_ICONS)  # an abandoned form on the wall goes back to the calendar
 
 
 def _tz(db: Session) -> ZoneInfo:
@@ -70,23 +73,33 @@ def _after_change(request: Request, event_calendar_id: int | None) -> None:
 
 async def _raw_form(request: Request) -> dict:
     form = await request.form()
-    raw = {k: str(v) for k, v in form.items() if k != "member_ids"}
-    raw["member_ids"] = form.getlist("member_ids")
+    lists = ("member_ids", "repeat_days", "dates")
+    raw = {k: str(v) for k, v in form.items() if k not in lists}
+    for k in lists:
+        raw[k] = form.getlist(k)
     return raw
 
 
 def _form_page(request: Request, db: Session, event: Event | None, values: dict, errors: dict, next_url: str,
-               status_code: int = 200):
+               status_code: int = 200, occ: str | None = None):
+    tz = _tz(db)
     return render(
         request,
         "events/form.html",
         {
             "event": event,
+            "occ": occ,
             "values": values,
             "errors": errors,
             "members": active_members(db),
             "calendars": _writable_calendars(db),
             "read_only": _read_only(event),
+            "can_move": event is None or not event.recurring_google_id,
+            "repeat_choices": CHOICES,
+            "repeat_days": [(d, DAY_NAMES[d]) for d in ("SU", "MO", "TU", "WE", "TH", "FR", "SA")],
+            "rule_text": describe(event.rrule, tz) if event is not None else "",
+            "icons": [(i, ICON_WORDS.get(i, ())) for i in ICON_CHOICES],
+            "auto_icon": event_icon(values.get("title", "")),
             "next": next_url,
             "idle_seconds": WALL_IDLE_SECONDS if is_wall(request) else 0,
         },
@@ -142,11 +155,87 @@ async def event_create(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/events/{event_id}")
-def event_edit(request: Request, event_id: int, next: str | None = None, db: Session = Depends(get_db)):
+def event_edit(request: Request, event_id: int, next: str | None = None, occ: str | None = None,
+               db: Session = Depends(get_db)):
     event = _event_or_404(db, event_id)
-    values = form_values_for(event, _tz(db))
+    tz = _tz(db)
+    one = occurrence_of(event, occ, tz)
+    values = form_values_for(one or event, tz)
     values["calendar_id"] = str(event.calendar_id or "")
-    return _form_page(request, db, event, values, {}, safe_next(next))
+    return _form_page(request, db, event, values, {}, safe_next(next), occ=one.occ if one else None)
+
+
+def _copy_of(event: Event, fields: dict, members: list) -> Event:
+    """A new event like this one (same calendar), with these fields."""
+    copy = Event(household_id=event.household_id, calendar_id=event.calendar_id, **fields)
+    copy.members = list(members)
+    _mark_changed(copy)
+    return copy
+
+
+def _overrides(db: Session, event: Event) -> list[Event]:
+    """The separately stored times of a repeating Google event."""
+    if not (event.rrule and event.google_event_id and event.calendar_id):
+        return []
+    return list(db.scalars(select(Event).where(Event.calendar_id == event.calendar_id,
+                                               Event.recurring_google_id == event.google_event_id)))
+
+
+def _move(db: Session, event: Event, target: GoogleCalendar | None) -> list[int]:
+    """Put the event in another Google calendar, or only on the wall. Returns the ids of the
+    calendars that need a sync."""
+    old = db.get(GoogleCalendar, event.calendar_id) if event.calendar_id else None
+    if (old.id if old else None) == (target.id if target else None):
+        return []
+    overrides = _overrides(db, event)
+    if old is not None and target is not None and event.google_event_id and old.account_id == target.account_id:
+        # Same Google account: Google moves it, and it stays one event (with all its times).
+        event.moved_from_id = event.moved_from_id or old.id
+        event.calendar_id = target.id
+        for o in overrides:
+            o.calendar_id = target.id
+        _mark_changed(event)
+        return [old.id, target.id]
+    if old is not None and event.google_event_id:
+        # Another account, or off Google: delete it there, and add it again where it goes.
+        db.add(Event(household_id=event.household_id, calendar_id=old.id, google_event_id=event.google_event_id,
+                     title=event.title, deleted=True, needs_push=True, edited_at=utcnow()))
+        for o in overrides:
+            if o.original_start:
+                add_exdate(event, o.original_start)
+            if o.deleted:
+                db.delete(o)
+            else:  # a changed time becomes an event of its own
+                o.recurring_google_id = o.original_start = o.google_event_id = None
+                o.calendar_id = target.id if target else None
+                o.needs_push = False
+                _mark_changed(o)
+    event.google_event_id = None
+    event.google_updated_at = None
+    event.moved_from_id = None
+    event.calendar = target
+    event.calendar_id = target.id if target else None
+    event.needs_push = False
+    _mark_changed(event)
+    return [c.id for c in (old, target) if c is not None]
+
+
+def _shift(event: Event, one, fields: dict) -> dict:
+    """For "all of them": move the whole series by however much this time was moved."""
+    fields = dict(fields)
+    if one is None:
+        return fields
+    if fields["all_day"] and event.all_day:
+        moved = fields["start_date"] - one.start_date
+        length = fields["end_date"] - fields["start_date"]
+        fields["start_date"] = event.start_date + moved
+        fields["end_date"] = fields["start_date"] + length
+    elif not fields["all_day"] and not event.all_day:
+        moved = fields["starts_at"] - one.starts_at
+        length = fields["ends_at"] - fields["starts_at"]
+        fields["starts_at"] = event.starts_at + moved
+        fields["ends_at"] = fields["starts_at"] + length
+    return fields
 
 
 @router.post("/events/{event_id}")
@@ -154,33 +243,50 @@ async def event_update(request: Request, event_id: int, db: Session = Depends(ge
     event = _event_or_404(db, event_id)
     raw = await _raw_form(request)
     next_url = safe_next(raw.get("next"))
+    tz = _tz(db)
+    one = occurrence_of(event, raw.get("occ"), tz)
     if _read_only(event):
-        values = form_values_for(event, _tz(db))
+        values = form_values_for(one or event, tz)
         values["calendar_id"] = str(event.calendar_id)
-        return _form_page(request, db, event, values, {}, next_url, status_code=403)
+        return _form_page(request, db, event, values, {}, next_url, status_code=403, occ=one.occ if one else None)
     members = active_members(db)
-    values, errors, fields = parse_event_form(raw, _tz(db), members)
-    if event.calendar_id is None:
-        # A wall-only event can be moved into a Google calendar.
-        calendar = _chosen_calendar(db, raw.get("calendar_id"))
-        values["calendar_id"] = str(calendar.id) if calendar else ""
-    else:
-        calendar = None
-        values["calendar_id"] = str(event.calendar_id)
+    values, errors, fields = parse_event_form(raw, tz, members, current_rule=event.rrule)
+    moving = "calendar_id" in raw and not event.recurring_google_id
+    target = _chosen_calendar(db, raw.get("calendar_id")) if moving else event.calendar
+    values["calendar_id"] = str(target.id) if target else ""
     if errors:
-        return _form_page(request, db, event, values, errors, next_url, status_code=400)
+        return _form_page(request, db, event, values, errors, next_url, status_code=400, occ=one.occ if one else None)
 
-    for key, value in fields.items():
-        setattr(event, key, value)
-    if calendar is not None:
-        event.calendar_id = calendar.id
-    _mark_changed(event)
-    # Keep links to members who were removed from the family; replace the active ones.
-    inactive = [m for m in event.members if not m.active]
-    event.members = inactive + [m for m in members if m.id in values["member_ids"]]
+    chosen = [m for m in members if m.id in values["member_ids"]]
+    scope = raw.get("scope", "all")
+    synced = [event.calendar_id]
+    if one is not None and scope == "following" and one.occ == key_for(event.starts_at or event.start_date):
+        scope = "all"  # from the first time on is all of them
+    if one is not None and scope in ("one", "following"):
+        # The series keeps its times before this one; this time (and, for "following", the
+        # rest) becomes a new event.
+        if scope == "one":
+            add_exdate(event, one.occ)
+            fields["rrule"] = None
+        else:
+            event.rrule = end_before(event.rrule, one.occ, event.all_day, tz)
+        _mark_changed(event)
+        new = _copy_of(event, fields, chosen)
+        db.add(new)
+        synced += _move(db, new, target)
+    else:
+        for key, value in _shift(event, one, fields).items():
+            setattr(event, key, value)
+        _mark_changed(event)
+        # Keep links to members who were removed from the family; replace the active ones.
+        inactive = [m for m in event.members if not m.active]
+        event.members = inactive + chosen
+        if moving:
+            synced += _move(db, event, target)
     bump_version(db)
     db.commit()
-    _after_change(request, event.calendar_id)
+    for cal_id in set(c for c in synced if c):
+        _after_change(request, cal_id)
     return redirect(next_url)
 
 
@@ -191,16 +297,111 @@ async def event_delete(request: Request, event_id: int, db: Session = Depends(ge
     next_url = safe_next(raw.get("next"))
     if _read_only(event):
         return redirect(next_url)
+    tz = _tz(db)
+    one = occurrence_of(event, raw.get("occ"), tz)
+    scope = raw.get("scope", "all")
     calendar_id = event.calendar_id
-    if event.google_event_id:
-        event.deleted = True  # hidden now; deleted in Google on the next sync
+    if one is not None and scope == "following" and one.occ == key_for(event.starts_at or event.start_date):
+        scope = "all"
+    if one is not None and scope == "one":
+        add_exdate(event, one.occ)
+        _mark_changed(event)
+    elif one is not None and scope == "following":
+        event.rrule = end_before(event.rrule, one.occ, event.all_day, tz)
         _mark_changed(event)
     else:
-        db.delete(event)
+        for o in _overrides(db, event):
+            db.delete(o)  # Google removes them with the series
+        if event.google_event_id:
+            event.deleted = True  # hidden now; deleted in Google on the next sync
+            _mark_changed(event)
+        else:
+            db.delete(event)
     bump_version(db)
     db.commit()
     _after_change(request, calendar_id)
     return redirect(next_url)
+
+
+# ---------- Copy ----------
+
+
+def _months(first: date, count: int) -> list[dict]:
+    """Small month calendars, weeks Sunday to Saturday, for picking days."""
+    out = []
+    month = first.replace(day=1)
+    for _ in range(count):
+        nxt = (month + timedelta(days=32)).replace(day=1)
+        start = sunday_of(month)
+        weeks = []
+        d = start
+        while d < nxt:
+            weeks.append([d + timedelta(days=i) for i in range(7)])
+            d += timedelta(days=7)
+        out.append({"title": month.strftime("%B %Y"), "month": month.month, "weeks": weeks})
+        month = nxt
+    return out
+
+
+@router.get("/events/{event_id}/copy")
+def event_copy_page(request: Request, event_id: int, next: str | None = None, occ: str | None = None,
+                    db: Session = Depends(get_db)):
+    event = _event_or_404(db, event_id)
+    tz = _tz(db)
+    one = occurrence_of(event, occ, tz) or event
+    first = one.start_date if one.all_day else one.starts_at.astimezone(tz).date()
+    today = datetime.now(tz).date()
+    return render(request, "events/copy.html", {
+        "event": event,
+        "one": one,
+        "occ": one.occ,
+        "source_day": first,
+        "today": today,
+        "months": _months(max(first, today), 3),
+        "members": active_members(db),
+        "member_ids": [m.id for m in event.members],
+        "when": items_for_day([one], first, tz)[0].detail if items_for_day([one], first, tz) else "",
+        "next": safe_next(next),
+        "idle_seconds": WALL_IDLE_SECONDS if is_wall(request) else 0,
+    })
+
+
+@router.post("/events/{event_id}/copy")
+async def event_copy(request: Request, event_id: int, db: Session = Depends(get_db)):
+    event = _event_or_404(db, event_id)
+    raw = await _raw_form(request)
+    tz = _tz(db)
+    one = occurrence_of(event, raw.get("occ"), tz) or event
+    days = sorted({d for d in (_date_or_none(v) for v in raw["dates"]) if d})[:60]
+    if not days:
+        return redirect(f"/events/{event.id}/copy?next={safe_next(raw.get('next'))}")
+    members = active_members(db)
+    chosen = [m for m in members if str(m.id) in raw["member_ids"]]
+    calendar = event.calendar if event.calendar and event.calendar.writable and event.calendar.enabled else None
+    for d in days:
+        fields = {"title": event.title, "location": event.location, "notes": event.notes, "icon": event.icon,
+                  "all_day": event.all_day}
+        if event.all_day:
+            fields.update(start_date=d, end_date=d + (one.end_date - one.start_date))
+        else:
+            start = one.starts_at.astimezone(tz)
+            starts_at = datetime.combine(d, start.time(), tzinfo=tz)
+            fields.update(starts_at=starts_at, ends_at=starts_at + (one.ends_at - one.starts_at))
+        copy = Event(household_id=event.household_id, calendar_id=calendar.id if calendar else None, **fields)
+        copy.members = chosen
+        _mark_changed(copy)
+        db.add(copy)
+    bump_version(db)
+    db.commit()
+    _after_change(request, calendar.id if calendar else None)
+    return redirect(safe_next(raw.get("next")))
+
+
+def _date_or_none(value: str) -> date | None:
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
 
 
 @router.get("/day/{day}")

@@ -1,6 +1,7 @@
 """Database models."""
 
 from datetime import date, datetime
+from urllib.parse import quote
 
 from sqlalchemy import Boolean, Column, Date, Float, ForeignKey, Integer, String, Table, Text, UniqueConstraint
 from sqlalchemy import false as sa_false
@@ -230,8 +231,36 @@ class Event(Base):
     needs_push: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Deleted here; hidden, and removed for good once Google confirms.
     deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Moved here from another Google calendar of the same account; Google is told on the next sync.
+    moved_from_id: Mapped[int | None] = mapped_column(
+        ForeignKey("google_calendar.id", ondelete="SET NULL"), default=None
+    )
 
-    calendar: Mapped["GoogleCalendar | None"] = relationship(lazy="joined")
+    # The picture shown with it; empty means one is picked from the title.
+    icon: Mapped[str] = mapped_column(String(16), default="", server_default="")
+
+    # --- Repeating. A repeating event is stored once, with a rule like "FREQ=WEEKLY;BYDAY=MO"
+    # (the RRULE of iCalendar and Google). exdates lists the times it's skipped, comma-separated
+    # occurrence keys: "20261218T150000Z" (UTC) for timed events, "20261218" for all-day ones.
+    rrule: Mapped[str | None] = mapped_column(String(500), default=None)
+    exdates: Mapped[str | None] = mapped_column(Text, default=None)
+    # One changed (or cancelled, if deleted) time of a repeating Google event: the Google id of
+    # the repeating event, and the key of the time it replaces.
+    recurring_google_id: Mapped[str | None] = mapped_column(String(1024), default=None, index=True)
+    original_start: Mapped[str | None] = mapped_column(String(32), default=None)
+
+    calendar: Mapped["GoogleCalendar | None"] = relationship(lazy="joined", foreign_keys=[calendar_id])
+
+    occ = None  # the occurrence key; set on a single time of a repeating event (app/repeats.py)
+
+    @property
+    def repeats(self) -> bool:
+        return bool(self.rrule)
+
+    def link(self, next_url: str = "") -> str:
+        """The address of its page (for one time of a repeating event, of that time)."""
+        params = ([f"occ={self.occ}"] if self.occ else []) + ([f"next={quote(next_url, safe='')}"] if next_url else [])
+        return f"/events/{self.id}" + ("?" + "&".join(params) if params else "")
 
     # No members means the event is for everyone.
     members: Mapped[list[Member]] = relationship(

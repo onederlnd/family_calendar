@@ -89,13 +89,13 @@
     syncSchedule();
   }
 
-  // --- New event: "Save to" follows who's ticked. One person: their own Google calendar if
+  // --- New event: the calendar follows who's ticked. One person: their own Google calendar if
   // they have one. Nobody or several: the family calendar. Stops once someone picks by hand.
-  const saveTo = document.querySelector("select[data-auto-calendar]");
+  const saveTo = document.querySelector("[data-auto-calendar]");
   if (saveTo) {
     let pickedByHand = false;
-    saveTo.addEventListener("change", () => (pickedByHand = true));
-    const options = [...saveTo.options];
+    const options = [...saveTo.querySelectorAll('input[name="calendar_id"]')];
+    options.forEach((o) => o.addEventListener("change", () => (pickedByHand = true)));
     document.querySelectorAll('input[name="member_ids"]').forEach((box) =>
       box.addEventListener("change", () => {
         if (pickedByHand) return;
@@ -103,9 +103,74 @@
         const own = ticked.length === 1 && options.find((o) => o.dataset.owner === ticked[0]);
         const family = options.find((o) => "family" in o.dataset);
         const choice = own || family;
-        if (choice) saveTo.value = choice.value;
+        if (choice) choice.checked = true;
       })
     );
+  }
+
+  // --- Event form: show the day chips and "Ends" only for the repeat picked.
+  const repeat = document.querySelector("[data-repeat]");
+  if (repeat) {
+    const show = () => {
+      const how = repeat.querySelector('input[name="repeat"]:checked')?.value || "none";
+      const ends = repeat.querySelector('input[name="ends"]:checked')?.value || "never";
+      repeat.querySelectorAll(".repeat-part").forEach((el) => { el.hidden = !el.dataset.for.split(" ").includes(how); });
+      repeat.querySelectorAll(".ends-part").forEach((el) => { el.hidden = el.dataset.for !== ends; });
+    };
+    repeat.addEventListener("change", show);
+    show();
+  }
+
+  // --- Event form: "Auto" shows the picture the name picks (same words as event_icon in
+  // app/kid_day.py).
+  const eventPic = document.querySelector("[data-event-icon]");
+  if (eventPic) {
+    const title = eventPic.closest("form").querySelector('input[name="title"]');
+    const autoDot = eventPic.querySelector("[data-auto-icon]");
+    const now = eventPic.querySelector("[data-pic-now]");
+    const radios = [...eventPic.querySelectorAll('input[name="icon"]')];
+    const guess = () => {
+      const text = title.value.toLowerCase();
+      const hit = radios.find((r) => (r.dataset.words || "").split("|").some((w) => w && text.includes(w)));
+      return hit ? hit.value : "📅";
+    };
+    const update = () => {
+      autoDot.textContent = guess();
+      const picked = radios.find((r) => r.checked);
+      now.textContent = picked && picked.value ? picked.value : autoDot.textContent;
+    };
+    title.addEventListener("input", update);
+    eventPic.addEventListener("change", update);
+    update();
+  }
+
+  // --- Saving one time of a repeating event: ask which times the change is for.
+  const repeating = document.querySelector("form[data-repeating]");
+  const sheet = document.getElementById("scope-sheet");
+  if (repeating && sheet && sheet.showModal) {
+    const scope = repeating.querySelector('input[name="scope"]');
+    repeating.addEventListener("submit", (e) => {
+      if (!scope.value) { e.preventDefault(); sheet.showModal(); }
+    });
+    sheet.querySelectorAll("[data-scope]").forEach((btn) => btn.addEventListener("click", () => {
+      sheet.close();
+      if (btn.dataset.scope) { scope.value = btn.dataset.scope; repeating.requestSubmit(); }
+    }));
+  }
+
+  // --- Copy an event: count the days picked; nothing to copy until one is.
+  const copyForm = document.querySelector("[data-copy-form]");
+  if (copyForm) {
+    const count = copyForm.querySelector("[data-copy-count]");
+    const submit = copyForm.querySelector("[data-copy-submit]");
+    const update = () => {
+      const n = copyForm.querySelectorAll('input[name="dates"]:checked').length;
+      count.textContent = n ? `· ${n} picked` : "";
+      submit.disabled = !n;
+      submit.textContent = n > 1 ? `Make ${n} Copies` : "Make Copy";
+    };
+    copyForm.addEventListener("change", update);
+    update();
   }
 
   // --- Routine step form: the picture follows the step's name ("Brush teeth" picks the

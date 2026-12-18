@@ -16,7 +16,7 @@ from app.agenda import events_between, fmt_time, is_for, is_for_everyone, items_
 from app.birthdays import is_birthday
 from app.chores import chores_for_day
 from app.homes import tile_lines_for
-from app.kid_day import event_icon
+from app.kid_day import icon_of
 from app.models import APPROVED, BEDTIME, DONE, MORNING, Event, Household, Member
 from app.routines import BUILT_IN_ICONS, PERIOD_NAMES, current_period, routine_by_key, routines_for
 from app.school import card_line, days_off_between
@@ -135,14 +135,14 @@ def _next_up_box(card: dict, open_sec: dict | None, now: datetime) -> dict:
         item = timed[0]
         start = item.event.starts_at.astimezone(now.tzinfo)
         sub = "Now" if start <= now else f"{item.label} · {countdown(start, now)}"
-        return {"kind": "event", "icon": event_icon(item.event.title), "title": item.event.title, "sub": sub}
+        return {"kind": "event", "icon": icon_of(item.event), "title": item.event.title, "sub": sub}
     if card["todo"]:
         left = len(card["todo"])
         return {"kind": "chore", "icon": "🧹", "title": card["todo"][0], "sub": f"Chores · {left} left"}
     if card.get("next"):
         item = card["next"]["item"]
         when = card["next"]["when"] + ("" if item.whole_day else f" {item.label}")
-        return {"kind": "event", "icon": event_icon(item.event.title), "title": item.event.title, "sub": when}
+        return {"kind": "event", "icon": icon_of(item.event), "title": item.event.title, "sub": when}
     return {"kind": "done", "icon": "✓", "title": "All done", "sub": ""}
 
 
@@ -164,7 +164,7 @@ def _day_line(db: Session, card: dict, household: Household, now: datetime) -> d
         if not item.whole_day:
             start = item.event.starts_at.astimezone(now.tzinfo)
             if start.date() == now.date():
-                marks.append((start.hour * 60 + start.minute, event_icon(item.event.title),
+                marks.append((start.hour * 60 + start.minute, icon_of(item.event),
                               f"{item.label} {item.event.title}"))
     marks.sort(key=lambda m: m[0])
     return {"now": _spot(here),
@@ -242,7 +242,7 @@ def right_now(day: FamilyDay, above: list[dict]) -> dict | None:
     for start, e in _timed(day.today_events + day.ahead_events, tz):
         if start > day.now:
             same_day = start.date() == day.now.date()
-            steps.append({"event": e, "icon": event_icon(e.title), "start": start,
+            steps.append({"event": e, "icon": icon_of(e), "start": start,
                           "time": _clock(start) if same_day else countdown(start, day.now),
                           "when": countdown(start, day.now) if same_day and not steps else "",
                           "who": who_for(e, day.members)})
@@ -273,7 +273,7 @@ def _now_step(day: FamilyDay) -> dict:
     for start, e in _timed(day.today_events, tz):
         end = e.ends_at.astimezone(tz) if e.ends_at else start + timedelta(hours=1)
         if start <= day.now < end:
-            return {"icon": event_icon(e.title), "title": e.title, "event": e, "until": _clock(end),
+            return {"icon": icon_of(e), "title": e.title, "event": e, "until": _clock(end),
                     "sub": names_of(who_for(e, day.members))}
     later = None
     if day.household.bedtime_from > day.now.strftime("%H:%M") and day.household.bedtime_from < "24:00":

@@ -201,7 +201,7 @@ def test_events_far_away_are_not_kept(gclient, gsettings, google):
 def test_event_added_on_wall_goes_to_default_calendar(gclient, gsettings, google):
     connect(gclient)
     form = gclient.get("/events/new").text
-    assert "Parent (Google)" in form and "Only on this wall" in form
+    assert ">Parent</span>" in form and "Only on This Wall" in form
 
     cal_id = rows(gsettings, "SELECT id FROM google_calendar")[0][0]
     add_wall_event(gclient, calendar_id=str(cal_id))

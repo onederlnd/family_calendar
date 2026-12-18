@@ -38,9 +38,9 @@
         </a>
         {% for item in d["items"] %}
         {% set e = item.event %}
-        <a class="agenda-row{% if not e.members and not (e.calendar and e.calendar.member_id) %} family{% endif %}" href="/events/{{ e.id }}?next={{ here | urlencode }}">
+        <a class="agenda-row{% if not e.members and not (e.calendar and e.calendar.member_id) %} family{% endif %}" href="{{ e.link(here) }}">
           <span class="agenda-time">{{ item.label }}</span>
-          <span class="agenda-title">{{ e.title }}</span>
+          <span class="agenda-title">{{ icon_of(e) }} {{ e.title }}</span>
           {% if not e.members and not (e.calendar and e.calendar.member_id) %}<span class="tag">Family</span>
           {% elif e.members | length > 1 %}<span class="agenda-with">{% for m in e.members if m.id != member.id %}<span class="dot" style="--member-color: {{ m.color }}" title="{{ m.name }}"></span>{% endfor %}</span>{% endif %}
         </a>

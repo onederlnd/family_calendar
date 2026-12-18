@@ -28,6 +28,7 @@ class FakeGoogle:
         self.expire_sync_tokens = False
         self.clock: datetime | None = None  # set to control "updated" times
         self.requests: list[tuple[str, str]] = []
+        self.list_params: list[dict] = []  # the query of each events list call
         # What the person allows at sign-in; take out MANAGE to act like an older connection.
         self.granted = ["openid", "email", "https://www.googleapis.com/auth/calendar.readonly",
                         "https://www.googleapis.com/auth/calendar.events", MANAGE]
@@ -103,6 +104,8 @@ class FakeGoogle:
             event_id = parts[3]
             if event_id not in self.events[cal_id]:
                 return httpx2.Response(404, json={"error": {"message": "no event"}})
+            if len(parts) == 5 and parts[4] == "move" and method == "POST":
+                return self._move(cal_id, event_id, request.url.params["destination"])
             if method == "PATCH":
                 return httpx2.Response(200, json=self.put_event(cal_id, id=event_id, **json.loads(request.content)))
             if method == "DELETE":
@@ -144,7 +147,18 @@ class FakeGoogle:
             return httpx2.Response(204)
         return httpx2.Response(404, json={"error": {"message": "unhandled"}})
 
+    def _move(self, cal_id, event_id, destination) -> httpx2.Response:
+        if destination not in self.calendars:
+            return httpx2.Response(404, json={"error": {"message": "no calendar"}})
+        event = dict(self.events[cal_id][event_id])
+        self.cancel_event(cal_id, event_id)  # the old calendar reports it as cancelled
+        event["status"] = "confirmed"
+        self._touch(destination, event)
+        self.events[destination][event_id] = event
+        return httpx2.Response(200, json=event)
+
     def _list(self, cal_id, params) -> httpx2.Response:
+        self.list_params.append(params)
         token = params.get("syncToken")
         if token:
             if self.expire_sync_tokens:
@@ -153,5 +167,7 @@ class FakeGoogle:
             since = int(token.removeprefix("tok-"))
             items = [e for e in self.events[cal_id].values() if self.change_seq[(cal_id, e["id"])] > since]
         else:
-            items = self.live_events(cal_id)
+            # Like Google with singleEvents=false: cancelled times of repeating events still come.
+            items = [e for e in self.events[cal_id].values()
+                     if e["status"] != "cancelled" or (e.get("recurringEventId") and params.get("singleEvents") == "false")]
         return httpx2.Response(200, json={"items": items, "nextSyncToken": f"tok-{self.seq}"})

@@ -66,11 +66,12 @@ class GoogleCalendarApi:
     def list_events(self, calendar_id: str, sync_token: str | None) -> tuple[list[dict], str | None]:
         """All events (or, with a sync token, everything changed since). Returns (items, next_sync_token).
 
-        singleEvents=true makes Google expand repeating events into separate occurrences.
+        singleEvents=false keeps a repeating event as one event with its rule; times changed or
+        cancelled in Google come as events of their own, with recurringEventId.
         """
         items, page_token, next_token = [], None, None
         for _ in range(MAX_PAGES):
-            params = {"singleEvents": "true", "maxResults": 250, "showDeleted": "true" if sync_token else "false"}
+            params = {"singleEvents": "false", "maxResults": 250, "showDeleted": "true" if sync_token else "false"}
             if sync_token:
                 params["syncToken"] = sync_token
             if page_token:
@@ -92,6 +93,14 @@ class GoogleCalendarApi:
     def patch_event(self, calendar_id: str, event_id: str, body: dict) -> dict:
         path = f"/calendars/{quote(calendar_id, safe='')}/events/{quote(event_id, safe='')}"
         return self._check(self._request("PATCH", path, json=body))
+
+    def move_event(self, calendar_id: str, event_id: str, destination: str) -> dict | None:
+        """Move an event to another calendar (same account); it keeps its id. None if it's gone."""
+        path = f"/calendars/{quote(calendar_id, safe='')}/events/{quote(event_id, safe='')}/move"
+        resp = self._request("POST", path, params={"destination": destination})
+        if resp.status_code in (404, 410):
+            return None
+        return self._check(resp)
 
     def delete_event(self, calendar_id: str, event_id: str) -> None:
         path = f"/calendars/{quote(calendar_id, safe='')}/events/{quote(event_id, safe='')}"

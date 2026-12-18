@@ -27,6 +27,7 @@ from app.google.api import GoogleCalendarApi
 from app.google.errors import GoogleAuthError, GoogleError, SyncTokenExpired
 from app.google.oauth import refresh_access_token
 from app.models import Event, GoogleAccount, GoogleCalendar
+from app.repeats import exdate_keys, key_for, start_of_key
 from app.services import bump_version, get_household
 from app.timeutil import utcnow
 
@@ -105,10 +106,73 @@ def fields_from_google(item: dict) -> dict | None:
             return None
     except (ValueError, KeyError):
         return None
+    rule, exdates = _recurrence(item.get("recurrence") or [], fields)
+    fields["rrule"] = rule
+    fields["exdates"] = ",".join(sorted(exdates)) or None
+    fields["recurring_google_id"] = item.get("recurringEventId")
+    fields["original_start"] = original_key(item)
     return fields
 
 
+def original_key(item: dict) -> str | None:
+    """For one changed time of a repeating Google event: the key of the time it replaces."""
+    original = item.get("originalStartTime") or {}
+    try:
+        if "dateTime" in original:
+            return key_for(_parse_dt(original["dateTime"]))
+        if "date" in original:
+            return key_for(date.fromisoformat(original["date"]))
+    except ValueError:
+        pass
+    return None
+
+
+def _recurrence(lines: list[str], fields: dict) -> tuple[str | None, set[str]]:
+    """Google's recurrence lines ("RRULE:FREQ=WEEKLY", "EXDATE;TZID=...:20261218T090000")
+    as our rule and skipped-time keys. RDATE lines aren't used."""
+    rule, keys = None, set()
+    for line in lines:
+        name, _, value = line.partition(":")
+        head, *params = name.upper().split(";")
+        if head == "RRULE" and rule is None:
+            rule = value.strip()[:500] or None
+        elif head == "EXDATE":
+            tz_name = next((p.split("=", 1)[1] for p in params if p.startswith("TZID=")), None)
+            for v in value.split(","):
+                v = v.strip()
+                try:
+                    if v.endswith("Z"):
+                        keys.add(key_for(datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)))
+                    elif "T" in v:
+                        tz = ZoneInfo(tz_name) if tz_name else timezone.utc
+                        keys.add(key_for(datetime.strptime(v, "%Y%m%dT%H%M%S").replace(tzinfo=tz)))
+                    else:
+                        keys.add(key_for(datetime.strptime(v, "%Y%m%d").date()))
+                except (ValueError, KeyError):
+                    continue
+    return rule, keys
+
+
+def recurrence_lines(event: Event, tz_name: str) -> list[str]:
+    """Our rule and skipped times as Google's recurrence lines."""
+    if not event.rrule:
+        return []
+    lines = ["RRULE:" + event.rrule]
+    keys = sorted(exdate_keys(event))
+    if keys and event.all_day:
+        lines.append("EXDATE;VALUE=DATE:" + ",".join(keys))
+    elif keys:
+        tz = ZoneInfo(tz_name)
+        local = [start_of_key(k, tz) for k in keys]
+        lines.append(f"EXDATE;TZID={tz_name}:" + ",".join(d.strftime("%Y%m%dT%H%M%S") for d in local if d))
+    return lines
+
+
 def in_window(fields: dict, now: datetime) -> bool:
+    if fields.get("rrule"):  # a repeating event: kept if it starts before the window ends
+        start = (datetime.combine(fields["start_date"], time.min, tzinfo=timezone.utc) if fields["all_day"]
+                 else fields["starts_at"])
+        return start < now + WINDOW_FUTURE
     if fields["all_day"]:
         start = datetime.combine(fields["start_date"], time.min, tzinfo=timezone.utc)
         end = datetime.combine(fields["end_date"], time.min, tzinfo=timezone.utc)
@@ -130,6 +194,8 @@ def google_body(event: Event, tz_name: str) -> dict:
         tz = ZoneInfo(tz_name)
         body["start"] = {"dateTime": event.starts_at.astimezone(tz).isoformat(), "timeZone": tz_name}
         body["end"] = {"dateTime": event.ends_at.astimezone(tz).isoformat(), "timeZone": tz_name}
+    if not event.recurring_google_id:  # one time of a repeating event has no rule of its own
+        body["recurrence"] = recurrence_lines(event, tz_name)
     return body
 
 
@@ -178,12 +244,39 @@ def _local_event(db: Session, cal: GoogleCalendar, google_event_id: str) -> Even
     ).first()
 
 
+def _members_for(db: Session, cal: GoogleCalendar, item: dict) -> list:
+    """Who a new event from Google is for: like its repeating event if it's one time of one,
+    else the calendar's owner."""
+    if item.get("recurringEventId"):
+        master = _local_event(db, cal, item["recurringEventId"])
+        if master is not None:
+            return list(master.members)
+    return [cal.member] if cal.member and cal.member.active else []
+
+
 def apply_remote(db: Session, cal: GoogleCalendar, household_id: int, item: dict, now: datetime) -> bool:
     """Apply one event from Google. Returns True if anything changed here."""
     local = _local_event(db, cal, item["id"])
 
     if item.get("status") == "cancelled":
+        if item.get("recurringEventId"):
+            # One time of a repeating event was cancelled: keep a hidden marker so it's skipped.
+            key = original_key(item) or (local.original_start if local else None)
+            if key is None:
+                return False
+            if local is None:
+                db.add(Event(household_id=household_id, calendar_id=cal.id, google_event_id=item["id"],
+                             title="(cancelled)", deleted=True, recurring_google_id=item["recurringEventId"],
+                             original_start=key))
+                return True
+            if local.deleted and not local.needs_push:
+                return False
+            local.deleted, local.needs_push, local.original_start = True, False, key
+            return True
         if local is not None:
+            for other in db.scalars(select(Event).where(Event.calendar_id == cal.id,
+                                                        Event.recurring_google_id == item["id"])):
+                db.delete(other)
             db.delete(local)
             return True
         return False
@@ -198,6 +291,10 @@ def apply_remote(db: Session, cal: GoogleCalendar, household_id: int, item: dict
     remote_updated = _parse_dt(item["updated"]) if item.get("updated") else now
 
     if local is None:
+        moving = db.scalars(select(Event.id).where(Event.moved_from_id == cal.id,
+                                                   Event.google_event_id == item["id"])).first()
+        if moving is not None:
+            return False  # being moved to another calendar; Google hears of it on this sync
         event = Event(
             household_id=household_id,
             calendar_id=cal.id,
@@ -205,8 +302,9 @@ def apply_remote(db: Session, cal: GoogleCalendar, household_id: int, item: dict
             google_updated_at=remote_updated,
             **fields,
         )
-        event.members = [cal.member] if cal.member and cal.member.active else []
+        event.members = _members_for(db, cal, item)
         db.add(event)
+        db.flush()
         return True
 
     if local.needs_push and local.edited_at and local.edited_at > remote_updated:
@@ -223,20 +321,55 @@ def apply_remote(db: Session, cal: GoogleCalendar, household_id: int, item: dict
 
 
 def pull(db: Session, api: GoogleCalendarApi, cal: GoogleCalendar, household_id: int) -> int:
+    full = cal.sync_token is None
     try:
         items, next_token = api.list_events(cal.google_id, cal.sync_token)
     except SyncTokenExpired:
         log.info("Sync token expired for %s; doing a full sync", cal.name)
         db.execute(delete(Event).where(Event.calendar_id == cal.id, Event.needs_push.is_(False)))
         cal.sync_token = None
+        full = False  # nothing left to tidy
         items, next_token = api.list_events(cal.google_id, None)
 
     now = utcnow()
+    # Repeating events before their changed times, so those can find them.
+    items.sort(key=lambda i: bool(i.get("recurringEventId")))
+    if full:
+        _keep_people(db, cal, items)
     changed = sum(apply_remote(db, cal, household_id, item, now) for item in items)
+    if full:
+        changed += _drop_missing(db, cal, items)
     cal.sync_token = next_token
     cal.last_synced_at = now
     db.commit()
     return changed
+
+
+def _keep_people(db: Session, cal: GoogleCalendar, items: list[dict]) -> None:
+    """Before a full sync: a repeating event used to arrive as one copy per time (ids like
+    "abc_20261218T150000Z"). Keep who those copies were for on the repeating event."""
+    masters = {i["id"] for i in items if i.get("recurrence")}
+    if not masters:
+        return
+    for event in db.scalars(select(Event).where(Event.calendar_id == cal.id, Event.google_event_id.like("%\\_%", escape="\\"))):
+        base = event.google_event_id.rsplit("_", 1)[0]
+        if base in masters and _local_event(db, cal, base) is None:
+            db.add(Event(household_id=event.household_id, calendar_id=cal.id, google_event_id=base,
+                         title=event.title, all_day=event.all_day, starts_at=event.starts_at, ends_at=event.ends_at,
+                         start_date=event.start_date, end_date=event.end_date, members=list(event.members)))
+            db.flush()
+
+
+def _drop_missing(db: Session, cal: GoogleCalendar, items: list[dict]) -> int:
+    """After a full sync: remove events from Google that Google no longer has (unless they
+    have changes waiting to go up)."""
+    ids = {i["id"] for i in items}
+    gone = [e for e in db.scalars(select(Event).where(Event.calendar_id == cal.id, Event.google_event_id.is_not(None),
+                                                       Event.needs_push.is_(False)))
+            if e.google_event_id not in ids]
+    for e in gone:
+        db.delete(e)
+    return len(gone)
 
 
 # ---------- Push ----------
@@ -254,6 +387,12 @@ def push(db: Session, api: GoogleCalendarApi, cal: GoogleCalendar, tz_name: str)
             event.needs_push = False  # can't write here; keep Google's version
         else:
             body = google_body(event, tz_name)
+            if event.moved_from_id and event.google_event_id:
+                source = db.get(GoogleCalendar, event.moved_from_id)
+                moved = api.move_event(source.google_id, event.google_event_id, cal.google_id) if source else None
+                if moved is None:  # gone from the old calendar: add it here as new
+                    event.google_event_id = None
+                event.moved_from_id = None
             if event.google_event_id:
                 result = api.patch_event(cal.google_id, event.google_event_id, body)
             else:

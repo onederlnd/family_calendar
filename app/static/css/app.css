@@ -2831,3 +2831,61 @@ tr.dragging > * > * { visibility: hidden; }  /* the row's place shows as an empt
 .fam-wx-hilo { font-size: 0.95rem; font-weight: 800; color: var(--muted); }
 .fam-weather .fam-alert { flex: 0 1 auto; display: inline-flex; background: #fdecea; color: #a3261b; border-radius: 999px; padding: 0.3rem 0.75rem; }
 .fam-weather .fam-alert.sev-minor, .fam-weather .fam-alert.sev-moderate { background: #fdecea; color: #a3261b; }
+
+/* ---------- Event form: picture, repeat, calendar; scope sheet; copy page ---------- */
+.ev-icon { margin-right: 0.3em; }
+.ev-repeat { margin-left: 0.35em; opacity: 0.6; font-weight: 800; }
+.event-pic summary { display: flex; align-items: center; gap: 0.6rem; }
+.event-pic .pic-now { font-size: 1.6rem; line-height: 1; }
+.event-pic .pics { margin-top: 0.6rem; gap: 0.5rem; }
+.touch-page .event-pic .pic-dot { width: 56px; height: 56px; }
+.pic-dot.auto-dot { flex-direction: column; font-size: 1.35rem; line-height: 1; gap: 1px; }
+.pic-dot.auto-dot small { font-size: 0.6rem; font-weight: 800; color: var(--muted); letter-spacing: 0.02em; }
+.repeat-field { display: flex; flex-direction: column; gap: 0.7rem; }
+.repeat-field .hint { margin: 0; }
+.repeat-part, .ends-part { display: flex; flex-direction: column; gap: 0.5rem; }
+.repeat-part[hidden], .ends-part[hidden] { display: none; }
+.sub-label { font-weight: 700; color: var(--muted); font-size: 0.95rem; }
+.touch-page .repeat-field input[type="date"], .count-row input {
+  font: inherit; min-height: var(--touch, 56px); padding: 0 0.8rem; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+}
+.touch-page .repeat-field input[type="date"] { max-width: 18rem; }
+.count-row { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 700; }
+.count-row input { width: 6rem; text-align: center; font-weight: 800; }
+.cal-picker .who-inner .dot { width: 0.9rem; height: 0.9rem; border: 0; }
+.event-more { margin-top: 1.5rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.event-more .hint { margin: 0; }
+.delete-choices { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.scope-sheet {
+  border: 0; border-radius: 24px; padding: 1.5rem; width: min(30rem, calc(100vw - 2rem));
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.3); font-size: 1.1rem;
+}
+.scope-sheet::backdrop { background: rgb(20 20 20 / 0.45); }
+.scope-sheet h2 { margin: 0 0 0.25rem; }
+.scope-sheet .hint { margin: 0 0 1rem; }
+.scope-choices { display: flex; flex-direction: column; gap: 0.6rem; }
+.scope-choices .btn { min-height: var(--touch, 56px); font-size: 1.15rem; justify-content: center; }
+
+.copy-what { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-size: 1.2rem; margin: 0 0 1rem; }
+.copy-icon { font-size: 1.8rem; }
+.copy-count { color: var(--accent); font-size: 1rem; }
+.copy-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.2rem 1.5rem; }
+.copy-month h3 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.copy-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.copy-wd { text-align: center; font-size: 0.8rem; font-weight: 800; color: var(--muted); }
+.copy-day { position: relative; cursor: pointer; }
+.copy-day input { position: absolute; opacity: 0; }
+.copy-day span {
+  display: flex; align-items: center; justify-content: center; aspect-ratio: 1; min-height: 40px; max-height: 64px;
+  border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 700;
+}
+.copy-day.is-past span { color: var(--muted); background: transparent; border-style: dashed; }
+.copy-day.is-today span { border-color: var(--ink); }
+.copy-day.is-source span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); cursor: default; }
+.copy-day input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.copy-day input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.save-bar .btn:disabled { opacity: 0.45; cursor: default; }
+@media (max-width: 560px) {
+  .repeat-choices .who-inner { font-size: 1rem; }
+  .copy-months { grid-template-columns: 1fr; }
+}

@@ -15,7 +15,7 @@
     {% for s in panel.steps %}
     <li class="now-step">
       <span class="now-dot" aria-hidden="true"></span>
-      <a class="now-text" href="/events/{{ s.event.id }}?next=/">
+      <a class="now-text" href="{{ s.event.link('/') }}">
         <span class="now-when">{{ s.time }}{% if s.when %} · <span data-starts="{{ s.start.isoformat() }}">{{ s.when }}</span>{% endif %}</span>
         <span class="now-title"><span aria-hidden="true">{{ s.icon }}</span> {{ s.event.title }} {{ dots(s.who) }}</span>
       </a>

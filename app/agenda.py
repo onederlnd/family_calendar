@@ -12,6 +12,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Event, Member
+from app.repeats import MAX_COUNT, build_rule, form_choice, occurrences
 
 DEFAULT_DURATION = timedelta(hours=1)
 
@@ -48,17 +49,35 @@ class DayItem:
 
 
 def events_between(db: Session, first_day: date, end_day: date, tz: ZoneInfo) -> list[Event]:
-    """Events that touch any day from first_day up to (not including) end_day."""
+    """Events that touch any day from first_day up to (not including) end_day. A repeating
+    event comes once for each of its times (as an Occurrence, see app/repeats.py)."""
     start, _ = day_bounds(first_day, tz)
     end, _ = day_bounds(end_day, tz)
     query = select(Event).where(
         Event.deleted.is_(False),
+        Event.rrule.is_(None),
         or_(
             and_(Event.all_day.is_(False), Event.starts_at < end, Event.ends_at > start),
             and_(Event.all_day.is_(True), Event.start_date < end_day, Event.end_date > first_day),
         )
     )
-    return list(db.scalars(query))
+    events = list(db.scalars(query))
+    series = list(db.scalars(select(Event).where(
+        Event.deleted.is_(False),
+        Event.rrule.is_not(None),
+        or_(and_(Event.all_day.is_(False), Event.starts_at < end),
+            and_(Event.all_day.is_(True), Event.start_date < end_day)),
+    )))
+    if series:
+        # Times of a Google repeating event that were changed or cancelled there are stored on
+        # their own; skip those times in the series.
+        changed: dict[tuple, set[str]] = {}
+        for cal_id, gid, key in db.execute(select(Event.calendar_id, Event.recurring_google_id, Event.original_start)
+                                           .where(Event.recurring_google_id.is_not(None))):
+            changed.setdefault((cal_id, gid), set()).add(key)
+        for s in series:
+            events += occurrences(s, first_day, end_day, tz, changed.get((s.calendar_id, s.google_event_id), set()))
+    return events
 
 
 def items_for_day(events: list[Event], d: date, tz: ZoneInfo) -> list[DayItem]:
@@ -167,6 +186,8 @@ def form_values_for(event: Event, tz: ZoneInfo) -> dict:
         "notes": event.notes or "",
         "all_day": event.all_day,
         "member_ids": [m.id for m in event.members],
+        "icon": event.icon or "",
+        **form_choice(event.rrule, tz),
     }
     if event.all_day:
         values.update(
@@ -204,11 +225,14 @@ def blank_form_values(d: date, tz: ZoneInfo) -> dict:
         "end_date": d.isoformat(),
         "end_time": end.strftime("%H:%M"),
         "member_ids": [],
+        "icon": "",
+        **form_choice(None),
     }
 
 
-def parse_event_form(raw: dict, tz: ZoneInfo, members: list[Member]) -> tuple[dict, dict, dict]:
-    """Validate the form.
+def parse_event_form(raw: dict, tz: ZoneInfo, members: list[Member],
+                     current_rule: str | None = None) -> tuple[dict, dict, dict]:
+    """Validate the form. current_rule is the event's repeat rule, kept if "custom" stays picked.
 
     Returns (values to redisplay, errors, fields to save on the Event).
     """
@@ -228,6 +252,12 @@ def parse_event_form(raw: dict, tz: ZoneInfo, members: list[Member]) -> tuple[di
         "end_date": raw.get("end_date", "").strip(),
         "end_time": raw.get("end_time", "").strip(),
         "member_ids": member_ids,
+        "icon": raw.get("icon", "").strip()[:16],
+        "repeat": raw.get("repeat", "none"),
+        "repeat_days": [d for d in raw.get("repeat_days", []) if d in ("MO", "TU", "WE", "TH", "FR", "SA", "SU")],
+        "ends": raw.get("ends", "never"),
+        "until": raw.get("until", "").strip(),
+        "count": raw.get("count", "").strip(),
     }
     errors: dict[str, str] = {}
 
@@ -250,6 +280,7 @@ def parse_event_form(raw: dict, tz: ZoneInfo, members: list[Member]) -> tuple[di
         "location": values["location"] or None,
         "notes": values["notes"] or None,
         "all_day": values["all_day"],
+        "icon": values["icon"],
     }
 
     if start_date and end_date and values["all_day"]:
@@ -277,4 +308,17 @@ def parse_event_form(raw: dict, tz: ZoneInfo, members: list[Member]) -> tuple[di
                 errors["end"] = "The end has to be after the start."
             fields.update(starts_at=starts_at, ends_at=ends_at, start_date=None, end_date=None)
 
+    until = _parse_date(values["until"]) if values["until"] else None
+    count = int(values["count"]) if values["count"].isdigit() else None
+    if values["repeat"] == "custom" and current_rule:
+        fields["rrule"] = current_rule
+    elif values["repeat"] in ("none", "custom"):
+        fields["rrule"] = None
+    else:
+        if values["ends"] == "on" and (until is None or (start_date and until < start_date)):
+            errors["repeat"] = "Pick the last day it repeats (on or after the start)."
+        elif values["ends"] == "after" and not (count and 1 <= count <= MAX_COUNT):
+            errors["repeat"] = f"Pick how many times, from 1 to {MAX_COUNT}."
+        fields["rrule"] = build_rule(values["repeat"], values["repeat_days"], values["ends"], until, count,
+                                     start_date or date.today(), values["all_day"], tz)
     return values, errors, fields

@@ -1,0 +1,63 @@
+{% extends "_page.html" %}
+{% from "_macros.html" import avatar %}
+{% set back_href = one.link(next) %}
+{% set back_label = "Back" %}
+{% block title %}Copy {{ event.title }}{% endblock %}
+
+{% block page %}
+<div class="touch-page">
+<h1>Copy Event</h1>
+<p class="copy-what"><span class="copy-icon" aria-hidden="true">{{ icon_of(event) }}</span>
+  <strong>{{ event.title }}</strong> <span class="muted">{{ when }}</span></p>
+
+<form method="post" action="/events/{{ event.id }}/copy" class="form" data-copy-form>
+  <input type="hidden" name="next" value="{{ next }}">
+  {% if occ %}<input type="hidden" name="occ" value="{{ occ }}">{% endif %}
+  <div class="touch-cols">
+  <div class="touch-col card touch-section">
+    <h2>Days <span class="copy-count" data-copy-count></span></h2>
+    <p class="hint">Tap every day it should happen. Each day gets its own copy.</p>
+    <div class="copy-months">
+      {% for m in months %}
+      <div class="copy-month">
+        <h3>{{ m.title }}</h3>
+        <div class="copy-grid" role="group" aria-label="{{ m.title }}">
+          {% for wd in ["S", "M", "T", "W", "T", "F", "S"] %}<span class="copy-wd" aria-hidden="true">{{ wd }}</span>{% endfor %}
+          {% for week in m.weeks %}{% for d in week %}
+          {% if d.month != m.month %}<span class="copy-blank"></span>
+          {% else %}
+          <label class="copy-day{% if d == source_day %} is-source{% endif %}{% if d == today %} is-today{% endif %}{% if d < today %} is-past{% endif %}">
+            <input type="checkbox" name="dates" value="{{ d.isoformat() }}" {% if d == source_day %}disabled{% endif %}
+                   aria-label="{{ d.strftime('%A, %B') }} {{ d.day }}{{ ' (the event)' if d == source_day }}">
+            <span>{{ d.day }}</span>
+          </label>
+          {% endif %}
+          {% endfor %}{% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="touch-col card touch-section">
+    <fieldset class="field">
+      <legend>Who</legend>
+      <div class="who-picker">
+        {% for m in members %}
+        <label class="who-chip" style="--member-color: {{ m.color }}">
+          <input type="checkbox" name="member_ids" value="{{ m.id }}" {% if m.id in member_ids %}checked{% endif %}>
+          <span class="who-inner">{{ avatar(m, "sm") }}{{ m.name }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="hint">Starts with the same people. Change them for the copies, or leave everyone unticked for the whole family.</p>
+    </fieldset>
+    <p class="hint">Same time{% if event.calendar and event.calendar.writable %}, and the same calendar ({{ event.calendar.name }}){% endif %}.</p>
+  </div>
+  </div>
+  <div class="save-bar">
+    <a class="btn ghost" href="{{ one.link(next) }}">Cancel</a>
+    <button class="btn primary" type="submit" data-copy-submit>Make Copies</button>
+  </div>
+</form>
+</div>
+{% endblock %}

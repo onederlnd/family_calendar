@@ -6,7 +6,7 @@
   <h2 class="fam-tag" id="fam-later-head">Later Today</h2>
   <div class="fam-scroll">
     {% for r in panel.rows %}
-    <a class="fam-row" href="/events/{{ r.event.id }}?next=/"><span class="fam-time">{{ r.time }}</span>{{ dots(r.who) }}<span class="fam-title">{{ r.event.title }}</span></a>
+    <a class="fam-row" href="{{ r.event.link('/') }}"><span class="fam-time">{{ r.time }}</span>{{ dots(r.who) }}<span class="fam-title">{{ icon_of(r.event) }} {{ r.event.title }}</span></a>
     {% endfor %}
     {% if not panel.rows %}<p class="fam-empty">Nothing else on the calendar today.</p>{% endif %}
     {% for l in shopping %}

@@ -1,5 +1,6 @@
 {% extends "_page.html" %}
 {% from "_macros.html" import avatar %}
+{% from "_touch.html" import segmented %}
 {% set is_new = event is none %}
 {% set back_href = next %}
 {% set back_label = "Back" %}
@@ -13,8 +14,10 @@
   app can only read. Change it in Google Calendar.</p>
 {% endif %}
 
-<form method="post" action="{{ '/events/new' if is_new else '/events/' ~ event.id }}" class="form" novalidate>
+<form method="post" action="{{ '/events/new' if is_new else '/events/' ~ event.id }}" class="form" novalidate
+      {% if occ %}data-repeating{% endif %}>
   <input type="hidden" name="next" value="{{ next }}">
+  {% if occ %}<input type="hidden" name="occ" value="{{ occ }}"><input type="hidden" name="scope" value="">{% endif %}
   <fieldset class="plain" {% if read_only %}disabled{% endif %}>
   <div class="touch-cols">
   <div class="touch-col card touch-section">
@@ -25,6 +28,24 @@
            placeholder="Soccer practice">
     {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
   </label>
+
+  <details class="more-options event-pic"{% if values.icon %} open{% endif %} data-event-icon>
+    <summary>Picture <span class="pic-now" aria-hidden="true" data-pic-now>{{ values.icon or auto_icon }}</span></summary>
+    <div class="pics">
+      <label class="pic-choice">
+        <input type="radio" name="icon" value="" {% if not values.icon %}checked{% endif %}>
+        <span class="pic-dot auto-dot"><span data-auto-icon>{{ auto_icon }}</span><small>Auto</small></span>
+        <span class="visually-hidden">Picked from the name</span>
+      </label>
+      {% for icon, words in icons %}
+      <label class="pic-choice">
+        <input type="radio" name="icon" value="{{ icon }}" data-words="{{ words | join('|') }}" {% if icon == values.icon %}checked{% endif %}>
+        <span class="pic-dot">{{ icon }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="hint">Auto picks one from the name (Soccer gets ⚽). Tap another to choose it yourself.</p>
+  </details>
 
   <label class="check">
     <input type="checkbox" name="all_day" id="all-day" value="1" {% if values.all_day %}checked{% endif %}>
@@ -49,6 +70,41 @@
       {% if errors.end %}<p class="field-error">{{ errors.end }}</p>{% endif %}
     </div>
   </div>
+
+  <fieldset class="field repeat-field" data-repeat>
+    <legend>Repeat</legend>
+    <div class="who-picker repeat-choices" role="radiogroup" aria-label="Repeat">
+      {% for value, text in repeat_choices %}
+      <label class="who-chip"><input type="radio" name="repeat" value="{{ value }}" {% if values.repeat == value %}checked{% endif %}>
+        <span class="who-inner pad">{{ text }}</span></label>
+      {% endfor %}
+      {% if values.repeat == "custom" %}
+      <label class="who-chip"><input type="radio" name="repeat" value="custom" checked>
+        <span class="who-inner pad">As Set in Google</span></label>
+      {% endif %}
+    </div>
+    {% if rule_text %}<p class="hint">Now: {{ rule_text }}.</p>{% endif %}
+    <div class="repeat-part" data-for="weekly biweekly">
+      <span class="sub-label">On</span>
+      <div class="who-picker day-pills">
+        {% for code, name in repeat_days %}
+        <label class="who-chip"><input type="checkbox" name="repeat_days" value="{{ code }}" {% if code in values.repeat_days %}checked{% endif %}>
+          <span class="who-inner pad">{{ name }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="repeat-part" data-for="daily weekdays weekly biweekly monthly custom">
+      <span class="sub-label">Ends</span>
+      {{ segmented("ends", [("never", "Never"), ("on", "On Date"), ("after", "After")], values.ends, "Ends") }}
+      <div class="ends-part" data-for="on">
+        <input type="date" name="until" value="{{ values.until }}" aria-label="Last day">
+      </div>
+      <div class="ends-part" data-for="after">
+        <label class="count-row"><input type="number" name="count" value="{{ values.count or 10 }}" min="1" max="500" inputmode="numeric" aria-label="How many times"> times</label>
+      </div>
+    </div>
+    {% if errors.repeat %}<p class="field-error">{{ errors.repeat }}</p>{% endif %}
+  </fieldset>
 
   </div>
   <div class="touch-col card touch-section">
@@ -82,19 +138,25 @@
   </label>
   </details>
 
-  {% if event and event.calendar %}
+  {% if event and not can_move %}
+  <p class="hint">Part of a repeating event in Google Calendar: <strong>{{ event.calendar.name }}</strong></p>
+  {% elif read_only %}
   <p class="hint">Saved in Google Calendar: <strong>{{ event.calendar.name }}</strong></p>
-  {% elif calendars %}
-  <label class="field">
-    <span>Save to</span>
-    <select name="calendar_id"{% if event is none %} data-auto-calendar{% endif %}>
+  {% elif calendars or (event and event.calendar) %}
+  <fieldset class="field">
+    <legend>Calendar</legend>
+    <div class="who-picker cal-picker"{% if event is none %} data-auto-calendar{% endif %}>
       {% for c in calendars %}
-      <option value="{{ c.id }}" data-owner="{{ c.member_id or '' }}"{% if c.is_default %} data-family{% endif %}
-              {% if values.calendar_id == c.id|string %}selected{% endif %}>{{ c.name }} (Google)</option>
+      <label class="who-chip"><input type="radio" name="calendar_id" value="{{ c.id }}"
+             data-owner="{{ c.member_id or '' }}"{% if c.is_default %} data-family{% endif %}
+             {% if values.calendar_id == c.id|string %}checked{% endif %}>
+        <span class="who-inner pad" style="--member-color: {{ c.color }}"><span class="dot" aria-hidden="true"></span>{{ c.name }}</span></label>
       {% endfor %}
-      <option value="" {% if not values.calendar_id %}selected{% endif %}>Only on this wall</option>
-    </select>
-  </label>
+      <label class="who-chip"><input type="radio" name="calendar_id" value="" {% if not values.calendar_id %}checked{% endif %}>
+        <span class="who-inner pad">Only on This Wall</span></label>
+    </div>
+    <p class="hint">{% if event %}Pick another to move it there{% if event.repeats %}, with all its times{% endif %}. Google Calendar changes to match.{% else %}The colored ones are Google calendars, so it shows on phones too.{% endif %}</p>
+  </fieldset>
   {% endif %}
   </div>
   </div>
@@ -106,12 +168,41 @@
   </div>
 </form>
 
+{% if not is_new %}
+<div class="card event-more">
+  <a class="btn" href="/events/{{ event.id }}/copy?{% if occ %}occ={{ occ }}&{% endif %}next={{ next | urlencode }}">Copy to Other Days</a>
+  <p class="hint">Make the same event on more days, or for other people.</p>
+</div>
+{% endif %}
 {% if not is_new and not read_only %}
 <form method="post" action="/events/{{ event.id }}/delete" class="card danger-zone"
-      data-confirm="Delete “{{ event.title }}”?">
+      {% if not occ %}data-confirm="Delete “{{ event.title }}”{{ ' and all its times' if event.repeats }}?"{% endif %}>
   <input type="hidden" name="next" value="{{ next }}">
+  {% if occ %}
+  <input type="hidden" name="occ" value="{{ occ }}">
+  <h2>Delete</h2>
+  <div class="delete-choices">
+    <button class="btn danger" type="submit" name="scope" value="one" data-confirm-button="Delete just this time?">Just This One</button>
+    <button class="btn danger" type="submit" name="scope" value="following" data-confirm-button="Delete this time and every one after it?">This and All After</button>
+    <button class="btn danger" type="submit" name="scope" value="all" data-confirm-button="Delete every time of “{{ event.title }}”?">All of Them</button>
+  </div>
+  {% else %}
   <button class="btn danger" type="submit">Delete Event</button>
+  {% endif %}
 </form>
+{% endif %}
+
+{% if occ %}
+<dialog class="scope-sheet" id="scope-sheet" aria-labelledby="scope-title">
+  <h2 id="scope-title">Change which times?</h2>
+  <p class="hint">“{{ event.title }}” repeats.</p>
+  <div class="scope-choices">
+    <button class="btn" type="button" data-scope="one">Just This One</button>
+    <button class="btn" type="button" data-scope="following">This and All After</button>
+    <button class="btn primary" type="button" data-scope="all">All of Them</button>
+    <button class="btn ghost" type="button" data-scope="">Cancel</button>
+  </div>
+</dialog>
 {% endif %}
 </div>
 {% endblock %}

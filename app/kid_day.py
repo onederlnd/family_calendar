@@ -56,7 +56,20 @@ EVENT_ICONS = [
     ("📚", ("library", "reading", "homework", "tutor")), ("🏫", ("school", "class")),
     ("🍕", ("pizza", "dinner", "lunch", "breakfast")), ("👵", ("grandma", "grandpa", "nana", "papa")),
     ("🎬", ("movie", "cinema")), ("🏕️", ("camp", "camping")), ("✈️", ("flight", "trip", "airport")),
+    ("🏒", ("hockey", "skating")), ("🎾", ("tennis",)), ("🏐", ("volleyball",)), ("🎨", ("art", "craft", "paint")),
+    ("⚜️", ("scout",)), ("🧸", ("playdate", "play date")), ("🐾", ("vet",)), ("🛒", ("grocery", "shopping")),
+    ("🎲", ("game night",)), ("🎄", ("christmas",)), ("🎃", ("halloween",)), ("💼", ("work",)),
 ]
+
+# The pictures offered on the event form, besides the one picked from the title.
+ICON_CHOICES = ["📅", "⚽", "🏀", "⚾", "🏊", "🩰", "🎹", "🎵", "🥋", "🤸", "🏒", "🎾", "🎂", "🎉", "🦷", "🩺",
+                "✂️", "⛪", "📚", "🏫", "🍕", "👵", "🎬", "🏕️", "✈️", "🚗", "🎨", "⚜️", "🧸", "🐾", "🛒", "🎲",
+                "🎄", "🎃", "💼", "🏠", "⭐", "❤️"]
+
+
+def icon_of(event) -> str:
+    """An event's picture: the one chosen for it, else one picked from its title."""
+    return getattr(event, "icon", "") or event_icon(event.title)
 
 
 def event_icon(title: str) -> str:
@@ -105,12 +118,12 @@ def path_for(db: Session, household: Household, member: Member, now: datetime) -
     for item in items_for_day(events, today, tz):
         e = item.event
         if item.whole_day:
-            stops.append(Stop(kind="event", title=e.title, icon=event_icon(e.title), minutes=-1, time="All day",
+            stops.append(Stop(kind="event", title=e.title, icon=icon_of(e), minutes=-1, time="All day",
                               href=f"/events/{e.id}"))
             continue
         start, end = e.starts_at.astimezone(tz), e.ends_at.astimezone(tz)
         minutes = item.sort_key[1] if start.date() == today else 0
-        stops.append(Stop(kind="event", title=e.title, icon=event_icon(e.title), minutes=minutes, time=item.label,
+        stops.append(Stop(kind="event", title=e.title, icon=icon_of(e), minutes=minutes, time=item.label,
                           done=end <= now, now=start <= now < end, starts=start if start > now else None,
                           href=f"/events/{e.id}"))
 
@@ -172,7 +185,7 @@ def week_ahead(db: Session, member: Member, today: date, tz: ZoneInfo, off: dict
             flags.append({"kind": "switch", "text": switch["text"]})
         days.append({
             "date": d, "name": "Tomorrow" if i == 1 else d.strftime("%a"),
-            "things": [{"icon": event_icon(it.event.title), "title": it.event.title, "time": it.label} for it in items[:2]],
+            "things": [{"icon": icon_of(it.event), "title": it.event.title, "time": it.label} for it in items[:2]],
             "more": max(0, len(items) - 2), "flags": flags,
         })
     return days

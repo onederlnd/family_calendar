@@ -17,6 +17,7 @@ dependencies = [
     "cryptography>=51.0.1",
     "segno>=1.6.6",
     "tzdata>=2026.6",
+    "python-dateutil>=2.9",
 ]
 
 [dependency-groups]
