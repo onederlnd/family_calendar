@@ -16,7 +16,7 @@
     <span class="ev-pic" aria-hidden="true">{{ info.icon or "📅" }}</span>
     <div class="ev-head">
       <span class="ev-count">{{ "🎉" if info.birthday else "⏰" }} {{ info.countdown }}</span>
-      <h1 class="ev-title" id="ev-title">{{ one.title }}</h1>
+      <h1 class="evv-title" id="ev-title">{{ one.title }}</h1>
       <p class="ev-when">{{ info.when }}{% if info.repeat %}<small>🔁 {{ info.repeat }}</small>{% endif %}</p>
     </div>
   </div>

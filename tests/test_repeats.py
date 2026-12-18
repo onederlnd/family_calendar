@@ -243,7 +243,7 @@ def test_tapping_an_event_shows_it_with_edit_copy_and_delete(client, settings):
               location="Riverside Park", notes="Bring cleats", member_ids=["2"],
               repeat="weekly", repeat_days=["TU", "FR"], ends="never")
     page = client.get("/events/1?occ=20270305T220000Z&next=/week").text
-    assert "<h1 class=\"ev-title\" id=\"ev-title\">Soccer practice</h1>" in page
+    assert "<h1 class=\"evv-title\" id=\"ev-title\">Soccer practice</h1>" in page
     assert "Fri Mar 5 · 5 PM – 6:30 PM" in page and "Every week on Tue, Fri" in page
     assert "maps/search/?api=1&amp;query=Riverside+Park" in page and "Bring cleats" in page
     assert "Sam" in page and "Only on This Wall" in page and "⚽" in page

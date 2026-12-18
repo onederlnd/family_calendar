@@ -241,6 +241,7 @@ dialog.pop .pop-close { position: absolute; }
   padding: 0.5rem; overflow-y: auto; flex: 1;
   display: flex; flex-direction: column; gap: 0.4rem;
 }
+.day-body > * { flex-shrink: 0; }  /* a busy day scrolls; its notes never squash and overlap */
 .empty {
   color: var(--muted); font-size: 0.9rem; text-decoration: none;
   padding: 0.5rem; border-radius: 10px; border: 1px dashed transparent;
@@ -464,7 +465,7 @@ body.portal { min-height: 100%; }
 }
 .ev-allday { background: var(--ev-color); color: var(--ev-ink, #fff); border-left-color: var(--ev-color); }
 .ev-time { font-size: 0.78rem; font-weight: 700; opacity: 0.8; }
-.ev-title { font-weight: 700; overflow-wrap: anywhere; }
+.ev-title { font-weight: 700; overflow-wrap: break-word; hyphens: auto; }
 .ev-birthday { background: #ffe3ec; color: #8a2850; border-left-color: #f08fb0; }
 .ev-noschool { background: #eaf3de; color: #27500a; border-left-color: #97c459; }
 .ev-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-top: 0.15rem; }
@@ -2850,7 +2851,7 @@ tr.dragging > * > * { visibility: hidden; }  /* the row's place shows as an empt
 
 /* ---------- Event form: picture, repeat, calendar; scope sheet; copy page ---------- */
 .ev-icon { margin-right: 0.3em; }
-.ev-repeat { margin-left: 0.35em; opacity: 0.6; font-weight: 800; }
+.ev-repeat { margin-left: 0.3em; opacity: 0.55; font-weight: 800; font-size: 0.8em; }
 .event-pic summary { display: flex; align-items: center; gap: 0.6rem; }
 .event-pic .pic-now { font-size: 1.6rem; line-height: 1; }
 .event-pic .pics { margin-top: 0.6rem; gap: 0.5rem; }
@@ -2925,7 +2926,7 @@ dialog.ev-pop .ev-sheet { width: 100%; box-shadow: none; padding: 0; border-radi
 .is-birthday .ev-count { background: #ffe4ef; color: #9d174d; }
 .is-birthday .ev-pic { background: #ffe4ef; }
 .is-birthday .ev-pic::after { border-color: #f9a8d4; }
-.ev-title { font-size: 1.75rem; font-weight: 900; line-height: 1.1; margin: 0.3rem 0 0.15rem; overflow-wrap: anywhere; }
+.evv-title { font-size: 1.75rem; font-weight: 900; line-height: 1.1; margin: 0.3rem 0 0.15rem; overflow-wrap: anywhere; }
 .ev-when { margin: 0; font-size: 1rem; font-weight: 800; }
 .ev-when small { display: block; color: var(--muted); font-size: 0.82rem; font-weight: 800; margin-top: 0.1rem; }
 .ev-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
