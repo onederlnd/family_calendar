@@ -3069,3 +3069,119 @@ dialog.school-pop { text-align: center; }
 .school-band.is-small { gap: 0.25rem; }
 .school-band.is-small .school-band-who { gap: 0; }
 .school-band.is-small .school-band-who .dot + .dot { margin-left: -2px; }
+
+/* ---------- Alarms and quick timers ---------- */
+/* The ⏰ circle sits next to the weather's and looks like it (.weather). */
+.alarm-circle { --wx-bg: #f1ebe0; }
+.alarm-text { font-weight: 800; font-size: 0.95rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.alarm-circle[data-state="next"], .alarm-circle[data-state="timer"] { --wx-bg: #ffe6a6; background: #fff7e0; }
+.alarm-circle[data-state="off"] .alarm-text { color: var(--muted); }
+.alarm-circle[data-state="ring"] { --wx-bg: #f5b83d; background: #fff1c7; animation: al-wiggle 0.6s ease-in-out infinite; }
+@keyframes al-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
+@media (prefers-reduced-motion: reduce) { .alarm-circle[data-state="ring"], .ring-bell { animation: none !important; } }
+
+/* The pop-up list */
+.al-h { margin: 0 3.6rem 0.6rem 0; font-size: 1.5rem; font-weight: 900; }
+.al-list { list-style: none; margin: 0; padding: 0; }
+.al-row { display: flex; align-items: center; gap: 0.8rem; border-bottom: 2px solid var(--line); }
+.al-row:last-child { border-bottom: 0; }
+.al-row.is-off .al-open { opacity: 0.45; }
+.al-open {
+  flex: 1; display: flex; align-items: center; gap: 1rem; min-height: 64px; padding: 0.5rem 0.2rem;
+  border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.al-time { width: 8.2rem; flex: none; font-size: 2rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.al-time small { font-size: 0.95rem; }
+.al-info { flex: 1; display: flex; flex-direction: column; }
+.al-info b { font-size: 1.1rem; }
+.al-info span { color: var(--muted); font-weight: 800; font-size: 0.9rem; }
+.al-faces { display: flex; gap: 0.2rem; }
+.al-faces .avatar { --size: 2.2rem; }
+.al-all { color: var(--muted); font-weight: 800; font-size: 0.9rem; }
+.al-switch {
+  width: 64px; height: 38px; flex: none; border-radius: 999px; border: 0; background: #d9cdb9; position: relative; cursor: pointer;
+  box-sizing: content-box; padding: 9px 0; background-clip: content-box; /* 56px tall to tap */
+}
+.al-switch::after {
+  content: ""; position: absolute; left: 4px; top: 13px; width: 30px; height: 30px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); transition: transform 0.15s;
+}
+.al-switch[aria-checked="true"] { background-color: var(--accent); }
+.al-switch[aria-checked="true"]::after { transform: translateX(26px); }
+.al-switch:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.al-empty { color: var(--muted); font-weight: 700; margin: 0.4rem 0 0.8rem; }
+.al-timers { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.al-timer { display: flex; align-items: center; gap: 0.7rem; background: #fff7e0; border-radius: 18px; padding: 0.4rem 0.5rem 0.4rem 0.9rem; }
+.al-timer > span:nth-child(2) { flex: 1; }
+.al-timer-icon { font-size: 1.4rem; }
+.al-left { color: #8a5a00; font-weight: 800; font-variant-numeric: tabular-nums; }
+.al-timer .btn { min-height: 56px; }
+.al-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+.al-k { font-weight: 900; color: var(--muted); font-size: 0.9rem; }
+.al-quick .chip { min-height: 56px; padding: 0 1.1rem; }
+.al-sp { flex: 1; }
+.al-quick .btn, .al-savebar .btn { min-height: 58px; padding: 0 1.5rem; font-weight: 900; }
+
+/* The alarm form (a pop-up on the wall, a page elsewhere) */
+dialog.alarm-form-pop { width: min(68rem, calc(100vw - 2rem)); padding-bottom: 0; }
+.alarm-sheet, .alarm-page { position: relative; margin: 0 auto; max-width: 68rem; }
+.alarm-sheet.pop-card { padding-bottom: 0; }
+.al-edit { display: grid; grid-template-columns: 19rem 1fr; gap: 1.4rem; align-items: start; }
+.al-wheel { background: #f8f4ed; border-radius: 22px; padding: 1rem; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; }
+.al-big { display: flex; align-items: center; gap: 0.4rem; font-size: 3.6rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.al-step { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+.al-step button {
+  width: 64px; height: 56px; border-radius: 14px; border: 0; background: var(--surface); box-shadow: var(--soft-shadow);
+  font: inherit; font-size: 1.3rem; color: var(--ink); cursor: pointer; touch-action: manipulation;
+}
+.al-step button:active { transform: scale(0.94); }
+.al-step output { min-width: 2ch; text-align: center; }
+.al-colon { margin-top: -0.2rem; }
+.al-fields .field { margin: 0 0 0.6rem; border: 0; padding: 0; }
+.al-fields legend { font-weight: 900; color: var(--muted); font-size: 0.9rem; margin-bottom: 0.3rem; }
+.al-fields .who-inner, .al-ampm .who-inner { min-height: 56px; }
+.al-fields .who-inner.pad, .al-ampm .who-inner.pad { padding: 0.3rem 1rem; }
+.al-other, .al-part input[type="date"] {
+  font: inherit; min-height: 56px; margin-top: 0.5rem; padding: 0 0.9rem; width: min(22rem, 100%);
+  border: 1px solid var(--line); border-radius: 14px; background: #fff;
+}
+.al-part { margin-top: 0.5rem; }
+.al-part[hidden], .al-other[hidden] { display: none; }
+.al-sound { display: inline-flex; align-items: center; gap: 0.2rem; }
+.al-play {
+  width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent-soft); color: var(--accent);
+  font-size: 1.1rem; cursor: pointer;
+}
+.al-savebar {
+  position: sticky; bottom: 0; z-index: 2; display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;
+  margin: 0.6rem calc(-1 * clamp(0.9rem, 3vw, 2rem)) 0; padding: 0.8rem clamp(0.9rem, 3vw, 2rem);
+  background: var(--surface); border-top: 2px solid var(--line);
+}
+.al-inline { margin: 0; }
+@media (max-width: 700px) { .al-edit { grid-template-columns: 1fr; } }
+
+/* Ringing: fills the wall, above everything (night mode too). */
+.ring-wall {
+  position: fixed; inset: 0; z-index: 1100;
+  background: radial-gradient(circle at 50% 40%, #fff6d6, #ffe3a3);
+  display: flex; align-items: center; justify-content: center; text-align: center; padding: 1rem;
+}
+.ring-wall[hidden] { display: none; }
+.ring-in { display: flex; flex-direction: column; align-items: center; gap: 0.7rem; }
+.ring-bell { font-size: 6rem; line-height: 1; animation: al-wiggle 0.6s ease-in-out infinite; }
+.ring-time { font-size: 5.5rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.ring-msg { font-size: 2rem; font-weight: 900; }
+.ring-who { display: flex; gap: 0.9rem; margin: 0.2rem 0; }
+.ring-who .avatar { --size: 4.6rem; box-shadow: 0 0 0 4px var(--member-color); }
+.ring-pet { font-size: 1.1rem; font-weight: 800; color: #8a5a00; }
+.ring-btns { display: flex; gap: 1rem; margin-top: 0.6rem; flex-wrap: wrap; justify-content: center; }
+.ring-btns .btn { min-height: 84px; padding: 0 2.6rem; font-size: 1.5rem; font-weight: 900; border-radius: 999px; }
+.ring-snooze { background: #fff; }
+
+/* "Tap to turn on sound": until the wall has been touched, browsers keep it quiet. */
+.sound-note {
+  position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 70;
+  min-height: 56px; padding: 0 1.4rem; border-radius: 999px; border: 0;
+  background: var(--ink); color: #fff; font: inherit; font-weight: 800; box-shadow: var(--soft-shadow);
+}
+.sound-note[hidden] { display: none; }

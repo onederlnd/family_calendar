@@ -734,3 +734,48 @@ class SchoolDayOff(Base):
     calendar_id: Mapped[int] = mapped_column(ForeignKey("school_calendar.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     reason: Mapped[str] = mapped_column(String(120), default="")
+
+
+alarm_member = Table(
+    "alarm_member",
+    Base.metadata,
+    Column("alarm_id", ForeignKey("alarm.id", ondelete="CASCADE"), primary_key=True),
+    Column("member_id", ForeignKey("member.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class Alarm(Base):
+    """An alarm that rings on the wall ("☀️ Wake Up!" at 6:45 on school days). Parents set these."""
+
+    __tablename__ = "alarm"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[str] = mapped_column(String(5))  # "06:45", the household's own clock
+    name: Mapped[str] = mapped_column(String(60))
+    icon: Mapped[str] = mapped_column(String(16), default="⏰")
+    # "school", "every", "weekdays", "weekends", "once", or weekday numbers "0,2,4" (Monday is 0)
+    days: Mapped[str] = mapped_column(String(20), default="every")
+    once_on: Mapped[date | None] = mapped_column(Date, default=None)  # the day of a "once" alarm
+    sound: Mapped[str] = mapped_column(String(20), default="rooster")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    skip_on: Mapped[date | None] = mapped_column(Date, default=None)  # "skip the next one"
+    # Ringing: the day it was stopped ("I'm Up!" or ten minutes passed), and a snooze.
+    handled_on: Mapped[date | None] = mapped_column(Date, default=None)
+    snooze_until: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    members: Mapped[list[Member]] = relationship(
+        secondary=alarm_member, order_by=lambda: (Member.sort_order, Member.id), lazy="selectin"
+    )
+
+
+class AlarmTimer(Base):
+    """A quick timer anyone at the wall can start ("10 more minutes")."""
+
+    __tablename__ = "alarm_timer"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    minutes: Mapped[int] = mapped_column(Integer)
+    ends_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    stopped: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

@@ -1,0 +1,116 @@
+{% extends "_page.html" %}
+{% from "_macros.html" import avatar %}
+{% set is_new = alarm is none %}
+{% set back_href = next %}
+{% set back_label = "Back" %}
+{% block title %}{{ "New Alarm" if is_new else alarm.name }}{% endblock %}
+
+{% block page %}
+{# On the wall this opens as a pop-up over the page (alarms.js takes the .alarm-sheet); elsewhere it's a page. #}
+<div class="alarm-sheet pop-card">
+  <a class="pop-close al-close" href="{{ next }}" aria-label="Close">&times;</a>
+  <h1 class="al-h">{{ "New Alarm" if is_new else "Edit Alarm" }}</h1>
+  <form method="post" action="{{ '/portal/alarms/new' if is_new else '/portal/alarms/' ~ alarm.id ~ '/edit' }}" class="al-form" id="al-form" novalidate>
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="al-edit">
+      <div class="al-wheel">
+        <div class="al-big">
+          <div class="al-step"><button type="button" data-step="hour" data-by="1" aria-label="Hour up">&#9650;</button>
+            <output id="al-hour" aria-live="polite">{{ v.hour }}</output>
+            <button type="button" data-step="hour" data-by="-1" aria-label="Hour down">&#9660;</button></div>
+          <span class="al-colon">:</span>
+          <div class="al-step"><button type="button" data-step="minute" data-by="5" aria-label="Minutes up">&#9650;</button>
+            <output id="al-minute" aria-live="polite">{{ "%02d" | format(v.minute) }}</output>
+            <button type="button" data-step="minute" data-by="-5" aria-label="Minutes down">&#9660;</button></div>
+        </div>
+        <input type="hidden" name="hour" value="{{ v.hour }}">
+        <input type="hidden" name="minute" value="{{ v.minute }}">
+        <div class="who-picker al-ampm" role="radiogroup" aria-label="AM or PM">
+          <label class="who-chip"><input type="radio" name="ampm" value="am" {% if not v.pm %}checked{% endif %}><span class="who-inner pad">AM</span></label>
+          <label class="who-chip"><input type="radio" name="ampm" value="pm" {% if v.pm %}checked{% endif %}><span class="who-inner pad">PM</span></label>
+        </div>
+        {% if errors.time %}<p class="field-error">{{ errors.time }}</p>{% endif %}
+      </div>
+
+      <div class="al-fields">
+        {% set preset = (v.icon ~ "|" ~ v.name) %}
+        {% set known = names | map("join", "|") | list %}
+        <fieldset class="field"><legend>Name</legend>
+          <div class="who-picker" role="radiogroup" aria-label="Name">
+            {% for icon, name in names %}
+            <label class="who-chip"><input type="radio" name="pick" value="{{ icon }}|{{ name }}" {% if preset == icon ~ "|" ~ name %}checked{% endif %}>
+              <span class="who-inner pad">{{ icon }} {{ name }}</span></label>
+            {% endfor %}
+            <label class="who-chip"><input type="radio" name="pick" value="other" {% if preset not in known %}checked{% endif %}>
+              <span class="who-inner pad">&#9999;&#65039; Other</span></label>
+          </div>
+          <input class="al-other" type="text" name="other" maxlength="60" placeholder="Piano practice"
+                 value="{{ v.name if preset not in known else '' }}" aria-label="Alarm name" data-for-pick>
+          {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+        </fieldset>
+
+        <fieldset class="field"><legend>Days</legend>
+          <div class="who-picker" role="radiogroup" aria-label="Days">
+            {% for key, text in days %}
+            <label class="who-chip"><input type="radio" name="days" value="{{ key }}" {% if v.days == key %}checked{% endif %}>
+              <span class="who-inner pad">{{ text }}</span></label>
+            {% endfor %}
+            <label class="who-chip"><input type="radio" name="days" value="custom" {% if v.days == "custom" %}checked{% endif %}>
+              <span class="who-inner pad">Pick Days</span></label>
+          </div>
+          <div class="who-picker al-part" data-for-days="custom">
+            {% for d in weekdays %}
+            <label class="who-chip"><input type="checkbox" name="weekday" value="{{ loop.index0 }}" {% if (loop.index0 | string) in v.picked %}checked{% endif %}>
+              <span class="who-inner pad">{{ d }}</span></label>
+            {% endfor %}
+          </div>
+          <div class="al-part" data-for-days="once"><input type="date" name="once_on" value="{{ v.once_on }}" aria-label="Which day"></div>
+          <p class="hint al-part" data-for-days="school">Weekdays with school, from Parents &rarr; School. Skips days off and summer.</p>
+          {% if errors.days %}<p class="field-error">{{ errors.days }}</p>{% endif %}
+        </fieldset>
+
+        <fieldset class="field"><legend>Who's It For</legend>
+          <div class="who-picker">
+            {% for m in people %}
+            <label class="who-chip" style="--member-color: {{ m.color }}">
+              <input type="checkbox" name="member_ids" value="{{ m.id }}" {% if m.id in v.member_ids %}checked{% endif %}>
+              <span class="who-inner">{{ avatar(m, "sm") }}{{ m.name }}</span></label>
+            {% endfor %}
+            <label class="who-chip"><input type="checkbox" data-everyone {% if not v.member_ids %}checked{% endif %}>
+              <span class="who-inner pad">&#128106; Everyone</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field"><legend>Sound</legend>
+          <div class="who-picker">
+            {% for key, icon, text in sounds %}
+            <span class="al-sound">
+              <label class="who-chip"><input type="radio" name="sound" value="{{ key }}" {% if v.sound == key %}checked{% endif %}>
+                <span class="who-inner pad">{{ icon }} {{ text }}</span></label>
+              <button type="button" class="al-play" data-preview="{{ key }}" aria-label="Play {{ text }}">&#9654;</button>
+            </span>
+            {% endfor %}
+          </div>
+        </fieldset>
+      </div>
+    </div>
+  </form>
+  <div class="al-savebar">
+    {% if not is_new %}
+    <form method="post" action="/portal/alarms/{{ alarm.id }}/skip" class="al-inline">
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn" type="submit">&#9197; {{ "Don't Skip" if alarm.skip_on else "Skip Next One" }}</button>
+    </form>
+    <form method="post" action="/portal/alarms/{{ alarm.id }}/delete" class="al-inline" data-confirm="Delete the {{ alarm.name }} alarm?">
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn danger" type="submit">Delete</button>
+    </form>
+    {% endif %}
+    <span class="al-sp"></span>
+    <a class="btn" href="{{ next }}" data-pop-close>Cancel</a>
+    <button class="btn primary" type="submit" form="al-form">Save Alarm</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}{{ super() }}<script src="{{ static_url('js/alarms.js') }}"></script><script src="{{ static_url('js/osk.js') }}"></script>{% endblock %}

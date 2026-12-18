@@ -1,0 +1,11 @@
+{% extends "_page.html" %}
+{% set back_href = next %}
+{% set back_label = "Back" %}
+{% block title %}Alarms{% endblock %}
+{% block page %}
+<div class="alarm-page pop-card">
+  <h1 class="al-h">&#9200; Alarms</h1>
+  <div class="al-body" id="alarm-body" data-load></div>
+</div>
+{% endblock %}
+{% block scripts %}{{ super() }}<script src="{{ static_url('js/alarms.js') }}"></script>{% endblock %}

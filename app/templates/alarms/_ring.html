@@ -1,0 +1,19 @@
+{% from "_macros.html" import avatar %}
+{# Fills the wall while an alarm or a quick timer rings. alarms.js shows it and plays the sound. #}
+<div class="ring-in" role="alertdialog" aria-labelledby="ring-msg">
+  <div class="ring-bell" aria-hidden="true">{{ "⏰" if r.kind == "alarm" else "⏱" }}</div>
+  <div class="ring-time">{{ time }}</div>
+  <div class="ring-msg" id="ring-msg">{{ words }}</div>
+  {% if r.kind == "alarm" and r.alarm.members %}
+  <div class="ring-who">{% for m in r.alarm.members %}{{ avatar(m, "lg") }}{% endfor %}</div>
+  {% endif %}
+  {% if pet %}<div class="ring-pet">{{ pet }}</div>{% endif %}
+  <div class="ring-btns">
+    {% if r.kind == "alarm" %}
+    <button type="button" class="btn ring-snooze" data-ring="snooze">&#128564; Snooze 5 min</button>
+    <button type="button" class="btn primary ring-up" data-ring="up">&#9995; I'm Up!</button>
+    {% else %}
+    <button type="button" class="btn primary ring-up" data-ring="stop">&#9995; Stop</button>
+    {% endif %}
+  </div>
+</div>

@@ -114,6 +114,9 @@
   function open(field) {
     if (!working) return;
     try {
+      // In a pop-up (a modal <dialog>, which sits above the page), the keyboard goes inside it so it shows on top.
+      const home = (field.closest && field.closest("dialog[open]")) || document.body;
+      if (board.parentNode !== home) home.appendChild(board);
       target = field;
       symbols = false;
       autoShift();

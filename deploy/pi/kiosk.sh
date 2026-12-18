@@ -38,6 +38,7 @@ while true; do
     --noerrdialogs --disable-infobars --no-first-run \
     --disable-session-crashed-bubble --disable-features=Translate \
     --disable-pinch --overscroll-history-navigation=0 \
+    --autoplay-policy=no-user-gesture-required \
     --password-store=basic \
     --ozone-platform=wayland \
     "${EXTRA[@]}"

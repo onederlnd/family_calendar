@@ -1,0 +1,34 @@
+{% from "_macros.html" import avatar %}
+{# The inside of the ⏰ pop-up: every alarm, running timers, and the quick timers. Filled in by alarms.js. #}
+{% if rows %}
+<ul class="al-list">
+  {% for r in rows %}{% set a = r.alarm %}
+  <li class="al-row{% if not a.enabled %} is-off{% endif %}">
+    <button type="button" class="al-open" data-alarm-edit="{{ a.id }}" aria-label="Change {{ a.name }}">
+      <span class="al-time">{{ r.time[:-3] }}<small> {{ r.time[-2:] }}</small></span>
+      <span class="al-info"><b>{{ a.icon }} {{ a.name }}</b><span>{{ r.sub }}</span></span>
+      <span class="al-faces">{% for m in a.members %}{{ avatar(m, "sm") }}{% else %}<span class="al-all">&#128106; Everyone</span>{% endfor %}</span>
+    </button>
+    <button type="button" class="al-switch" role="switch" aria-checked="{{ 'true' if a.enabled else 'false' }}"
+            data-alarm-toggle="{{ a.id }}" aria-label="{{ a.name }} at {{ r.time }}"></button>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="al-empty">No alarms yet.{% if not parent %} A parent can add one.{% endif %}</p>
+{% endif %}
+{% if timers %}
+<ul class="al-timers">
+  {% for x in timers %}
+  <li class="al-timer"><span class="al-timer-icon" aria-hidden="true">&#9201;</span>
+    <span><b>{{ x.t.minutes }} Min Timer</b> <span class="al-left" data-ends="{{ x.ends }}"></span></span>
+    <button type="button" class="btn" data-timer-stop="{{ x.t.id }}">Stop</button></li>
+  {% endfor %}
+</ul>
+{% endif %}
+<div class="al-quick">
+  <span class="al-k">Quick Timer</span>
+  {% for m in quick %}<button type="button" class="chip" data-timer-start="{{ m }}">&#9201; {{ m }} min</button>{% endfor %}
+  <span class="al-sp"></span>
+  <button type="button" class="btn primary al-add" data-alarm-add>{% if not parent %}<span aria-hidden="true">&#128274; </span>{% endif %}&#65291; Add Alarm</button>
+</div>

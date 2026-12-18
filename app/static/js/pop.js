@@ -9,7 +9,8 @@
   const SHRINK_MS = 460;
   let lastTap = null;
 
-  document.addEventListener("pointerdown", (e) => { lastTap = { x: e.clientX, y: e.clientY }; }, true);
+  let downOn = null; // where the tap started: only a tap that starts and ends outside the card closes it
+  document.addEventListener("pointerdown", (e) => { lastTap = { x: e.clientX, y: e.clientY }; downOn = e.target; }, true);
 
   function aim(dialog, from) {
     const r = dialog.getBoundingClientRect();
@@ -55,7 +56,7 @@
   // A tap on the backdrop (the dialog itself, outside its card) closes it; Escape shrinks it too.
   document.addEventListener("click", (e) => {
     const d = e.target;
-    if (d instanceof HTMLDialogElement && d.classList.contains("pop")) {
+    if (d instanceof HTMLDialogElement && d.classList.contains("pop") && (downOn === d || !downOn)) {
       const r = d.getBoundingClientRect();
       const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       if (!inside) close(d);

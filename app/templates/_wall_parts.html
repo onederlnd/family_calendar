@@ -44,6 +44,11 @@
   </div>
   <div class="header-right">
   {% if jar %}{{ family_jar(jar) }}{% endif %}
+  <button type="button" class="weather alarm-circle" id="alarm-circle" data-state="off" aria-haspopup="dialog" aria-controls="alarm-pop">
+    <span class="weather-icon" aria-hidden="true">&#9200;</span>
+    <span class="alarm-text" id="alarm-text">Off</span>
+    <span class="visually-hidden">Alarms</span>
+  </button>
   <button type="button" class="weather" id="weather" hidden aria-haspopup="dialog" aria-controls="weather-view">
     <span class="weather-icon" id="weather-icon" aria-hidden="true"></span>
     <span class="weather-temp" id="weather-temp"></span>
@@ -114,4 +119,13 @@
 </div>
 <script src="{{ static_url('js/weather.js') }}"></script>
 <script src="{{ static_url('js/stars.js') }}"></script>
+<dialog class="pop alarm-pop" id="alarm-pop" aria-labelledby="alarm-pop-title">
+  <button type="button" class="pop-close" data-pop-close aria-label="Close the alarms">&times;</button>
+  <h2 class="al-h" id="alarm-pop-title">&#9200; Alarms</h2>
+  <div class="al-body" id="alarm-body"></div>
+</dialog>
+<div class="ring-wall" id="ring-wall" hidden></div>
+<button type="button" class="sound-note" id="sound-note" hidden>Tap to turn on sound &#128276;</button>
+<script src="{{ static_url('js/alarms.js') }}"></script>
+<script src="{{ static_url('js/osk.js') }}"></script>
 {%- endmacro %}

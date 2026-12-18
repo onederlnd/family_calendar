@@ -27,7 +27,7 @@ from app.google.runner import SyncRunner
 from app.lists import summary as lists_summary
 from app.migrate import upgrade_database
 from app.routes import (
-    chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, setup, setup_more, sitter, system, wall,
+    alarms, chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, setup, setup_more, sitter, system, wall,
 )
 from app.school import SchoolRunner
 from app.services import ensure_household
@@ -203,6 +203,7 @@ def create_app(
     app.include_router(pets.router)
     app.include_router(homes.router)
     app.include_router(school.router)
+    app.include_router(alarms.router)
     return app
 
 

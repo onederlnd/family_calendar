@@ -35,6 +35,7 @@
       if (failures >= 2 && !typing()) return location.reload(); // back after an outage or update: load fresh
       failures = 0;
       banner.hidden = true;
+      if (document.body.dataset.ringing) return; // an alarm is ringing: reload after it's answered
       if (String(version) !== current && Date.now() - lastTouch > QUIET_MS && !typing()) location.reload();
     } catch (e) {
       offline(); // server restarting or network blip: try again next time

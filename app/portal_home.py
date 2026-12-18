@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.backup import backup_dir, list_backups
 from app.house import upcoming
 from app.chores import balances, fmt_money, pending_approvals
-from app.models import Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep, SchoolCalendar, SchoolDayOff, Store
+from app.models import Alarm, Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep, SchoolCalendar, SchoolDayOff, Store
 from app.services import active_members, get_household
 from app.stars import jar
 from app.timeutil import utcnow
@@ -98,6 +98,9 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
     else:
         school_line = plural(len(schools), "school calendar")
 
+    alarms = list(db.scalars(select(Alarm).where(Alarm.enabled.is_(True))))
+    alarm_line = plural(len(alarms), "alarm") + " on" if alarms else "Wake-ups and bedtimes on the wall"
+
     screen = [
         f"Weather for {household.weather_place.split(',')[0]}" if household.weather_place else "Weather off",
         "night mode on" if household.night_enabled else "night mode off",
@@ -111,6 +114,7 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
         {"href": "/portal/routines", "icon": "🌅", "name": "Routines",
          "line": plural(steps, "step") if steps else "Morning and bedtime checklists"},
         {"href": "/portal/school", "icon": "🏫", "name": "School", "line": school_line},
+        {"href": "/portal/alarms?next=/portal", "icon": "⏰", "name": "Alarms", "line": alarm_line},
         {"href": "/portal/money", "icon": "🪙", "name": "Money",
          "line": f"{fmt_money(owed)} saved up in total" if owed else "Balances, payouts, goals"},
         {"href": "/portal/google", "icon": "📅", "name": "Calendars", "line": calendars,
