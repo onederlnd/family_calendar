@@ -93,19 +93,45 @@ h1, h2, h3 { font-weight: 800; }
 }
 .wx-view[hidden] { display: none; }
 .wx-view.is-open { clip-path: circle(150vmax at var(--wx-x) var(--wx-y)); }
-.wx-card {
-  position: relative; width: min(56rem, 100%); max-height: 100%; overflow: hidden;
+/* The one pop-up look (pop.js), the weather's: a 28px card on a soft dimmed backdrop, growing as a
+   circle out of what was tapped. .pop-card is the card; dialog.pop is a pop-up of its own. */
+.pop-card {
+  position: relative; width: min(56rem, 100%); max-height: 100%;
   display: flex; flex-direction: column; gap: clamp(0.3rem, 1.1vh, 0.8rem);
-  background: linear-gradient(180deg, var(--wx-bg), var(--surface) 13rem);
+  background: var(--surface); color: var(--ink);
   border-radius: 28px; box-shadow: 0 10px 40px rgb(60 45 25 / 0.25);
   padding: clamp(0.8rem, 2.4vh, 1.6rem) clamp(0.9rem, 3vw, 2rem);
 }
-.wx-close {
-  position: absolute; top: 0.6rem; right: 0.6rem;
-  width: 3.2rem; height: 3.2rem; border-radius: 50%; border: none;
+.pop-close {
+  position: absolute; top: 0.6rem; right: 0.6rem; z-index: 2;
+  width: 3.2rem; height: 3.2rem; min-width: 56px; min-height: 56px; border-radius: 50%; border: none;
+  display: grid; place-items: center; text-decoration: none;
   background: var(--surface); box-shadow: var(--soft-shadow);
-  font-size: 1.9rem; line-height: 1; color: var(--ink); cursor: pointer;
+  font: inherit; font-size: 1.9rem; line-height: 1; color: var(--ink); cursor: pointer;
 }
+dialog.pop {
+  --pop-x: 50%; --pop-y: 50%;
+  border: 0; margin: auto; overflow: auto; max-height: calc(100dvh - 2 * clamp(0.5rem, 2vmin, 1.5rem));
+  width: min(56rem, calc(100vw - 2 * clamp(0.5rem, 2vmin, 1.5rem)));
+  background: var(--surface); color: var(--ink);
+  border-radius: 28px; box-shadow: 0 10px 40px rgb(60 45 25 / 0.25);
+  padding: clamp(0.8rem, 2.4vh, 1.6rem) clamp(0.9rem, 3vw, 2rem);
+  clip-path: circle(0px at var(--pop-x) var(--pop-y));
+  transition: clip-path 0.45s cubic-bezier(.3,.7,.2,1);
+}
+dialog.pop.is-open { clip-path: circle(150vmax at var(--pop-x) var(--pop-y)); }
+dialog.pop::backdrop { background: rgb(60 45 25 / 0.28); opacity: 0; transition: opacity 0.45s; }
+dialog.pop.is-open::backdrop { opacity: 1; }
+dialog.pop.pop-small { width: min(30rem, calc(100vw - 2rem)); }
+dialog.pop .pop-close { position: absolute; }
+.pop-ask { margin: 0 0 1rem; font-size: 1.3rem; font-weight: 900; line-height: 1.25; }
+.pop-choices { display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; }
+.pop-choices .btn { min-height: var(--touch, 56px); min-width: 8rem; font-size: 1.1rem; font-weight: 900; }
+.pop-choices .btn.danger { border-color: #f3c2bd; }
+@media (prefers-reduced-motion: reduce) {
+  dialog.pop, dialog.pop::backdrop { transition: none; }
+}
+.wx-card { overflow: hidden; background: linear-gradient(180deg, var(--wx-bg), var(--surface) 13rem); }
 .wx-now { display: flex; align-items: center; gap: clamp(0.6rem, 2vw, 1.4rem); padding-right: 3.4rem; }
 .wx-now-icon { font-size: clamp(3rem, 11vh, 5.5rem); line-height: 1; }
 .wx-place { font-weight: 700; color: var(--muted); margin: 0; }
@@ -2119,12 +2145,7 @@ body.wall::-webkit-scrollbar, body.wall *::-webkit-scrollbar { display: none; }
 .store-hint:hover { color: var(--accent); }
 
 /* "+" on the Parents home: a sheet of big tiles for everything a parent can add. */
-.add-sheet {
-  border: 0; padding: 1rem 1.1rem 1.25rem; border-radius: var(--radius); background: var(--surface);
-  width: min(640px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; box-shadow: var(--soft-shadow);
-}
-.add-sheet::backdrop { background: rgba(20, 30, 28, 0.45); }
-.add-sheet[open] { animation: sheet-in 160ms ease-out; }
+.add-sheet .add-sheet-head { padding-right: 4rem; min-height: 3.2rem; }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .add-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
 .add-sheet-head h2 { margin: 0; font-size: 1.3rem; }
@@ -2141,13 +2162,8 @@ body.wall::-webkit-scrollbar, body.wall *::-webkit-scrollbar { display: none; }
 .add-tile:hover, .add-tile:focus-visible { background: var(--accent); color: #fff; }
 .add-tile-icon { font-size: 1.8rem; line-height: 1; }
 @media (max-width: 560px) {
-  .add-sheet[open] {
-    margin: auto 0 0; width: 100vw; max-width: 100vw; border-radius: var(--radius) var(--radius) 0 0;
-    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
-  }
   .add-tile { min-height: 76px; }
 }
-@media (prefers-reduced-motion: reduce) { .add-sheet[open] { animation: none; } }
 
 /* ---------- Touch-friendly Parents pages (.touch-page; pieces in _touch.html) ---------- */
 .touch-page { font-size: 1.1rem; padding-bottom: 1rem; }
@@ -2856,11 +2872,7 @@ tr.dragging > * > * { visibility: hidden; }  /* the row's place shows as an empt
 .event-more { margin-top: 1.5rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .event-more .hint { margin: 0; }
 .delete-choices { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.scope-sheet {
-  border: 0; border-radius: 24px; padding: 1.5rem; width: min(30rem, calc(100vw - 2rem));
-  box-shadow: 0 20px 60px rgb(0 0 0 / 0.3); font-size: 1.1rem;
-}
-.scope-sheet::backdrop { background: rgb(20 20 20 / 0.45); }
+.scope-sheet { font-size: 1.1rem; }
 .scope-sheet h2 { margin: 0 0 0.25rem; }
 .scope-sheet .hint { margin: 0 0 1rem; }
 .scope-choices { display: flex; flex-direction: column; gap: 0.6rem; }
@@ -2889,3 +2901,131 @@ tr.dragging > * > * { visibility: hidden; }  /* the row's place shows as an empt
   .repeat-choices .who-inner { font-size: 1rem; }
   .copy-months { grid-template-columns: 1fr; }
 }
+
+/* ---------- The event page: a sheet over the dimmed wall; the whole page on a phone ---------- */
+.event-view-page { min-height: 100%; display: grid; place-items: center; padding: 1.5rem; }
+.ev-scrim { position: fixed; inset: 0; background: rgb(60 45 25 / 0.28); }
+.ev-sheet { gap: 0.85rem; }
+dialog.ev-pop .ev-sheet { width: 100%; box-shadow: none; padding: 0; border-radius: 0; background: none; }
+.ev-hero { display: flex; gap: 1.2rem; align-items: center; padding-right: 4rem; }
+.ev-pic {
+  width: 5.6rem; height: 5.6rem; border-radius: 50%; flex: none; position: relative;
+  display: grid; place-items: center; font-size: 3rem;
+  background: color-mix(in srgb, var(--ev-color) 18%, #fff); margin: 7px;
+}
+.ev-pic::after {
+  content: ""; position: absolute; inset: -7px; border-radius: 50%;
+  border: 4px dashed color-mix(in srgb, var(--ev-color) 45%, #fff);
+}
+.ev-head { min-width: 0; }
+.ev-count {
+  display: inline-block; background: #fff3c4; color: #8a5a00; font-weight: 900;
+  border-radius: 999px; padding: 0.2rem 0.75rem; font-size: 0.85rem;
+}
+.is-birthday .ev-count { background: #ffe4ef; color: #9d174d; }
+.is-birthday .ev-pic { background: #ffe4ef; }
+.is-birthday .ev-pic::after { border-color: #f9a8d4; }
+.ev-title { font-size: 1.75rem; font-weight: 900; line-height: 1.1; margin: 0.3rem 0 0.15rem; overflow-wrap: anywhere; }
+.ev-when { margin: 0; font-size: 1rem; font-weight: 800; }
+.ev-when small { display: block; color: var(--muted); font-size: 0.82rem; font-weight: 800; margin-top: 0.1rem; }
+.ev-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
+.ev-fact { background: #f8f4ed; border-radius: 16px; padding: 0.65rem 0.8rem; min-width: 0; }
+.ev-k { font-size: 0.72rem; font-weight: 900; color: var(--muted); }
+.ev-k-gap { margin-top: 0.55rem; }
+.ev-v { font-size: 0.95rem; font-weight: 800; display: flex; align-items: center; gap: 0.45rem; margin-top: 0.2rem; overflow-wrap: anywhere; }
+.ev-v a { color: var(--accent); text-decoration: none; }
+.ev-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+.ev-faces { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.35rem; }
+.ev-face { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; font-size: 0.75rem; font-weight: 900; }
+.ev-face .avatar.lg { --size: 2.9rem; box-shadow: 0 0 0 3px var(--member-color); }
+.ev-notes {
+  font-size: 0.9rem; background: #fffaf0; border-radius: 14px; padding: 0.55rem 0.8rem;
+  border-left: 5px solid #f2c14e; white-space: pre-line;
+}
+.ev-buttons { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.ev-buttons .btn.big { min-height: 58px; font-weight: 900; }
+.ev-copy { background: #f4eee4; }
+.ev-delete { margin-left: auto; }
+.ev-buttons .btn.danger { border-color: #f3c2bd; }
+.ev-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: 28px; }
+.ev-confetti i {
+  position: absolute; width: 10px; height: 14px; border-radius: 3px; top: -20px;
+  animation: ev-fall 2.6s ease-in forwards;
+}
+@keyframes ev-fall { to { transform: translateY(560px) rotate(540deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ev-confetti { display: none; } }
+@media (max-width: 700px) {
+  .event-view-page { padding: 0; place-items: stretch; background: var(--surface); }
+  .ev-scrim { display: none; }
+  .ev-sheet { border-radius: 0; box-shadow: none; min-height: 100%; padding: 1rem; }
+  .ev-hero { flex-direction: column; align-items: flex-start; padding-right: 0; }
+  .ev-facts { grid-template-columns: 1fr; }
+  .ev-buttons { margin-top: auto; }
+  .ev-buttons .btn.big, .ev-delete { flex: 1 1 auto; }
+  .ev-delete .btn { width: 100%; }
+}
+
+/* ---------- Parents → School: hours, the year, the link, and days off on a calendar ---------- */
+.school-cal .card-head h2 { margin: 0; }
+.school-form, #add-school { display: flex; flex-direction: column; gap: 0.85rem; }
+.school-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: 0.85rem; }
+.school-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--soft-shadow);
+  padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.55rem; min-width: 0;
+}
+.school-k { margin: 0; font-size: 0.8rem; font-weight: 900; color: var(--muted); }
+.school-times { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-weight: 900; }
+.school-times input {
+  min-height: 56px; font: inherit; font-size: 1.15rem; font-weight: 900; border: 0; border-radius: 14px;
+  background: #f4eee4; color: var(--ink); padding: 0 0.8rem; min-width: 0; flex: 1 1 8rem;
+}
+.school-link-row { display: flex; align-items: center; gap: 0.75rem; font-weight: 800; cursor: pointer; min-height: 56px; }
+.school-sync { flex: 1; font-size: 0.9rem; }
+.switch-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch-track { width: 58px; height: 34px; border-radius: 999px; background: #d9cfbf; position: relative; flex: none; transition: background 0.15s; }
+.switch-track::after {
+  content: ""; position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); transition: transform 0.15s;
+}
+.switch-input:checked + .switch-track { background: var(--accent); }
+.switch-input:checked + .switch-track::after { transform: translateX(24px); }
+.switch-input:focus-visible + .switch-track { outline: 3px solid var(--accent); outline-offset: 2px; }
+.school-card:not(:has(.switch-input:checked)) .school-url { display: none; }
+.school-url { min-height: 52px; }
+.days-off-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.days-off-head .school-k { font-size: 0.95rem; color: var(--ink); }
+.days-off-nav { display: flex; gap: 0.5rem; }
+.days-off-nav .btn { min-width: 56px; min-height: 56px; font-size: 1.4rem; font-weight: 900; padding: 0; }
+.off-grid { gap: 5px; }
+.off-day {
+  min-height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 900;
+  background: #f8f4ed; position: relative;
+}
+label.off-day { cursor: pointer; }
+.off-day input { position: absolute; opacity: 0; }
+.off-day > span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 12px; }
+.off-day.is-today { box-shadow: inset 0 0 0 2px var(--ink); }
+.off-day:has(input:checked) { background: #ffe08a; }
+.off-day:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.off-day.is-weekend { background: none; color: #c9bca8; }
+.off-day.is-feed { background: #dbeafe; }
+.off-day.is-all { background: color-mix(in srgb, #ffe08a 55%, #fff); color: var(--muted); }
+.off-day.is-summer { background: repeating-linear-gradient(45deg, #f4eee4 0 6px, #fbf7f0 6px 12px); color: var(--muted); }
+.days-off-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.78rem; font-weight: 800; color: var(--muted); }
+.days-off-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 0.3rem; vertical-align: -1px; }
+.lg-feed { background: #dbeafe; }
+.lg-picked { background: #ffe08a; }
+.lg-summer { background: repeating-linear-gradient(45deg, #e6dccb 0 3px, #fbf7f0 3px 6px); }
+.school-cal .save-bar .btn.danger { margin-right: auto; }
+
+/* School on a kid's tile: a striped block on the day line, and a pill on days off. */
+.day-line-band {
+  position: absolute; top: 50%; height: 14px; margin-top: -7px; border-radius: 7px;
+  background: repeating-linear-gradient(45deg, #fde68a 0 6px, #fcd34d 6px 12px);
+}
+.no-school-pill {
+  display: inline-flex; align-items: center; gap: 0.3rem; background: #fff3c4; color: #6b4a00;
+  border-radius: 999px; padding: 0.1rem 0.6rem; font-weight: 900;
+}
+.off-grid[hidden], .off-target[hidden] { display: none; }
+.fam-row.fam-school { cursor: default; }

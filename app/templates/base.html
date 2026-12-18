@@ -18,6 +18,7 @@
 </head>
 <body class="{% block body_class %}{% endblock %}" {% block body_attrs %}{% endblock %}>
   {% block content %}{% endblock %}
+  <script src="{{ static_url('js/pop.js') }}"></script>
   {% block scripts %}{% endblock %}
   {% if on_wall %}<script src="{{ static_url('js/night.js') }}"></script>
   <script src="{{ static_url('js/wake.js') }}"></script>{% endif %}

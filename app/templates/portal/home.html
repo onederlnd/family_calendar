@@ -7,10 +7,10 @@
   <h1 class="portal-hello">Hi {{ parent.name }}</h1>
   <a class="add-round" href="/portal/add" data-opens="add-sheet" aria-label="Add something" title="Add">+</a>
 </div>
-<dialog class="add-sheet" id="add-sheet" aria-labelledby="add-sheet-title">
+<dialog class="pop add-sheet" id="add-sheet" aria-labelledby="add-sheet-title">
   <div class="add-sheet-head">
     <h2 id="add-sheet-title">Add…</h2>
-    <button class="add-sheet-close" type="button" data-closes="add-sheet" aria-label="Close">&times;</button>
+    <button class="pop-close" type="button" data-pop-close aria-label="Close">&times;</button>
   </div>
   {% include "portal/_add_tiles.html" %}
 </dialog>

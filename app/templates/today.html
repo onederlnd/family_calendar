@@ -42,7 +42,7 @@
       {% set dl = c.day_line %}
       {% if dl.marks %}
       <div class="day-line" aria-hidden="true">
-        <div class="day-line-track"><i class="day-line-done" style="width: {{ dl.now }}%"></i><i class="day-line-now" style="left: {{ dl.now }}%"></i>
+        <div class="day-line-track">{% for b in dl.bands %}<i class="day-line-band" style="left: {{ b.from }}%; width: {{ b.to - b.from }}%"></i>{% endfor %}<i class="day-line-done" style="width: {{ dl.now }}%"></i><i class="day-line-now" style="left: {{ dl.now }}%"></i>
           {% for mk in dl.marks %}<span class="day-line-mark{% if mk.past %} is-past{% endif %}" style="left: {{ mk.at }}%" title="{{ mk.label }}">{{ mk.icon }}</span>{% endfor %}
         </div>
         <div class="day-line-ticks"><span>7 AM</span><span>12</span><span>5</span><span>9 PM</span></div>
@@ -54,9 +54,10 @@
       {% elif c.chores_left %}{% set _ = notes.append("🧹 " ~ c.chores_left ~ (" chore left" if c.chores_left == 1 else " chores left")) %}
       {% elif c.chores %}{% set _ = notes.append("✓ Chores done") %}{% endif %}
       {% if c.birthday %}{% set _ = notes.append("🎂 Happy birthday!") %}{% endif %}
-      {% if c.school %}{% set _ = notes.append("🏫 " ~ c.school) %}{% endif %}
+      {% if c.school_line and not c.school_off %}{% set _ = notes.append("🏫 " ~ c.school_line) %}{% endif %}
       {% if c.game and c.stars_today %}{% set _ = notes.append("⭐ " ~ c.stars_today ~ (" star today" if c.stars_today == 1 else " stars today")) %}{% endif %}
       {% if c.gift %}{% set _ = notes.append("🎁 Gift waiting") %}{% endif %}
+      {% if c.school_off %}<p class="tile-note"><span class="no-school-pill">{{ c.school_off }}</span></p>{% endif %}
       {% if notes %}<p class="tile-note">{{ notes | join(" · ") }}</p>{% endif %}
     </div>
     {# Bottom: the pet, or an egg waiting to be picked. #}

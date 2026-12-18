@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{# An event to look at: what tapping it anywhere opens. On the wall it's a sheet over a dimmed
+   page; on a phone, the whole page. Edit opens the form. #}
+{% block title %}{{ one.title }}{% endblock %}
+{% block body_class %}portal event-view-page{% endblock %}
+{% block body_attrs %}{% if idle_seconds %}data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
+
+{% block content %}
+<a class="ev-scrim" href="{{ next }}" aria-label="Close" tabindex="-1"></a>
+<main class="ev-sheet pop-card{% if info.birthday %} is-birthday{% endif %}" role="dialog" aria-labelledby="ev-title"
+      style="--ev-color: {{ info.color or '#2f6f5e' }}">
+  {% if info.birthday %}<div class="ev-confetti" data-confetti aria-hidden="true"></div>{% endif %}
+  <a class="ev-close pop-close" href="{{ next }}" aria-label="Close">&times;</a>
+  <div class="ev-hero">
+    <span class="ev-pic" aria-hidden="true">{{ info.icon or "📅" }}</span>
+    <div class="ev-head">
+      <span class="ev-count">{{ "🎉" if info.birthday else "⏰" }} {{ info.countdown }}</span>
+      <h1 class="ev-title" id="ev-title">{{ one.title }}</h1>
+      <p class="ev-when">{{ info.when }}{% if info.repeat %}<small>🔁 {{ info.repeat }}</small>{% endif %}</p>
+    </div>
+  </div>
+
+  <div class="ev-facts">
+    <div class="ev-fact">
+      <div class="ev-k">Who's Going</div>
+      {% if who %}
+      <div class="ev-faces">
+        {% for m in who %}<span class="ev-face">{{ avatar(m, "lg") }}{{ m.name }}</span>{% endfor %}
+      </div>
+      {% else %}
+      <div class="ev-v">👨‍👩‍👧 Everyone</div>
+      {% endif %}
+    </div>
+    <div class="ev-fact">
+      {% if one.location %}
+      <div class="ev-k">Where</div>
+      <div class="ev-v">📍 {% if info.maps %}<a href="{{ info.maps }}" target="_blank" rel="noopener">{{ one.location }} &rsaquo;</a>{% else %}{{ one.location }}{% endif %}</div>
+      {% endif %}
+      <div class="ev-k{% if one.location %} ev-k-gap{% endif %}">Calendar</div>
+      <div class="ev-v">{% if event.calendar %}<span class="ev-dot" style="background: {{ event.calendar.color or '#2f6f5e' }}"></span>{{ event.calendar.name }}{% else %}<span class="ev-dot"></span>Only on This Wall{% endif %}</div>
+    </div>
+  </div>
+
+  {% if one.notes %}<div class="ev-notes">{{ one.notes }}</div>{% endif %}
+  {% if read_only %}<p class="hint-line">From {{ event.calendar.name }}, a calendar this app can only read. Change it in Google Calendar.</p>{% endif %}
+
+  <div class="ev-buttons">
+    {% if not read_only %}<a class="btn primary big" href="{{ edit_href }}">✏️ Edit</a>{% endif %}
+    <a class="btn big ev-copy" href="{{ copy_href }}">📄 Copy</a>
+    {% if not read_only %}
+    {% if occ %}
+    <button class="btn danger big ev-delete" type="button" data-open-dialog="delete-sheet">Delete</button>
+    {% else %}
+    <form method="post" action="/events/{{ event.id }}/delete" class="ev-delete"
+          data-confirm="Delete “{{ event.title }}”{{ ' and all its times' if event.repeats }}?">
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn danger big" type="submit">Delete</button>
+    </form>
+    {% endif %}
+    {% endif %}
+  </div>
+</main>
+
+{% if occ and not read_only %}
+<dialog class="pop pop-small scope-sheet" id="delete-sheet" aria-labelledby="delete-title">
+  <form method="post" action="/events/{{ event.id }}/delete">
+    <input type="hidden" name="next" value="{{ next }}">
+    <input type="hidden" name="occ" value="{{ occ }}">
+    <h2 id="delete-title">Delete which times?</h2>
+    <p class="hint">“{{ event.title }}” repeats.</p>
+    <div class="scope-choices">
+      <button class="btn danger" type="submit" name="scope" value="one">Just This One</button>
+      <button class="btn danger" type="submit" name="scope" value="following">This and All After</button>
+      <button class="btn danger" type="submit" name="scope" value="all">All of Them</button>
+      <button class="btn ghost" type="button" data-pop-close>Cancel</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{{ static_url('js/page.js') }}"></script>{% endblock %}

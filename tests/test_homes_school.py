@@ -228,7 +228,7 @@ def test_no_school_words():
 def test_card_lines_for_today_and_tomorrow():
     tue = date(2026, 3, 3)
     off = {2: {tue: "No school"}}
-    assert card_line(2, tue, off) == "No school today"
+    assert card_line(2, tue, off) == "No School Today 🎉"
     assert card_line(2, tue - timedelta(days=1), off) == "No school tomorrow"
     assert card_line(2, tue + timedelta(days=1), off) is None
     assert card_line(3, tue, off) is None
@@ -276,7 +276,7 @@ def test_school_calendar_marks_days_off(settings):
         # The Today card, the day before and the day of.
         cards = board(settings, at(base + timedelta(days=1)))
         assert cards["Sam"]["school"] == "No school tomorrow" and cards["Kim"]["school"] is None
-        assert board(settings, at(base + timedelta(days=2)))["Sam"]["school"] == "No school today"
+        assert board(settings, at(base + timedelta(days=2)))["Sam"]["school"] == "No School Today 🎉"
         assert board(settings, at(base + timedelta(days=3)))["Sam"]["school"] == "No school tomorrow"  # work day
         assert board(settings, at(base + timedelta(days=5)))["Sam"]["school"] is None  # Saturday: weekends don't count
 

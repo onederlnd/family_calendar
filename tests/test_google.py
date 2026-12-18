@@ -327,7 +327,7 @@ def test_read_only_calendar_events_cannot_be_changed(gclient, gsettings, google)
     sync(gclient)
     event_id = rows(gsettings, "SELECT id FROM event WHERE title='Holiday'")[0][0]
 
-    page = gclient.get(f"/events/{event_id}")
+    page = gclient.get(f"/events/{event_id}/edit")
     assert "can only read" in page.text and "Delete event" not in page.text
     resp = gclient.post(f"/events/{event_id}", data={"title": "Hacked", "start_date": SOON.isoformat(), "all_day": "1"})
     assert resp.status_code == 403

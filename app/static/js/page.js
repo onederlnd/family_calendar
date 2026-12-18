@@ -30,19 +30,6 @@
     reset();
   }
 
-  // --- "+" sheets: open as a dialog; close with ×, Escape (built in) or a tap outside the panel.
-  document.querySelectorAll("a[data-opens]").forEach((link) => {
-    const sheet = document.getElementById(link.dataset.opens);
-    if (!sheet || typeof sheet.showModal !== "function") return; // falls back to the link's own page
-    link.addEventListener("click", (e) => {
-      e.preventDefault();
-      sheet.showModal();
-    });
-    sheet.addEventListener("click", (e) => {
-      if (e.target === sheet || e.target.closest("[data-closes]")) sheet.close();
-    });
-  });
-
   // --- Steppers: − and + change the number next to them, within its min and max.
   document.querySelectorAll("[data-stepper]").forEach((box) => {
     const input = box.querySelector("input");
@@ -65,18 +52,7 @@
     });
   });
 
-  // --- Confirm before destructive actions.
-  document.querySelectorAll("form[data-confirm]").forEach((form) => {
-    form.addEventListener("submit", (e) => {
-      if (!confirm(form.dataset.confirm)) e.preventDefault();
-    });
-  });
-
-  document.querySelectorAll("button[data-confirm-button]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      if (!confirm(btn.dataset.confirmButton)) e.preventDefault();
-    });
-  });
+  // --- Confirm before destructive actions: pop.js asks, in the shared pop-up.
 
   // --- Chore form: show the day picker or date only for the matching schedule.
   const schedule = document.querySelector("[data-schedule]");
@@ -150,11 +126,11 @@
   if (repeating && sheet && sheet.showModal) {
     const scope = repeating.querySelector('input[name="scope"]');
     repeating.addEventListener("submit", (e) => {
-      if (!scope.value) { e.preventDefault(); sheet.showModal(); }
+      if (!scope.value) { e.preventDefault(); window.FCPop ? FCPop.open(sheet, e.submitter) : sheet.showModal(); }
     });
     sheet.querySelectorAll("[data-scope]").forEach((btn) => btn.addEventListener("click", () => {
-      sheet.close();
-      if (btn.dataset.scope) { scope.value = btn.dataset.scope; repeating.requestSubmit(); }
+      const go = () => { if (btn.dataset.scope) { scope.value = btn.dataset.scope; repeating.requestSubmit(); } };
+      window.FCPop ? FCPop.close(sheet, go) : (sheet.close(), go());
     }));
   }
 
@@ -505,4 +481,29 @@ document.querySelectorAll(".day-picks").forEach((picks) => {
     el.textContent = mins < 1 ? "now" : mins < 60 ? `in ${mins} min` : `in ${Math.floor(mins / 60)} hr${mins % 60 ? ` ${mins % 60} min` : ""}`;
   });
   setInterval(tick, 30000);
+})();
+
+/* ---------- Parents → School: page through the Days Off months, and pick whose days off ---------- */
+(() => {
+  document.querySelectorAll("[data-days-off]").forEach((form) => {
+    const title = form.querySelector("[data-month-title]");
+    let month = 0;
+    const show = () => {
+      const target = (form.querySelector('input[name="pick_for"]:checked') || {}).value || "all";
+      form.querySelectorAll(".off-target").forEach((t) => { t.hidden = t.dataset.for !== target; });
+      const grids = form.querySelectorAll('.off-target[data-for="all"] .off-grid');
+      month = Math.max(0, Math.min(month, grids.length - 1));
+      form.querySelectorAll(".off-grid").forEach((g) => { g.hidden = Number(g.dataset.month) !== month; });
+      if (grids[month] && title) title.textContent = grids[month].dataset.title;
+      form.querySelectorAll("[data-month-step]").forEach((b) => {
+        b.disabled = (b.dataset.monthStep < 0 && month === 0) || (b.dataset.monthStep > 0 && month === grids.length - 1);
+      });
+    };
+    form.querySelectorAll("[data-month-step]").forEach((b) => b.addEventListener("click", () => {
+      month += Number(b.dataset.monthStep);
+      show();
+    }));
+    form.querySelectorAll('input[name="pick_for"]').forEach((r) => r.addEventListener("change", show));
+    show();
+  });
 })();

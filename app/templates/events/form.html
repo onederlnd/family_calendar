@@ -2,7 +2,7 @@
 {% from "_macros.html" import avatar %}
 {% from "_touch.html" import segmented %}
 {% set is_new = event is none %}
-{% set back_href = next %}
+{% set back_href = view_href %}
 {% set back_label = "Back" %}
 {% block title %}{{ "Add Event" if is_new else values.title }}{% endblock %}
 
@@ -163,7 +163,7 @@
   </fieldset>
 
   <div class="save-bar">
-    <a class="btn ghost" href="{{ next }}">{{ "Back" if read_only else "Cancel" }}</a>
+    <a class="btn ghost" href="{{ view_href }}">{{ "Back" if read_only else "Cancel" }}</a>
     {% if not read_only %}<button class="btn primary" type="submit">{{ "Add Event" if is_new else "Save" }}</button>{% endif %}
   </div>
 </form>
@@ -193,7 +193,7 @@
 {% endif %}
 
 {% if occ %}
-<dialog class="scope-sheet" id="scope-sheet" aria-labelledby="scope-title">
+<dialog class="pop pop-small scope-sheet" id="scope-sheet" aria-labelledby="scope-title">
   <h2 id="scope-title">Change which times?</h2>
   <p class="hint">“{{ event.title }}” repeats.</p>
   <div class="scope-choices">

@@ -180,19 +180,36 @@ def refresh_all(db: Session, http: httpx2.Client) -> None:
     tz = ZoneInfo(household.timezone)
     today = datetime.now(tz).date()
     for cal in db.scalars(select(SchoolCalendar)):
-        refresh(db, http, cal, tz, today)
+        if cal.url:
+            refresh(db, http, cal, tz, today)
     db.commit()
 
 
+SUMMER = "Summer break"
+
+
 def days_off_between(db: Session, first: date, last: date) -> dict[int, dict[date, str]]:
-    """{member_id: {day: why}} for kids with no school on days from first to last."""
-    rows = db.execute(
-        select(SchoolDayOff, SchoolCalendar).join(SchoolCalendar).where(SchoolDayOff.day.between(first, last))
-    ).all()
+    """{member_id: {day: why}} for kids with no school on weekdays from first to last: days
+    the school's calendar marks, days a parent picked by hand, and (when the school year is set)
+    weekdays before its first day or after its last."""
     out: dict[int, dict[date, str]] = {}
-    for off, cal in rows:
-        for m in cal.members:
-            out.setdefault(m.id, {}).setdefault(off.day, off.reason)
+    for cal in db.scalars(select(SchoolCalendar)):
+        ids = [m.id for m in cal.members]
+        for o in cal.days_off:
+            if first <= o.day <= last:
+                for mid in ids:
+                    out.setdefault(mid, {}).setdefault(o.day, o.reason)
+        for p in cal.picked_off:
+            if first <= p.day <= last:
+                for mid in ([p.member_id] if p.member_id else ids):
+                    out.setdefault(mid, {}).setdefault(p.day, p.reason or "Day off")
+        if cal.first_day or cal.last_day:
+            d = first
+            while d <= last:
+                if d.weekday() < 5 and ((cal.first_day and d < cal.first_day) or (cal.last_day and d > cal.last_day)):
+                    for mid in ids:
+                        out.setdefault(mid, {}).setdefault(d, SUMMER)
+                d += timedelta(days=1)
     return out
 
 
@@ -205,12 +222,48 @@ def is_school_day(day: date, member: Member, off: dict[int, dict[date, str]]) ->
     return day.weekday() < 5 and day not in off.get(member.id, {})
 
 
-def card_line(member_id: int, today: date, off: dict[int, dict[date, str]]) -> str | None:
-    """"No school today" / "No school tomorrow" for a kid's Today card."""
+def school_hours(db: Session, day: date, off: dict[int, dict[date, str]]) -> dict[int, tuple[str, str]]:
+    """{member_id: ("08:10", "15:00")} for kids with school on this day at a school whose hours
+    are set."""
+    out = {}
+    if day.weekday() >= 5:
+        return out
+    for cal in db.scalars(select(SchoolCalendar)):
+        if cal.day_from and cal.day_until:
+            for m in cal.members:
+                if m.active and day not in off.get(m.id, {}):
+                    out.setdefault(m.id, (cal.day_from, cal.day_until))
+    return out
+
+
+def hours_text(hours: tuple[str, str]) -> str:
+    """("08:10", "15:00") -> "8:10 to 3:00" (school hours need no AM and PM)."""
+    def clock(hhmm: str) -> str:
+        h, m = map(int, hhmm.split(":"))
+        return f"{(h % 12) or 12}:{m:02d}"
+    return f"{clock(hours[0])} to {clock(hours[1])}"
+
+
+def off_pill(reason: str | None) -> str:
+    """The cheerful note on a kid's tile on a day off: "No School! Snow day 🎉"."""
+    why = (reason or "").strip()
+    if why == SUMMER:
+        return "No School! Summer break 🎉"
+    if not why or len(why) > 22 or any(w in why.lower() for w in ("no school", "day off")):
+        return "No School! 🎉"
+    return f"No School! {why} 🎉"
+
+
+def card_line(member_id: int, today: date, off: dict[int, dict[date, str]],
+              hours: dict[int, tuple[str, str]] | None = None) -> str | None:
+    """"No school today" / "No school tomorrow" (or, with hours, "School 8:10 AM – 3 PM") for a
+    kid's Today card."""
     mine = off.get(member_id, {})
     if today in mine:
-        return "No school today"
-    if today + timedelta(days=1) in mine:
+        return f"{SUMMER} 🎉" if mine[today] == SUMMER else "No School Today 🎉"
+    if hours and member_id in hours:
+        return "School " + hours_text(hours[member_id])
+    if today + timedelta(days=1) in mine and not (today.weekday() >= 5 and mine[today + timedelta(days=1)] == SUMMER):
         return "No school tomorrow"
     return None
 

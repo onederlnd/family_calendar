@@ -50,7 +50,7 @@ def test_a_weekly_event_shows_every_week_and_asks_which_times_to_change(client, 
     assert titles_on(week(client, "2027-06-06"), "Piano") == 2  # months later, still there
     assert "/events/1?occ=20270308T210000Z" in html  # each time links to itself
 
-    form = client.get("/events/1?occ=20270308T210000Z").text
+    form = client.get("/events/1/edit?occ=20270308T210000Z").text
     assert 'value="2027-03-08"' in form and "data-repeating" in form and "Just This One" in form
     assert "Now: Every week on Mon, Thu." in form
 
@@ -107,7 +107,7 @@ def test_event_picture_is_picked_from_the_name_or_chosen(client, settings):
     add_event(client, title="Visit", icon="👵", start_date="2027-03-11")
     html = week(client, "2027-03-07")
     assert "⚽</span>Soccer practice" in html and "👵</span>Visit" in html
-    form = client.get("/events/2").text
+    form = client.get("/events/2/edit").text
     assert 'value="👵" data-words' in form and "checked" in form.split('value="👵"')[1][:60]
 
 
@@ -202,7 +202,7 @@ def test_move_between_calendars_and_off_google(gclient, gsettings, google):
     [remote] = google.live_events(PRIMARY)
 
     # To another calendar of the same account: Google moves it, so it keeps its id.
-    form = gclient.get("/events/1").text
+    form = gclient.get("/events/1/edit").text
     assert ">Family</span>" in form and "Pick another to move it there" in form
     data = {"title": "Dentist", "start_date": SOON.isoformat(), "start_time": "15:00", "end_time": "16:00", "next": "/"}
     gclient.post("/events/1", data={**data, "calendar_id": str(family_id)})
@@ -233,3 +233,29 @@ def test_copies_of_a_google_event_go_to_the_same_calendar(gclient, gsettings, go
     gclient.post("/events/1/copy", data={"dates": [later], "member_ids": [], "next": "/"})
     sync(gclient)
     assert sorted(e["start"]["dateTime"][:10] for e in google.live_events(PRIMARY)) == [SOON.isoformat(), later]
+
+
+# ---------- The event page ----------
+
+def test_tapping_an_event_shows_it_with_edit_copy_and_delete(client, settings):
+    setup_family(client)
+    add_event(client, title="Soccer practice", start_date="2027-03-02", start_time="17:00", end_time="18:30",
+              location="Riverside Park", notes="Bring cleats", member_ids=["2"],
+              repeat="weekly", repeat_days=["TU", "FR"], ends="never")
+    page = client.get("/events/1?occ=20270305T220000Z&next=/week").text
+    assert "<h1 class=\"ev-title\" id=\"ev-title\">Soccer practice</h1>" in page
+    assert "Fri Mar 5 · 5 PM – 6:30 PM" in page and "Every week on Tue, Fri" in page
+    assert "maps/search/?api=1&amp;query=Riverside+Park" in page and "Bring cleats" in page
+    assert "Sam" in page and "Only on This Wall" in page and "⚽" in page
+    assert 'href="/events/1/edit?occ=20270305T220000Z&amp;next=%2Fweek"' in page
+    assert 'href="/events/1/copy?occ=20270305T220000Z&amp;next=%2Fweek"' in page
+    assert 'value="following"' in page and 'href="/week"' in page  # delete asks which times; close goes back
+    form = client.get("/events/1/edit?occ=20270305T220000Z&next=/week").text
+    assert 'name="title"' in form and 'href="/events/1?occ=20270305T220000Z&amp;next=%2Fweek"' in form
+    # The week links to the page, not the form.
+    assert 'href="/events/1?occ=' in week(client, "2027-03-07")
+
+    add_event(client, title="Sam's birthday party", start_date="2027-03-06", all_day="1")
+    party = client.get("/events/2").text
+    assert "is-birthday" in party and "data-confetti" in party and "Everyone" in party
+    assert client.get("/events/99").status_code == 404

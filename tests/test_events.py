@@ -123,7 +123,7 @@ def test_form_keeps_what_was_typed_after_an_error(client):
 def test_edit_event(client, settings):
     add_event(client)
     event_id = db_rows(settings, "SELECT id FROM event")[0][0]
-    form = client.get(f"/events/{event_id}")
+    form = client.get(f"/events/{event_id}/edit")
     assert 'value="Soccer"' in form.text and 'value="09:00"' in form.text
 
     client.post(f"/events/{event_id}", data={"title": "Soccer game", "start_date": "2027-03-11",
@@ -135,7 +135,7 @@ def test_edit_event(client, settings):
 def test_edit_all_day_shows_inclusive_end_date(client, settings):
     add_event(client, title="Trip", all_day="1", start_date="2027-06-04", end_date="2027-06-06")
     event_id = db_rows(settings, "SELECT id FROM event")[0][0]
-    assert 'value="2027-06-06"' in client.get(f"/events/{event_id}").text
+    assert 'value="2027-06-06"' in client.get(f"/events/{event_id}/edit").text
 
 
 def test_delete_event(client, settings):

@@ -1,0 +1,150 @@
+"""School without events: hours, the school year, days off picked by hand, and a school with no
+calendar link. Also the facts the event page shows."""
+
+from datetime import date, datetime, timedelta, timezone
+
+from app.event_view import countdown_text, maps_url, view_data, when_text
+from app.models import Event
+from tests.test_homes_school import TZ, FakeSchool, at, board, rows, school_client, setup
+
+
+def next_monday() -> date:
+    d = datetime.now(TZ).date() + timedelta(days=7)
+    return d - timedelta(days=d.weekday())
+
+
+def add_plain_school(client, **extra):
+    data = {"name": "Maple Elementary", "url": "", "member_ids": ["2"], "day_from": "08:10", "day_until": "15:00"}
+    data.update(extra)
+    return client.post("/portal/school/new", data=data, follow_redirects=False)
+
+
+def test_a_school_with_no_link_still_knows_school_days_and_hours(settings):
+    fake = FakeSchool("unused")
+    mon = next_monday()
+    with school_client(settings, fake) as client:
+        setup(client)
+        assert add_plain_school(client).status_code == 303 and fake.calls == 0
+        assert rows(settings, "SELECT url, day_from, day_until FROM school_calendar") == [("", "08:10", "15:00")]
+
+        before = board(settings, at(mon, "07:00"))
+        assert before["Sam"]["school_hours"] == ("08:10", "15:00") and before["Kim"]["school_hours"] is None
+        assert before["Sam"]["school_line"] == "School 8:10 to 3:00"
+        band = before["Sam"]["day_line"]["bands"][0]
+        assert 7 < band["from"] < band["to"] < 60
+        assert board(settings, at(mon + timedelta(days=5)))["Sam"]["school_hours"] is None  # Saturday
+
+        client.post("/portal/school/1/refresh")  # nothing to read; no error
+        assert fake.calls == 0
+
+
+def test_school_year_hand_picked_days_and_one_kid_off(settings):
+    mon = next_monday()
+    with school_client(settings, FakeSchool("unused")) as client:
+        setup(client)
+        add_plain_school(client, member_ids=["2", "3"])
+        # The year starts on Wednesday: Monday and Tuesday are still summer.
+        client.post("/portal/school/1/settings", data={"day_from": "08:10", "day_until": "15:00",
+                                                       "first_day": (mon + timedelta(days=2)).isoformat(),
+                                                       "last_day": (mon + timedelta(days=200)).isoformat()})
+        assert board(settings, at(mon))["Sam"]["school"] == "Summer break 🎉"
+        assert board(settings, at(mon + timedelta(days=1)))["Sam"]["school_hours"] is None
+        assert board(settings, at(mon + timedelta(days=2)))["Sam"]["school_hours"] == ("08:10", "15:00")
+
+        # Thursday off for the whole school; Friday off just for Kim.
+        thu, fri = mon + timedelta(days=3), mon + timedelta(days=4)
+        client.post("/portal/school/1/days-off", data={"dates": [thu.isoformat()], "reason": "Fair day"})
+        client.post("/portal/school/1/days-off", data={"dates": [fri.isoformat()], "member_id": "3"})
+        assert board(settings, at(mon + timedelta(days=2)))["Sam"]["school"] == "No school tomorrow"
+        cards = board(settings, at(thu))
+        assert cards["Sam"]["school"] == cards["Kim"]["school"] == "No School Today 🎉"
+        cards = board(settings, at(fri))
+        assert cards["Kim"]["school"] == "No School Today 🎉" and cards["Sam"]["school_hours"] == ("08:10", "15:00")
+        assert "No school: Sam, Kim" in client.get(f"/week?start={(mon - timedelta(days=1)).isoformat()}").text
+
+        # Unticking a day in the months shown clears it.
+        client.post("/portal/school/1/days-off", data={"dates": [], "shown": [mon.isoformat(), (mon + timedelta(days=30)).isoformat()]})
+        assert rows(settings, "SELECT day, member_id FROM school_picked_off") == [(fri.isoformat(), 3)]
+
+        bad = client.post("/portal/school/1/settings", data={"day_from": "15:00", "day_until": "08:00"})
+        assert bad.status_code == 400  # the page shows the message once the School page is redone
+
+
+def test_school_rows_for_the_family_column(settings):
+    mon = next_monday()
+    with school_client(settings, FakeSchool("unused")) as client:
+        setup(client)
+        add_plain_school(client)
+    from sqlalchemy.orm import Session
+
+    from app.db import make_engine
+    from app.models import Household, Member
+    from app.today import today_board
+    with Session(make_engine(settings.database_url)) as db:
+        h = db.query(Household).one()
+        members = list(db.query(Member).order_by(Member.id))
+        early = today_board(db, h, members, at(mon, "07:00"))
+        later = next(p for p in early["panels"] if p["kind"] == "later")
+        during = today_board(db, h, members, at(mon, "10:00"))
+        now = next(p for p in during["panels"] if p["kind"] == "now")
+    assert later["school_rows"][0]["title"] == "School until 3 PM" and later["school_rows"][0]["time"] == "8:10 AM"
+    assert [m.name for m in later["school_rows"][0]["who"]] == ["Sam"]
+    assert now["school"]["title"] == "School" and now["school"]["until"] == "3 PM" and now["school"]["sub"] == "Sam"
+
+
+# ---------- The event page's facts ----------
+
+def test_event_page_facts():
+    now = datetime(2026, 12, 18, 10, 0, tzinfo=TZ)
+    e = Event(title="Soccer", all_day=False, location="Riverside Park, Field 2",
+              starts_at=datetime(2026, 12, 22, 22, 0, tzinfo=timezone.utc), ends_at=datetime(2026, 12, 22, 23, 30, tzinfo=timezone.utc),
+              rrule="FREQ=WEEKLY;BYDAY=TU", icon="")
+    assert when_text(e, TZ) == "Tue Dec 22 · 5 PM – 6:30 PM"
+    assert countdown_text(e, now) == "In 4 days!"
+    assert countdown_text(e, datetime(2026, 12, 22, 9, 0, tzinfo=TZ)) == "Today at 5 PM!"
+    assert countdown_text(e, datetime(2026, 12, 21, 9, 0, tzinfo=TZ)) == "Tomorrow!"
+    assert countdown_text(e, datetime(2026, 12, 22, 17, 30, tzinfo=TZ)) == "Happening now 🎉"
+    assert countdown_text(e, datetime(2026, 12, 23, 9, 0, tzinfo=TZ)) == "Yesterday"
+    assert maps_url(e.location) == "https://www.google.com/maps/search/?api=1&query=Riverside+Park%2C+Field+2"
+    assert maps_url("  ") is None
+    data = view_data(e, TZ, now)
+    assert data["icon"] == "⚽" and data["repeat"] == "Every week on Tue" and not data["birthday"]
+
+    party = Event(title="Sam's birthday party", all_day=True, start_date=date(2026, 12, 26), end_date=date(2026, 12, 28), icon="")
+    assert when_text(party, TZ) == "Sat Dec 26 – Sun Dec 27 · All Day"
+    assert countdown_text(party, datetime(2026, 12, 27, 9, 0, tzinfo=TZ)) == "Today! 🎉"
+    assert countdown_text(party, now) == "In 1 week!"
+    assert view_data(party, TZ, now)["birthday"]
+
+
+def test_the_school_page_saves_everything_at_once(settings):
+    mon = next_monday()
+    with school_client(settings, FakeSchool("unused")) as client:
+        setup(client)
+        add_plain_school(client, member_ids=["2", "3"])
+        page = client.get("/portal/school").text
+        assert "School Hours" in page and "Days Off" in page and 'name="off_all"' in page and 'name="off_3"' in page
+        thu = mon + timedelta(days=3)
+        window = [datetime.now(TZ).date().replace(day=1).isoformat(), (mon + timedelta(days=300)).isoformat()]
+        resp = client.post("/portal/school/1/save", data={
+            "member_ids": ["2", "3"], "day_from": "08:00", "day_until": "14:30", "first_day": "", "last_day": "",
+            "url": "", "window": window, "off_all": [thu.isoformat()], "off_3": [mon.isoformat()]},
+            follow_redirects=False)
+        assert resp.status_code == 303
+        assert rows(settings, "SELECT day, member_id FROM school_picked_off ORDER BY day") == \
+            [(mon.isoformat(), 3), (thu.isoformat(), None)]
+        assert rows(settings, "SELECT day_from, day_until FROM school_calendar") == [("08:00", "14:30")]
+        cards = board(settings, at(mon, "07:00"))
+        assert cards["Kim"]["school_off"] == "No School! 🎉" and cards["Sam"]["school_line"] == "School 8:00 to 2:30"
+        assert cards["Sam"]["next_up"]["title"] == "School" and cards["Sam"]["next_up"]["sub"].startswith("Starts 8 AM")
+        assert client.get("/").status_code == 200
+        bad = client.post("/portal/school/1/save", data={"member_ids": [], "use_link": "1", "url": ""})
+        assert bad.status_code == 400 and "Pick who goes" in bad.text and "turn the link off" in bad.text
+
+
+def test_off_pill_words():
+    from app.school import off_pill
+    assert off_pill("Snow day") == "No School! Snow day 🎉"
+    assert off_pill("Winter Break - No School") == "No School! 🎉"
+    assert off_pill("") == "No School! 🎉"
+    assert off_pill("Summer break") == "No School! Summer break 🎉"

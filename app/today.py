@@ -19,7 +19,7 @@ from app.homes import tile_lines_for
 from app.kid_day import icon_of
 from app.models import APPROVED, BEDTIME, DONE, MORNING, Event, Household, Member
 from app.routines import BUILT_IN_ICONS, PERIOD_NAMES, current_period, routine_by_key, routines_for
-from app.school import card_line, days_off_between
+from app.school import card_line, days_off_between, off_pill, school_hours
 
 PEEK_DAYS = 7  # how far ahead "Nothing planned" looks for the next thing
 
@@ -43,6 +43,7 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
     today_stars = st.earned_today(db, now) if game else {}
     homes = tile_lines_for(db, members, now)
     off = days_off_between(db, today, today + timedelta(days=1))
+    hours = school_hours(db, today, off)
 
     cards = []
     for m in members:
@@ -60,7 +61,10 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
             "game": game and not m.is_parent,
             "home": homes.get(m.id, (None, None))[0],  # "At Mom's"
             "handoff": homes.get(m.id, (None, None))[1],  # "Dad picks up at 5", on handoff days
-            "school": card_line(m.id, today, off),  # "No school today"
+            "school": card_line(m.id, today, off),  # "No School Today 🎉"
+            "school_line": card_line(m.id, today, off, hours),  # or "School 8:10 to 3:00"
+            "school_hours": hours.get(m.id),
+            "school_off": off_pill(off.get(m.id, {}).get(today)) if today.weekday() < 5 and today in off.get(m.id, {}) else None,
         }
         day_routine, night_routine = morning.get(m.id), bedtime.get(m.id)
         card["day"] = _section(0, 0, day_routine)  # routines only; chores have their own list
@@ -131,6 +135,12 @@ def _next_up_box(card: dict, open_sec: dict | None, now: datetime) -> dict:
         return {"kind": "step", "icon": step.icon or routine.get("icon") or "", "title": step.title,
                 "sub": f"{name} · {open_sec['done']} of {open_sec['total']} done"}
     timed = [i for i in card["coming"] if not i.whole_day]
+    hours = card.get("school_hours")
+    if hours and now.strftime("%H:%M") < hours[0]:
+        h, mi = map(int, hours[0].split(":"))
+        bell = now.replace(hour=h, minute=mi, second=0, microsecond=0)
+        if not timed or timed[0].event.starts_at.astimezone(now.tzinfo) >= bell:
+            return {"kind": "event", "icon": "🏫", "title": "School", "sub": f"Starts {fmt_time(bell)} · {countdown(bell, now)}"}
     if timed:
         item = timed[0]
         start = item.event.starts_at.astimezone(now.tzinfo)
@@ -166,8 +176,13 @@ def _day_line(db: Session, card: dict, household: Household, now: datetime) -> d
             if start.date() == now.date():
                 marks.append((start.hour * 60 + start.minute, icon_of(item.event),
                               f"{item.label} {item.event.title}"))
+    bands = []
+    if card.get("school_hours"):
+        start, end = (_minutes(t) for t in card["school_hours"])
+        bands.append({"from": _spot(start), "to": _spot(end), "label": "School"})
+        marks.append(((start + end) // 2, "🏫", "School"))
     marks.sort(key=lambda m: m[0])
-    return {"now": _spot(here),
+    return {"now": _spot(here), "bands": bands,
             "marks": [{"at": _spot(t), "icon": icon, "label": label, "past": t < here} for t, icon, label in marks]}
 
 
@@ -248,8 +263,18 @@ def right_now(day: FamilyDay, above: list[dict]) -> dict | None:
                           "who": who_for(e, day.members)})
             if len(steps) == 2:
                 break
-    return {"kind": "now", "now": now_step, "steps": steps,
+    return {"kind": "now", "now": now_step, "steps": steps, "school": _at_school(day),
             "shown": [s["event"] for s in steps] + ([now_step["event"]] if now_step.get("event") else [])}
+
+
+def _at_school(day: FamilyDay) -> dict | None:
+    """Kids in school right now (from the school's hours), or None."""
+    clock = day.now.strftime("%H:%M")
+    at_school = [c for c in day.cards if c.get("school_hours") and c["school_hours"][0] <= clock < c["school_hours"][1]]
+    if not at_school:
+        return None
+    end = min(c["school_hours"][1] for c in at_school)
+    return {"icon": "🏫", "title": "School", "until": _hhmm_clock(end), "sub": names_of([c["member"] for c in at_school])}
 
 
 def _now_step(day: FamilyDay) -> dict:
@@ -275,6 +300,9 @@ def _now_step(day: FamilyDay) -> dict:
         if start <= day.now < end:
             return {"icon": icon_of(e), "title": e.title, "event": e, "until": _clock(end),
                     "sub": names_of(who_for(e, day.members))}
+    school = _at_school(day)
+    if school:
+        return school
     later = None
     if day.household.bedtime_from > day.now.strftime("%H:%M") and day.household.bedtime_from < "24:00":
         later = f"Bedtime starts at {_hhmm_clock(day.household.bedtime_from)}"
@@ -306,11 +334,24 @@ def later_today(day: FamilyDay, above: list[dict]) -> dict:
     for e in day.today_events:
         if e.all_day:
             rows.append({"time": "All Day", "event": e, "who": who_for(e, day.members)})
+    timed = []
     for start, e in _timed(day.today_events, tz):
         if start > day.now and e not in skip and start.date() == day.now.date():
-            rows.append({"time": _clock(start), "event": e, "who": who_for(e, day.members)})
+            timed.append((start.strftime("%H:%M"), {"time": _clock(start), "event": e, "who": who_for(e, day.members)}))
+    # School, for kids whose school hasn't started yet (no calendar event needed).
+    clock = day.now.strftime("%H:%M")
+    by_hours: dict[tuple, list] = {}
+    for c in day.cards:
+        if c.get("school_hours") and c["school_hours"][0] > clock:
+            by_hours.setdefault(c["school_hours"], []).append(c["member"])
+    for (start, end), kids in by_hours.items():
+        timed.append((start, {"time": _hhmm_clock(start), "icon": "🏫", "title": f"School until {_hhmm_clock(end)}",
+                              "who": kids}))
+    ordered = [r for _, r in sorted(timed, key=lambda pair: pair[0])]
+    rows += ordered
+    school_rows = [r for r in ordered if "event" not in r]
     jobs = sum(1 for c in chores_for_day(day.db, day.now.date()) if c.member_id is None and c.status not in (DONE, APPROVED))
-    return {"kind": "later", "rows": rows, "open_jobs": jobs}
+    return {"kind": "later", "rows": rows, "school_rows": school_rows, "open_jobs": jobs}
 
 
 def family_panels(day: FamilyDay) -> list[dict]:

@@ -1,7 +1,7 @@
 """School calendars in the parent portal: add a school's iCal link, pick its kids, and check
 the days off it found."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -9,13 +9,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.deps import get_db, redirect, render, require_parent
-from app.models import Member, SchoolCalendar
+from app.models import Member, SchoolCalendar, SchoolPickedOff
 from app.school import refresh
+from app.routes.events import _months
 from app.services import active_members, bump_version, get_household
 
 router = APIRouter()
 
 UPCOMING_DAYS = 14
+MONTHS = 12  # how far ahead the Days Off calendar goes
 NOTICES = {
     "added": ("School calendar added.", "ok"),
     "saved": ("Saved.", "ok"),
@@ -32,10 +34,22 @@ def _page(request, db, parent, *, values=None, errors=None, notice=None, status_
     kids = [m for m in active_members(db) if not m.is_parent]
     today = _now(db).date()
     calendars = []
+    months = _months(today.replace(day=1), MONTHS)
     for cal in db.scalars(select(SchoolCalendar).order_by(SchoolCalendar.id)):
         days = [o for o in cal.days_off if today <= o.day <= today + timedelta(days=UPCOMING_DAYS)]
         later = next((o for o in cal.days_off if o.day > today + timedelta(days=UPCOMING_DAYS)), None)
-        calendars.append({"cal": cal, "days": days, "later": later, "ids": [str(m.id) for m in cal.members]})
+        picked: dict[str, set[str]] = {"all": set()}
+        for p in cal.picked_off:
+            picked.setdefault(str(p.member_id) if p.member_id else "all", set()).add(p.day.isoformat())
+        calendars.append({"cal": cal, "days": days, "later": later, "ids": [str(m.id) for m in cal.members],
+                          "feed": {o.day.isoformat(): o.reason for o in cal.days_off},
+                          "picked": picked,
+                          "found": sum(1 for o in cal.days_off if o.day >= today)})
+    pick_from = today.replace(day=1)
+    end = pick_from
+    for _ in range(MONTHS):
+        end = (end + timedelta(days=32)).replace(day=1)
+    pick_to = end - timedelta(days=1)
     return render(
         request,
         "portal/school.html",
@@ -44,6 +58,10 @@ def _page(request, db, parent, *, values=None, errors=None, notice=None, status_
             "idle_seconds": request.state.idle_seconds,
             "kids": kids,
             "calendars": calendars,
+            "months": months,
+            "today": today,
+            "pick_from": pick_from,
+            "pick_to": pick_to,
             "values": values or {"name": "", "url": "", "member_ids": [str(k.id) for k in kids]},
             "errors": errors or {},
             "notice": NOTICES.get(notice or ""),
@@ -61,7 +79,7 @@ def _clean(db: Session, form) -> tuple[dict, dict, list[Member]]:
     elif len(values["name"]) > 60:
         errors["name"] = "Up to 60 characters."
     url = values["url"]
-    if not url.lower().startswith(("https://", "http://", "webcal://")):
+    if url and not url.lower().startswith(("https://", "http://", "webcal://")):
         errors["url"] = "Paste the calendar's link. It starts with https:// or webcal://"
     elif len(url) > 500:
         errors["url"] = "That link is too long."
@@ -69,7 +87,45 @@ def _clean(db: Session, form) -> tuple[dict, dict, list[Member]]:
     people = [kids[i] for i in values["member_ids"] if i in kids]
     if not people:
         errors["member_ids"] = "Pick who goes to this school."
+    _year_and_hours(form, values, errors)
     return values, errors, people
+
+
+def _hhmm(value: str) -> str | None:
+    try:
+        return time.fromisoformat(value.strip()).strftime("%H:%M") if value and value.strip() else ""
+    except ValueError:
+        return None
+
+
+def _day(value: str) -> date | str | None:
+    try:
+        return date.fromisoformat(value.strip()) if value and value.strip() else ""
+    except ValueError:
+        return None
+
+
+def _year_and_hours(form, values: dict, errors: dict) -> None:
+    """School hours and the school year, all optional."""
+    for key in ("day_from", "day_until"):
+        values[key] = _hhmm(form.get(key) or "")
+        if values[key] is None:
+            errors["hours"] = "Pick a valid time."
+    if bool(values.get("day_from")) != bool(values.get("day_until")) and "hours" not in errors:
+        errors["hours"] = "Pick when school starts and when it ends."
+    elif values.get("day_from") and values.get("day_until") and values["day_from"] >= values["day_until"]:
+        errors["hours"] = "School has to end after it starts."
+    for key in ("first_day", "last_day"):
+        values[key] = _day(form.get(key) or "")
+        if values[key] is None:
+            errors["year"] = "Pick a valid date."
+    if values.get("first_day") and values.get("last_day") and values["first_day"] > values["last_day"]:
+        errors["year"] = "The last day has to be after the first."
+
+
+def _apply_year_and_hours(cal: SchoolCalendar, values: dict) -> None:
+    cal.day_from, cal.day_until = values["day_from"] or "", values["day_until"] or ""
+    cal.first_day, cal.last_day = values["first_day"] or None, values["last_day"] or None
 
 
 def _load(request: Request, db: Session, cal: SchoolCalendar) -> None:
@@ -89,9 +145,11 @@ async def school_add(request: Request, parent: Member = Depends(require_parent),
     if errors:
         return _page(request, db, parent, values=values, errors=errors, status_code=400)
     cal = SchoolCalendar(household_id=parent.household_id, name=values["name"], url=values["url"], members=people)
+    _apply_year_and_hours(cal, values)
     db.add(cal)
     db.flush()
-    _load(request, db, cal)  # read it now, so the parent sees right away whether it worked
+    if cal.url:
+        _load(request, db, cal)  # read it now, so the parent sees right away whether it worked
     bump_version(db)
     db.commit()
     return redirect("/portal/school?notice=added")
@@ -118,10 +176,111 @@ async def school_kids(request: Request, cal_id: int, parent: Member = Depends(re
     return redirect("/portal/school?notice=saved")
 
 
+@router.post("/portal/school/{cal_id}/settings")
+async def school_settings(request: Request, cal_id: int, parent: Member = Depends(require_parent),
+                          db: Session = Depends(get_db)):
+    """Hours, the school year, and the calendar link (which may be left empty)."""
+    cal = _cal_or_404(db, cal_id)
+    form = await request.form()
+    values, errors = {}, {}
+    _year_and_hours(form, values, errors)
+    url = (form.get("url") or "").strip() if "url" in form else cal.url
+    if url and (not url.lower().startswith(("https://", "http://", "webcal://")) or len(url) > 500):
+        errors["url"] = "Paste the calendar's link. It starts with https:// or webcal://"
+    if errors:
+        return _page(request, db, parent, errors=errors, status_code=400)
+    _apply_year_and_hours(cal, values)
+    if url != cal.url:
+        cal.url = url
+        cal.days_off = []
+        cal.failed = False
+        if url:
+            _load(request, db, cal)
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/school?notice=saved")
+
+
+@router.post("/portal/school/{cal_id}/save")
+async def school_save(request: Request, cal_id: int, parent: Member = Depends(require_parent),
+                      db: Session = Depends(get_db)):
+    """The whole School page for one school: kids, hours, the year, the link, and the days
+    off picked by hand on the calendar (for everyone at the school, or one kid)."""
+    cal = _cal_or_404(db, cal_id)
+    form = await request.form()
+    values, errors = {}, {}
+    _year_and_hours(form, values, errors)
+    kids = {str(m.id): m for m in active_members(db) if not m.is_parent}
+    people = [kids[i] for i in form.getlist("member_ids") if i in kids]
+    if not people:
+        errors["member_ids"] = "Pick who goes to this school."
+    url = (form.get("url") or "").strip() if form.get("use_link") else ""
+    if url and (not url.lower().startswith(("https://", "http://", "webcal://")) or len(url) > 500):
+        errors["url"] = "Paste the calendar's link. It starts with https:// or webcal://"
+    elif form.get("use_link") and not url:
+        errors["url"] = "Paste the calendar's link, or turn the link off."
+    if errors:
+        return _page(request, db, parent, errors={**errors, "cal_id": cal.id}, status_code=400)
+    cal.members = people
+    _apply_year_and_hours(cal, values)
+
+    # Days off by hand: the calendar sends every day it shows (window) and the ticked ones,
+    # per kid ("off_3") and for everyone ("off_all").
+    window = sorted(d for d in (_day(v) for v in form.getlist("window")) if isinstance(d, date))
+    if window:
+        lo, hi = window[0], window[-1]
+        ids = {m.id for m in people}
+        keep = [p for p in cal.picked_off if not (lo <= p.day <= hi) or (p.member_id and p.member_id not in ids)]
+        reasons = {(p.member_id, p.day): p.reason for p in cal.picked_off}
+        for target in ["all"] + [str(i) for i in sorted(ids)]:
+            member_id = None if target == "all" else int(target)
+            for d in sorted({d for d in (_day(v) for v in form.getlist(f"off_{target}")) if isinstance(d, date)}):
+                if lo <= d <= hi:
+                    keep.append(SchoolPickedOff(day=d, member_id=member_id, reason=reasons.get((member_id, d), "")))
+        cal.picked_off = keep
+
+    if url != cal.url:
+        cal.url = url
+        cal.days_off = []
+        cal.failed = False
+        cal.fetched_at = None
+        if url:
+            _load(request, db, cal)
+    bump_version(db)
+    db.commit()
+    return redirect(f"/portal/school?notice=saved#school-{cal.id}")
+
+
+@router.post("/portal/school/{cal_id}/days-off")
+async def school_days_off(request: Request, cal_id: int, parent: Member = Depends(require_parent),
+                          db: Session = Depends(get_db)):
+    """Days off picked by hand: the days ticked become the days off (for the whole school, or
+    for one kid with member_id); days not ticked in the months shown are cleared."""
+    cal = _cal_or_404(db, cal_id)
+    form = await request.form()
+    kid_ids = {m.id for m in cal.members}
+    raw_member = form.get("member_id") or ""
+    member_id = int(raw_member) if raw_member.isdigit() and int(raw_member) in kid_ids else None
+    reason = (form.get("reason") or "").strip()[:120]
+    picked = {d for d in (_day(v) for v in form.getlist("dates")) if isinstance(d, date)}
+    shown = sorted(d for d in (_day(v) for v in form.getlist("shown")) if isinstance(d, date))
+    lo, hi = (shown[0], shown[-1]) if shown else (min(picked, default=None), max(picked, default=None))
+    keep = [p for p in cal.picked_off
+            if p.member_id != member_id or lo is None or not (lo <= p.day <= hi) or p.day in picked]
+    have = {p.day for p in keep if p.member_id == member_id}
+    keep += [SchoolPickedOff(day=d, member_id=member_id, reason=reason) for d in sorted(picked - have)]
+    cal.picked_off = keep
+    bump_version(db)
+    db.commit()
+    return redirect("/portal/school?notice=saved")
+
+
 @router.post("/portal/school/{cal_id}/refresh")
 def school_refresh(request: Request, cal_id: int, parent: Member = Depends(require_parent),
                    db: Session = Depends(get_db)):
-    _load(request, db, _cal_or_404(db, cal_id))
+    cal = _cal_or_404(db, cal_id)
+    if cal.url:
+        _load(request, db, cal)
     db.commit()
     return redirect("/portal/school?notice=refreshed")
 

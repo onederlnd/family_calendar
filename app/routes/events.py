@@ -4,6 +4,7 @@ Anyone in the family can add and edit events (no passcode), on the wall or a pho
 """
 
 from datetime import date, datetime, timedelta
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -18,6 +19,7 @@ from app.agenda import (
     parse_event_form,
     sunday_of,
 )
+from app.event_view import view_data
 from app.deps import get_db, is_wall, redirect, render, safe_next
 from app.kid_day import EVENT_ICONS, ICON_CHOICES, event_icon
 from app.models import Event, GoogleCalendar
@@ -101,6 +103,7 @@ def _form_page(request: Request, db: Session, event: Event | None, values: dict,
             "icons": [(i, ICON_WORDS.get(i, ())) for i in ICON_CHOICES],
             "auto_icon": event_icon(values.get("title", "")),
             "next": next_url,
+            "view_href": ((occ and occurrence_of(event, occ, tz)) or event).link(next_url) if event is not None else next_url,
             "idle_seconds": WALL_IDLE_SECONDS if is_wall(request) else 0,
         },
         status_code=status_code,
@@ -155,6 +158,34 @@ async def event_create(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/events/{event_id}")
+def event_view(request: Request, event_id: int, next: str | None = None, occ: str | None = None,
+               db: Session = Depends(get_db)):
+    """What tapping an event opens: the event to look at, with Edit, Copy and Delete."""
+    event = _event_or_404(db, event_id)
+    tz = _tz(db)
+    one = occurrence_of(event, occ, tz)
+    shown = one or event
+    next_url = safe_next(next)
+    tail = (f"occ={one.occ}&" if one else "") + "next=" + quote(next_url, safe="")
+    return render(
+        request,
+        "events/view.html",
+        {
+            "event": event,
+            "one": shown,
+            "occ": one.occ if one else None,
+            "info": view_data(shown, tz, datetime.now(tz)),
+            "who": [m for m in event.members if m.active],
+            "read_only": _read_only(event),
+            "next": next_url,
+            "edit_href": f"/events/{event.id}/edit?{tail}",
+            "copy_href": f"/events/{event.id}/copy?{tail}",
+            "idle_seconds": WALL_IDLE_SECONDS if is_wall(request) else 0,
+        },
+    )
+
+
+@router.get("/events/{event_id}/edit")
 def event_edit(request: Request, event_id: int, next: str | None = None, occ: str | None = None,
                db: Session = Depends(get_db)):
     event = _event_or_404(db, event_id)

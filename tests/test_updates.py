@@ -232,4 +232,4 @@ def test_new_event_form_knows_the_family_and_personal_calendars(client, settings
     # Editing an event never switches calendars on its own.
     client.post("/events/new", data={"title": "Picnic", "start_date": "2027-03-10", "start_time": "09:00",
                                      "end_date": "", "end_time": "", "calendar_id": "1", "next": "/"})
-    assert "data-auto-calendar" not in client.get("/events/1").text
+    assert "data-auto-calendar" not in client.get("/events/1/edit").text

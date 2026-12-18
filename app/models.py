@@ -691,7 +691,13 @@ class SchoolCalendar(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(60))
-    url: Mapped[str] = mapped_column(String(500))
+    url: Mapped[str] = mapped_column(String(500))  # "" for a school without a calendar link
+    # School hours ("08:10", "15:00"); empty when not set.
+    day_from: Mapped[str] = mapped_column(String(5), default="", server_default="")
+    day_until: Mapped[str] = mapped_column(String(5), default="", server_default="")
+    # The school year. Weekdays before the first day or after the last are days off (summer).
+    first_day: Mapped[date | None] = mapped_column(Date, default=None)
+    last_day: Mapped[date | None] = mapped_column(Date, default=None)
     fetched_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)  # last good load
     failed: Mapped[bool] = mapped_column(Boolean, default=False)  # the last try didn't load
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -702,6 +708,22 @@ class SchoolCalendar(Base):
     days_off: Mapped[list["SchoolDayOff"]] = relationship(
         cascade="all, delete-orphan", order_by=lambda: SchoolDayOff.day, passive_deletes=True
     )
+    # Days off a parent picked by hand; the calendar link never changes these.
+    picked_off: Mapped[list["SchoolPickedOff"]] = relationship(
+        cascade="all, delete-orphan", order_by=lambda: SchoolPickedOff.day, passive_deletes=True
+    )
+
+
+class SchoolPickedOff(Base):
+    """A day off a parent tapped by hand, for every kid at the school or just one."""
+
+    __tablename__ = "school_picked_off"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    calendar_id: Mapped[int] = mapped_column(ForeignKey("school_calendar.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    member_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"), default=None)
+    reason: Mapped[str] = mapped_column(String(120), default="")
 
 
 class SchoolDayOff(Base):
