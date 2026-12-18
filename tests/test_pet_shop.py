@@ -40,7 +40,7 @@ def test_buying_spends_stars_but_never_lowers_the_level(client, settings):
     assert sql(settings, "SELECT item, price, placed FROM pet_item") == [("plant", 3, 1)]  # straight into the room
     page = client.get("/pets/2?tab=shop&got=plant").text
     assert "&#11088; 7" in page and "Yours!" in page and "Level 2" in page
-    assert "Level 2" in card(client.get("/").text, "Sam")  # still level 2 everywhere
+    assert "Lv 2" in card(client.get("/").text, "Sam")  # still level 2 everywhere
 
 
 def test_what_cant_be_bought(client, settings):

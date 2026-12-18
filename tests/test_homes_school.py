@@ -67,6 +67,7 @@ def test_week_on_week_off_switches_at_the_handoff():
     assert before.home == "Mom's" and before.switch_at == at(switch_day, "17:00")
     assert after.home == "Dad's" and after.switch_at == at(switch_day + timedelta(days=7), "17:00")
     assert before.line(at(switch_day, "16:59")) == "At Mom's · Dad picks up at 5"
+    assert before.handoff(at(switch_day, "16:59")) == "Dad picks up at 5"  # the Today tile's note
     # Before the start date the pattern runs backwards too.
     assert where(p, at(MON - timedelta(days=3))).home == "Dad's"
 
@@ -161,7 +162,7 @@ def test_two_homes_form_and_card_line(client, settings):
     html = client.get("/").text
     sam = html.split('data-name="Sam"')[1].split("</a>")[0]
     kim = html.split('data-name="Kim"')[1].split("</a>")[0]
-    assert line in sam and "picks up" not in kim
+    assert line not in sam and "At Mom&#39;s</span>" in sam and "picks up" not in kim  # tile: just where
     assert line in client.get("/people/2").text
     assert "Right now: " + line in client.get("/portal/members/2").text
 

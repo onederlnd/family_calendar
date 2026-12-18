@@ -79,7 +79,14 @@ class Whereabouts:
         if self.switch_at is None:
             return f"At {self.home}"
         who = picker(self.next_home)
-        return f"At {self.home} · {who + ' picks up' if who else 'switches'} {when(self.switch_at, now)}"
+        return f"At {self.home} · {self.handoff(now)}"
+
+    def handoff(self, now: datetime) -> str | None:
+        """"Dad picks up at 5", "switches Fri 5 PM"; None with no switch coming up."""
+        if self.switch_at is None:
+            return None
+        who = picker(self.next_home)
+        return f"{who + ' picks up' if who else 'switches'} {when(self.switch_at, now)}"
 
 
 def picker(home: str | None) -> str | None:
@@ -141,3 +148,17 @@ def lines_for(db, members, now: datetime) -> dict[int, str]:
         if w:
             out[m.id] = w.line(now)
     return out
+
+
+def tile_lines_for(db, members, now: datetime) -> dict[int, tuple[str, str | None]]:
+    """{member_id: ("At Mom's", "Dad picks up at 5")} for the Today tiles: where they are, and
+    the handoff only when it's today."""
+    plans = {p.member_id: p for p in db.scalars(select(HomePlan).where(HomePlan.enabled.is_(True)))}
+    out = {}
+    for m in members:
+        w = where(plans.get(m.id), now)
+        if w:
+            today = w.switch_at is not None and w.switch_at.date() == now.date()
+            out[m.id] = (f"At {w.home}", w.handoff(now) if today else None)
+    return out
+

@@ -34,20 +34,24 @@
     {# Right: the next thing to do, a little line of their day, and one line of notes. #}
     {% set nu = c.next_up %}
     <div class="tile-body">
-      <div class="next-up{% if nu.title == 'All done' %} is-done{% endif %}">
+      <div class="next-up is-{{ nu.kind }}{% if nu.kind == 'done' and not c.game %} is-quiet{% endif %}">
         <span class="next-up-tag">Next up</span>
-        <span class="next-up-title">{% if nu.icon %}<span aria-hidden="true">{{ nu.icon }}</span> {% endif %}{{ nu.title }}</span>
+        <span class="next-up-title" title="{{ nu.title }}">{% if nu.icon %}<span aria-hidden="true">{{ nu.icon }}</span> {% endif %}{{ nu.title }}</span>
         {% if nu.sub %}<span class="next-up-sub">{{ nu.sub }}</span>{% endif %}
       </div>
       {% set dl = c.day_line %}
+      {% if dl.marks %}
       <div class="day-line" aria-hidden="true">
         <div class="day-line-track"><i class="day-line-done" style="width: {{ dl.now }}%"></i><i class="day-line-now" style="left: {{ dl.now }}%"></i>
           {% for mk in dl.marks %}<span class="day-line-mark{% if mk.past %} is-past{% endif %}" style="left: {{ mk.at }}%" title="{{ mk.label }}">{{ mk.icon }}</span>{% endfor %}
         </div>
         <div class="day-line-ticks"><span>7 AM</span><span>12</span><span>5</span><span>9 PM</span></div>
       </div>
+      {% endif %}
       {% set notes = [] %}
-      {% if c.chores_left %}{% set _ = notes.append("🧹 " ~ c.chores_left ~ (" chore left" if c.chores_left == 1 else " chores left")) %}
+      {% if c.handoff %}{% set _ = notes.append("🚗 " ~ c.handoff) %}{% endif %}
+      {% if c.chores_left and nu.kind == "chore" %}
+      {% elif c.chores_left %}{% set _ = notes.append("🧹 " ~ c.chores_left ~ (" chore left" if c.chores_left == 1 else " chores left")) %}
       {% elif c.chores %}{% set _ = notes.append("✓ Chores done") %}{% endif %}
       {% if c.birthday %}{% set _ = notes.append("🎂 Happy birthday!") %}{% endif %}
       {% if c.school %}{% set _ = notes.append("🏫 " ~ c.school) %}{% endif %}
@@ -59,7 +63,7 @@
     {% if p.kind %}
     <div class="pet-strip pet-line">
       {{ pet_picture(p.kind, p.level, m.color, 56, p.name ~ ", level " ~ p.level) }}
-      <span class="pet-name">{{ p.name }} <span class="pet-level">· Level {{ p.level }}</span></span>
+      <span class="pet-name">{{ p.name }} <span class="pet-level">· Lv {{ p.level }}</span></span>
     </div>
     {% elif c.game %}
     <div class="pet-strip pet-line is-egg"><span aria-hidden="true">&#129370;</span> Pick a pet</div>

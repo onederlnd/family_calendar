@@ -15,7 +15,7 @@ from app import stars as st
 from app.agenda import events_between, fmt_time, is_for, is_for_everyone, items_for_day
 from app.birthdays import is_birthday
 from app.chores import chores_for_day
-from app.homes import lines_for
+from app.homes import tile_lines_for
 from app.kid_day import event_icon
 from app.models import APPROVED, BEDTIME, DONE, MORNING, Event, Household, Member
 from app.routines import BUILT_IN_ICONS, PERIOD_NAMES, current_period, routine_by_key, routines_for
@@ -41,7 +41,7 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
     kids = [m for m in members if not m.is_parent]
     totals = st.totals(db) if game else {}
     today_stars = st.earned_today(db, now) if game else {}
-    homes = lines_for(db, members, now)
+    homes = tile_lines_for(db, members, now)
     off = days_off_between(db, today, today + timedelta(days=1))
 
     cards = []
@@ -58,7 +58,8 @@ def today_board(db: Session, household: Household, members: list[Member], now: d
             "chores_left": len(mine) - done,
             "birthday": is_birthday(m, today),
             "game": game and not m.is_parent,
-            "home": homes.get(m.id),  # "At Mom's · Dad picks up Fri 5 PM"
+            "home": homes.get(m.id, (None, None))[0],  # "At Mom's"
+            "handoff": homes.get(m.id, (None, None))[1],  # "Dad picks up at 5", on handoff days
             "school": card_line(m.id, today, off),  # "No school today"
         }
         day_routine, night_routine = morning.get(m.id), bedtime.get(m.id)
@@ -127,22 +128,22 @@ def _next_up_box(card: dict, open_sec: dict | None, now: datetime) -> dict:
     if routine and not open_sec["finished"]:
         step = next(s for s, done in routine["steps"] if not done)
         name = routine.get("name") or "Routine"
-        return {"icon": step.icon or routine.get("icon") or "", "title": step.title,
+        return {"kind": "step", "icon": step.icon or routine.get("icon") or "", "title": step.title,
                 "sub": f"{name} · {open_sec['done']} of {open_sec['total']} done"}
     timed = [i for i in card["coming"] if not i.whole_day]
     if timed:
         item = timed[0]
         start = item.event.starts_at.astimezone(now.tzinfo)
         sub = "Now" if start <= now else f"{item.label} · {countdown(start, now)}"
-        return {"icon": event_icon(item.event.title), "title": item.event.title, "sub": sub}
+        return {"kind": "event", "icon": event_icon(item.event.title), "title": item.event.title, "sub": sub}
     if card["todo"]:
         left = len(card["todo"])
-        return {"icon": "🧹", "title": card["todo"][0], "sub": f"Chores · {left} left"}
+        return {"kind": "chore", "icon": "🧹", "title": card["todo"][0], "sub": f"Chores · {left} left"}
     if card.get("next"):
         item = card["next"]["item"]
         when = card["next"]["when"] + ("" if item.whole_day else f" {item.label}")
-        return {"icon": event_icon(item.event.title), "title": item.event.title, "sub": when}
-    return {"icon": "✓", "title": "All done", "sub": "Nothing else today"}
+        return {"kind": "event", "icon": event_icon(item.event.title), "title": item.event.title, "sub": when}
+    return {"kind": "done", "icon": "✓", "title": "All done", "sub": ""}
 
 
 def _day_line(db: Session, card: dict, household: Household, now: datetime) -> dict:

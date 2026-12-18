@@ -238,3 +238,11 @@ def test_no_warnings_asked_for_outside_the_us(sky):
     client.post("/portal/weather", data={"place": "Utrecht|52.09|5.12", "units": "C"})
     assert client.get("/api/weather").json()["alerts"] == []
     assert not [r for r in fake.calls if r.url.host == "api.weather.gov"]
+
+
+def test_someone_with_nothing_on_gets_a_quiet_tile(client, settings):
+    setup(client)
+    daytime(settings)
+    alex = card(client.get("/").text, "Alex")
+    assert "next-up is-done is-quiet" in alex and "All done" in alex
+    assert 'class="day-line"' not in alex and "Nothing else today" not in alex  # no empty bar

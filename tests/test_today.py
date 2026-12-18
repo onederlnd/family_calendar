@@ -87,7 +87,7 @@ def test_kid_tile_sums_up_chores_and_stars_today(client, settings):
     sam = card(client.get("/").text, "Sam")
     assert "Next up" in sam and "Feed cat" in sam and "Chores · 2 left" in sam and "Make bed" not in sam
     assert "<form" not in sam and "<button" not in sam  # they check things off on their own page
-    assert "🧹 2 chores left · ⭐ 1 star today" in sam  # one line of notes
+    assert "⭐ 1 star today" in sam and "chores left" not in sam  # Next Up says it already
     # No pet yet: an egg line at the bottom
     assert "Pick a pet" in sam and sam.index("1 star today") < sam.index("pet-line is-egg")
     alex = card(client.get("/").text, "Alex")
@@ -100,7 +100,7 @@ def test_kid_with_a_pet_has_a_pet_line(client, settings):
     client.post("/pets/2", data={"kind": next(iter(PETS))})
     sam = card(client.get("/").text, "Sam")
     line = sam.split('class="pet-strip pet-line"')[1]
-    assert "Level 1" in line and "is-egg" not in sam
+    assert "Lv 1" in line and "is-egg" not in sam
 
 
 def test_finished_chores_say_so(client, settings):
@@ -109,7 +109,7 @@ def test_finished_chores_say_so(client, settings):
     add_chores(client, "Make bed", "Feed cat")
     client.post("/chores/1/done")
     sam = card(client.get("/").text, "Sam")
-    assert "1 chore left" in sam and "Feed cat" in sam
+    assert "Chores · 1 left" in sam and "Feed cat" in sam
     client.post("/chores/2/done")
     sam = card(client.get("/").text, "Sam")
     assert "Chores done" in sam and "chore left" not in sam and "Make bed" not in sam
@@ -153,17 +153,17 @@ def test_picking_a_pet_and_growing_it(client):
     client.post("/pets/2", data={"kind": "puppy"})
     client.post("/pets/2", data={"kind": "nonsense"})  # ignored
     sam = card(client.get("/").text, "Sam")
-    assert "Biscuit" in sam and "Level 1" in sam
+    assert "Biscuit" in sam and "Lv 1" in sam
     add_chores(client, "Big job", stars=10)
     client.post("/chores/1/done")
     sam = card(client.get("/").text, "Sam")
-    assert "Level 2" in sam
+    assert "Lv 2" in sam
     page = client.get("/pets/2").text
     assert "Biscuit" in page and "Level 2" in page and "pet-room" in page  # the room and shop (rewards: stars)
     client.post("/pets/2", data={"kind": "fish"})  # switching keeps the stars, takes the new pet's name
-    assert "Bubbles" in card(client.get("/").text, "Sam") and "Level 2" in card(client.get("/").text, "Sam")
+    assert "Bubbles" in card(client.get("/").text, "Sam") and "Lv 2" in card(client.get("/").text, "Sam")
     client.post("/chores/1/undo")  # undoing a chore takes its stars back
-    assert "Level 1" in card(client.get("/").text, "Sam")
+    assert "Lv 1" in card(client.get("/").text, "Sam")
 
 
 def test_no_pet_page_for_parents(client):
