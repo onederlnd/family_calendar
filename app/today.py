@@ -110,7 +110,7 @@ def _next_step(open_sec: dict | None, chores: list) -> str | None:
     for inst in chores:
         if inst.status == "todo":
             return inst.chore.title
-    return "All done!" if (routine and routine["steps"]) or chores else None
+    return "✓ Done" if (routine and routine["steps"]) or chores else None
 
 
 def _next_up(member: Member, ahead_days: list, today) -> dict | None:

@@ -23,7 +23,11 @@
     const change = () => {
       tiles.forEach((t) => t.classList.toggle("is-big", t === tile));
       board.classList.toggle("has-big", !!tile);
-      board.style.setProperty("--others", tiles.length - 1);
+      const others = tiles.length - 1;
+      // Three or more small tiles go two across (on a wide screen), like the mockup.
+      board.classList.toggle("minis-2", others >= 3);
+      board.style.setProperty("--others", others);
+      board.style.setProperty("--others-2", Math.ceil(others / 2));
       if (tile) tile.scrollTop = 0;
     };
     if (opts && opts.instant) change();

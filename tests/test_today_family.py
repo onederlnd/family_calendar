@@ -99,7 +99,7 @@ def test_each_tile_can_be_made_big_and_says_whats_next(client, settings):
     assert "tile-next" not in card(daytime_html, "Alex")  # nothing on for a grown-up with no chores
     assert "js/tiles.js" in daytime_html
     client.post("/routines/1/toggle", data={"member_id": "2", "period": "morning", "next": "/"})
-    assert '<span class="tile-next">All done!</span>' in card(client.get("/").text, "Sam")
+    assert '<span class="tile-next">✓ Done</span>' in card(client.get("/").text, "Sam")
 
 
 def test_the_big_tile_goes_back_after_a_minute():

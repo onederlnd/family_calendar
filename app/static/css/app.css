@@ -2544,7 +2544,7 @@ tr.dragging > * > * { visibility: hidden; }  /* the row's place shows as an empt
    A family column on the left (pluggable panels, today_panels/*.html), one card per person on
    the right. Each card and the Later Today list scroll on their own, with fades, no bars. */
 .today-layout {
-  display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(0, 2.15fr); grid-template-rows: minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(14rem, 0.8fr) minmax(0, 2.15fr); grid-template-rows: minmax(0, 1fr);
   gap: 0.9rem; min-height: 0;
 }
 /* When the panels are more than fits, the whole column scrolls (Later Today keeps a few rows). */
@@ -2710,16 +2710,40 @@ tr.dragging > * > * { visibility: hidden; }  /* the row's place shows as an empt
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
     grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); overflow: hidden;
   }
-  /* Shorter tiles in two or more rows: the face beside the name, smaller steps. */
-  .today-layout .tiles.multi-row .sticker-head {
-    display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.7rem; align-items: center;
-    text-align: left; padding-top: 0;
+  /* Each tile (the "Two Rows" design): a thick band of the person's color down the left, the
+     face, name and where they are in a narrow column, and the routine, chores and pet beside it. */
+  .today-layout .tiles > .sticker { border-top: 0; border-left: 7px solid var(--member-color); border-radius: 16px; }
+  .today-layout .tiles:not(.has-big) > .sticker {
+    display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); grid-template-rows: auto 1fr auto;
+    column-gap: 0.75rem; row-gap: 0.45rem; padding: 0.7rem 0.7rem 0.7rem 0.6rem;
   }
-  .today-layout .tiles.multi-row .sticker-head .face { grid-row: 1 / span 3; }
-  .today-layout .tiles.multi-row .sticker-head .face .avatar.lg { --size: 3.3rem; font-size: 1.45rem; }
-  .today-layout .tiles.multi-row .sticker-name { margin-top: 0; font-size: 1.3rem; }
-  .today-layout .tiles.multi-row .sticker-sub { text-align: left; }
-  .today-layout .tiles.multi-row .pet-strip .pet-pic { width: 2.6rem; }
+  .today-layout .tiles:not(.has-big) > .sticker > .sticker-head {
+    grid-column: 1; grid-row: 1 / -1; align-self: start; display: flex; flex-direction: column;
+    align-items: center; text-align: center; gap: 0.2rem; padding: 0.15rem 0 0;
+  }
+  .today-layout .tiles:not(.has-big) > .sticker > .tile-body { grid-column: 2; grid-row: 1 / 3; gap: 0.45rem; }
+  .today-layout .tiles:not(.has-big) > .sticker > .pet-strip { grid-column: 2; grid-row: 3; margin-top: 0; }
+  .today-layout .tiles:not(.has-big) .face .avatar.lg { --size: 3.7rem; font-size: 1.7rem; }
+  .today-layout .tiles:not(.has-big) .face-count { font-size: 0.72rem; min-width: 2rem; right: -0.45rem; }
+  .today-layout .tiles:not(.has-big) .sticker-name { font-size: 1.1rem; font-weight: 900; line-height: 1.05; margin-top: 0.15rem; }
+  .today-layout .tiles:not(.has-big) .sticker-sub { font-size: 0.75rem; line-height: 1.2; }
+  .today-layout .tiles:not(.has-big) .day-sec.is-open { padding: 0; }
+  .today-layout .tiles:not(.has-big) .day-sec-head { font-size: 0.82rem; font-weight: 900; color: var(--muted); }
+  .today-layout .tiles:not(.has-big) .chore-pill.icon-pill {
+    min-width: 2.4rem; min-height: 2.4rem; padding: 0; border-radius: 50%; font-size: 1.15rem;
+    background: color-mix(in srgb, var(--member-color) 14%, #fff); border: 0;
+  }
+  .today-layout .tiles:not(.has-big) .chore-pills { gap: 0.35rem; }
+  .today-layout .tiles:not(.has-big) .job { min-height: 2.4rem; border-radius: 11px; font-size: 0.92rem; }
+  .today-layout .tiles:not(.has-big) .today-chores-head { font-size: 0.82rem; }
+  /* The pet: one small line at the bottom of the right side. */
+  .today-layout .tiles:not(.has-big) .pet-strip { border-radius: 10px; box-shadow: none; background: #f6f1e9; }
+  .today-layout .tiles:not(.has-big) .pet-panel.pet-strip { padding: 0.2rem 0.55rem 0.2rem 0.3rem; gap: 0.4rem; }
+  .today-layout .tiles:not(.has-big) .pet-strip .pet-pic { width: 1.9rem; }
+  .today-layout .tiles:not(.has-big) .pet-strip :is(.pet-progress, .pet-next) { display: none; }
+  .today-layout .tiles:not(.has-big) .pet-strip .pet-name { font-size: 0.85rem; }
+  .today-layout .tiles:not(.has-big) .pet-egg-btn.pet-strip { min-height: 2.2rem; font-size: 0.85rem; justify-content: flex-start; padding: 0.2rem 0.6rem; }
+  .today-layout .tiles:not(.has-big) .pet-egg-btn.pet-strip > span[aria-hidden] { font-size: 1rem; }
 
   /* One tile big: it fills the left, full height; the rest stack down the right. */
   .today-layout .sticker-board.tiles.has-big {
@@ -2779,4 +2803,45 @@ tr.dragging > * > * { visibility: hidden; }  /* the row's place shows as an empt
   .is-big .tile-body { grid-template-columns: minmax(0, 1fr); }
   .is-big .tile-body > *, .is-big .tile-body > .day-sec.is-open { grid-column: 1; grid-row: auto; }
   .today-layout .sticker-board.tiles.has-big { grid-template-columns: minmax(0, 1fr) minmax(11rem, 13rem); }
+}
+/* One tile big (the "Spotlight + Minis" design): the big tile has its color band on top; the
+   others are small centered tiles, tinted at the top, with a "Next:" pill. */
+@media (min-width: 701px) and (min-height: 501px) {
+  .today-layout .tiles > .sticker.is-big { border-left: 0; border-top: 8px solid var(--member-color); }
+  .today-layout .has-big > .sticker:not(.is-big) {
+    border-left: 0; border-top: 0; align-items: stretch; justify-content: center; padding: 0.5rem;
+    background: linear-gradient(color-mix(in srgb, var(--member-color) 14%, #fff), #fff 70%);
+  }
+  .today-layout .has-big > .sticker:not(.is-big) .sticker-head {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.25rem;
+  }
+  .today-layout .has-big > .sticker:not(.is-big) .face .avatar.lg { --size: 3.3rem; font-size: 1.5rem; }
+  .today-layout .has-big > .sticker:not(.is-big) .sticker-name { font-size: 1.1rem; font-weight: 900; }
+  .has-big > .sticker:not(.is-big) .tile-next {
+    color: var(--ink); font-size: 0.8rem; font-weight: 800; padding: 0.1rem 0.65rem; max-width: 100%;
+    border-radius: 999px; background: #fff; border: 2px solid var(--member-color);
+  }
+  .has-big > .sticker:not(.is-big) .tile-next::before { content: "Next: "; }
+}
+@media (min-width: 1280px) and (min-height: 501px) {
+  .today-layout .sticker-board.tiles.has-big.minis-2 { grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); }
+  .has-big.minis-2 .is-big .tile-body { grid-template-columns: minmax(0, 1fr); }
+  .has-big.minis-2 .is-big .tile-body > *, .has-big.minis-2 .is-big .tile-body > .day-sec.is-open { grid-column: 1; grid-row: auto; }
+  .today-layout .has-big.minis-2 > .sticker:not(.is-big) { grid-column: auto; }
+}
+@media (min-width: 1280px) and (min-height: 501px) {
+  .today-layout .has-big.minis-2 > .sticker.is-big { grid-row: 1 / span var(--others-2, 1); }
+}
+/* Too narrow for the face column beside everything (tablets, 1024 wide): the face and name go
+   in a row across the top and the routine, chores and pet get the full width under it. */
+@media (min-width: 701px) and (max-width: 1279px) and (min-height: 501px) {
+  .today-layout .tiles:not(.has-big) > .sticker { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+  .today-layout .tiles:not(.has-big) > .sticker > .sticker-head {
+    grid-column: 1; grid-row: 1; display: grid; grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.6rem; align-items: center; text-align: left; padding: 0;
+  }
+  .today-layout .tiles:not(.has-big) > .sticker > .sticker-head > .face { grid-row: 1 / span 3; }
+  .today-layout .tiles:not(.has-big) .face .avatar.lg { --size: 2.9rem; font-size: 1.35rem; }
+  .today-layout .tiles:not(.has-big) > .sticker > .tile-body { grid-column: 1; grid-row: 2; }
+  .today-layout .tiles:not(.has-big) > .sticker > .pet-strip { grid-column: 1; grid-row: 3; }
 }
