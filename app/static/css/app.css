@@ -3073,3 +3073,18 @@ dialog.school-pop { text-align: center; }
 .fridge .ev-allday .ev-title, .fridge .ev-birthday .ev-title {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-weight: 800;
 }
+/* A Week event's picture and name stay on one line; a long name ends in "…". */
+.fridge .ev-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* The day's name and number stay on one line: a narrow day says "Wed" instead of "Wednesday". */
+.fridge .day { container-type: inline-size; }
+.fridge .day-head { gap: 0.5rem; }
+.fridge .day-full, .fridge .day-short { white-space: nowrap; }  /* the Today tag may drop below */
+.fridge .day-num { flex-shrink: 0; }
+@container (max-width: 13rem) {
+  .fridge .day-full { display: none; }
+  .fridge .day-short { display: inline; }
+}
+/* Kids' dots on a thin school line overlap a little, so the time gets the room. */
+.school-band.is-small { gap: 0.25rem; }
+.school-band.is-small .school-band-who { gap: 0; }
+.school-band.is-small .school-band-who .dot + .dot { margin-left: -2px; }
