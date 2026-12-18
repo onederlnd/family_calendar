@@ -3030,3 +3030,28 @@ label.off-day { cursor: pointer; }
 }
 .off-grid[hidden], .off-target[hidden] { display: none; }
 .fam-row.fam-school { cursor: default; }
+
+/* ---------- School notes on the Week, a day, a kid's page ---------- */
+.school-band {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; width: 100%;
+  font: inherit; font-size: 0.82rem; font-weight: 800; line-height: 1.2; text-align: left;
+  color: #6b4a00; border: 0; border-radius: 10px; padding: 0.35rem 0.55rem; min-height: 36px; cursor: pointer;
+  background: repeating-linear-gradient(45deg, #fef3c7 0 8px, #fde68a 8px 16px);
+  flex-shrink: 0;
+}
+.school-band.is-off { background: #fff3c4; box-shadow: inset 0 0 0 2px #fcd34d; }
+.school-band-text { overflow-wrap: break-word; }
+.school-band-who { display: flex; gap: 0.2rem; flex-shrink: 0; }
+.agenda .school-band, .day-schools .school-band { font-size: 0.95rem; min-height: 44px; padding: 0.5rem 0.8rem; }
+.day-schools { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.6rem; }
+dialog.school-pop { text-align: center; }
+.school-pop .btn { display: flex; justify-content: center; }
+.school-pop-pic {
+  width: 4.5rem; height: 4.5rem; margin: 0 auto 0.4rem; border-radius: 50%; display: grid; place-items: center;
+  font-size: 2.3rem; background: repeating-linear-gradient(45deg, #fef3c7 0 8px, #fde68a 8px 16px);
+}
+.school-pop h2 { margin: 0; font-size: 1.35rem; }
+.school-pop-hours { margin: 0.25rem 0 0; font-weight: 800; }
+.school-pop-year { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.school-pop-kids { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 0.9rem; margin: 0.9rem 0 1.1rem; }
+.school-pop-kid { display: flex; align-items: center; gap: 0.35rem; font-weight: 700; }

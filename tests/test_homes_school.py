@@ -282,12 +282,13 @@ def test_school_calendar_marks_days_off(settings):
 
         # The week marks the day for the kids who go there.
         week = client.get(f"/week?start={base.isoformat()}").text
-        assert week.count("No school: Sam") == 2  # the conference and the work day
-        assert "No school: Sam" not in client.get(f"/week?start={(base - timedelta(days=7)).isoformat()}").text
+        assert week.count("school-band is-off") == 2  # the conference and the work day
+        assert "school-band is-off" not in client.get(f"/week?start={(base - timedelta(days=7)).isoformat()}").text
 
         # Kim joins; the portal lists what's coming up.
         client.post("/portal/school/1/kids", data={"member_ids": ["2", "3"]})
-        assert "No school: Sam, Kim" in client.get(f"/week?start={base.isoformat()}").text
+        week = client.get(f"/week?start={base.isoformat()}").text
+        assert week.count("school-band is-off") == 2 and '🎉: Sam, Kim"' in week
         portal = client.get("/portal/school").text
         assert "Read " in portal and "Couldn" not in portal
         assert "🏫" in client.get("/portal").text

@@ -1,0 +1,30 @@
+{# School notes: a striped band on a school day, a yellow one on a weekday off. Tapping one opens
+   that school's pop-up (school_pops), so add school_pops once on any page that uses a band. #}
+{% from "_macros.html" import avatar %}
+
+{% macro school_band(note, faces=True) -%}
+<button type="button" class="school-band is-{{ note.kind }}" data-open-dialog="school-pop-{{ note.cal.id }}"
+        aria-label="{{ note.text }}: {{ note.members | map(attribute='name') | join(', ') }}">
+  <span class="school-band-text">{% if note.kind == "school" %}&#127979; {% endif %}{{ note.text }}</span>
+  {% if faces %}<span class="school-band-who">{% for m in note.members %}<span class="dot" style="--member-color: {{ m.color }}" title="{{ m.name }}"></span>{% endfor %}</span>{% endif %}
+</button>
+{%- endmacro %}
+
+{% macro school_pops(notes) -%}
+{% set seen = namespace(ids=[]) %}
+{% for day_notes in notes.values() %}{% for n in day_notes %}{% if n.cal.id not in seen.ids %}
+{% set seen.ids = seen.ids + [n.cal.id] %}
+{% set cal = n.cal %}
+<dialog class="pop pop-small school-pop" id="school-pop-{{ cal.id }}" aria-labelledby="school-pop-title-{{ cal.id }}">
+  <button type="button" class="pop-close" data-pop-close aria-label="Close">&times;</button>
+    <div class="school-pop-pic" aria-hidden="true">&#127979;</div>
+    <h2 id="school-pop-title-{{ cal.id }}">{{ cal.name }}</h2>
+    <p class="school-pop-hours">{% if cal.day_from and cal.day_until %}School {{ hours_text((cal.day_from, cal.day_until)) }}{% else %}School hours aren't set{% endif %}</p>
+    {% if cal.first_day and cal.last_day %}<p class="school-pop-year">School year {{ cal.first_day.strftime('%b') }} {{ cal.first_day.day }} – {{ cal.last_day.strftime('%b') }} {{ cal.last_day.day }}</p>{% endif %}
+    <div class="school-pop-kids">
+      {% for m in cal.members if m.active %}<span class="school-pop-kid">{{ avatar(m) }}<span>{{ m.name }}</span></span>{% endfor %}
+    </div>
+    <a class="btn" href="/portal/school#school-{{ cal.id }}">&#128274; Manage School</a>
+</dialog>
+{% endif %}{% endfor %}{% endfor %}
+{%- endmacro %}

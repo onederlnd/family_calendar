@@ -18,7 +18,7 @@ from app.homes import lines_for, picker, where
 from app.models import HomePlan, SavingsGoal
 from app.routines import current_period, routines_for
 from app.routes.chores import WALL_RETURN_SECONDS
-from app.school import card_line, days_off_between
+from app.school import card_line, days_off_between, school_hours, school_notes
 from app.services import active_members, get_active_member, get_household
 
 router = APIRouter()
@@ -53,13 +53,14 @@ def profile(request: Request, member_id: int, db: Session = Depends(get_db)):
             "members": active_members(db),
             "member": member,
             "agenda": agenda_for(db, member, today, AGENDA_DAYS, tz),
+            "schools": school_notes(db, today, today + timedelta(days=AGENDA_DAYS), [member]),
             "chores": mine,
             "routine": routine,
             "open_jobs": open_jobs,
             "balance": money,
             "goal": goal,
             "home_line": lines_for(db, [member], now).get(member.id),
-            "school_line": card_line(member.id, today, days_off_between(db, today, today + timedelta(days=1))),
+            "school_line": _school_line(db, member, today),
             "show_money": not member.is_parent or money != 0 or goal is not None,
             "to_approve": len(pending_approvals(db)) if member.is_parent else 0,
             "today": today,
@@ -68,6 +69,12 @@ def profile(request: Request, member_id: int, db: Session = Depends(get_db)):
             "idle_seconds": WALL_RETURN_SECONDS if is_wall(request) else 0,
         },
     )
+
+
+def _school_line(db: Session, member, today) -> str | None:
+    """ "School 8:10 to 3:00", "No School Today 🎉" or "No school tomorrow" for a person's header."""
+    off = days_off_between(db, today, today + timedelta(days=1))
+    return card_line(member.id, today, off, school_hours(db, today, off))
 
 
 def _kid_page(request: Request, db: Session, household, member, now: datetime):
@@ -113,7 +120,7 @@ def _kid_page(request: Request, db: Session, household, member, now: datetime):
             "pet_says": kid_day.pet_says(stops, pet["name"]),
             "week": kid_day.week_ahead(db, member, today, tz, off, switch),
             "home_line": lines_for(db, [member], now).get(member.id),
-            "school_line": card_line(member.id, today, off_all),
+            "school_line": _school_line(db, member, today),
             "show_money": member.rewards in ("money", "both"),
             "show_stars": household.stars_on and member.rewards in ("stars", "both"),
             "hat": shop.ITEMS.get(shop.worn(member, shop.HAT, shop.owned(db, member)) or ""),

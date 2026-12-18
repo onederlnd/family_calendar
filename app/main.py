@@ -21,6 +21,7 @@ from app.config import PROJECT_ROOT, Settings, get_settings
 from app.db import keep_private, make_engine, make_session_factory
 from app.guard import Guard
 from app.kid_day import icon_of
+from app.school import hours_text
 from app.deps import NEXT_COOKIE, PortalLocked, add_query, redirect
 from app.google.runner import SyncRunner
 from app.lists import summary as lists_summary
@@ -117,6 +118,7 @@ def create_app(
     templates.env.globals["static_url"] = static_url
     templates.env.globals["add_query"] = add_query
     templates.env.globals["icon_of"] = icon_of
+    templates.env.globals["hours_text"] = hours_text
     templates.env.filters["money"] = fmt_money
     templates.env.filters["coin"] = fmt_coin
     templates.env.globals["birthdays_on"] = lambda members, day: [m for m in members if is_birthday(m, day)]

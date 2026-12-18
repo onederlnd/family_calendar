@@ -25,6 +25,7 @@ from app.kid_day import EVENT_ICONS, ICON_CHOICES, event_icon
 from app.models import Event, GoogleCalendar
 from app.repeats import CHOICES, DAY_NAMES, add_exdate, describe, end_before, key_for, occurrence_of
 from app.services import active_members, bump_version, get_active_member, get_household
+from app.school import school_notes
 from app.timeutil import utcnow
 
 router = APIRouter()
@@ -453,6 +454,7 @@ def day_view(request: Request, day: str, db: Session = Depends(get_db)):
             "day": d,
             "is_today": d == today,
             "items": items_for_day(events, d, tz),
+            "schools": school_notes(db, d, d),
             "prev_day": d - timedelta(days=1),
             "next_day": d + timedelta(days=1),
             # Back to the normal wall if this day is in this week, else the week it's in.

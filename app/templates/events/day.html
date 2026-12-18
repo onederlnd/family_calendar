@@ -1,5 +1,6 @@
 {% extends "_page.html" %}
 {% from "_event_macros.html" import event_item %}
+{% from "_school_parts.html" import school_band, school_pops %}
 {% set back_href = week_link %}
 {% set back_label = "Week" %}
 {% block title %}{{ day.strftime('%A, %B') }} {{ day.day }}{% endblock %}
@@ -16,6 +17,12 @@
   <h1>{% if is_today %}Today · {% endif %}{{ day.strftime('%A, %B') }} {{ day.day }}</h1>
   <a class="btn primary" href="/events/new?day={{ day.isoformat() }}&next={{ here | urlencode }}">+ Add Event</a>
 </div>
+
+{% set schools = schools or {} %}
+{% if schools.get(day) %}
+<div class="day-schools">{% for n in schools[day] %}{{ school_band(n) }}{% endfor %}</div>
+{{ school_pops(schools) }}
+{% endif %}
 
 {% if items %}
 <div class="agenda">

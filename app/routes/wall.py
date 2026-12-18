@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.agenda import sunday_of, week_of, week_title
 from app.deps import get_db, is_https, is_wall, redirect, render
-from app.school import days_off_between
+from app.school import school_notes
 from app.security import DEVICE_COOKIE
 from app.services import active_members, get_household
 from app.today import today_board
@@ -67,13 +67,7 @@ def week_page(request: Request, start: str | None = None, db: Session = Depends(
     on_this_week = first == this_sunday
     here = "/week" if on_this_week else f"/week?start={first.isoformat()}"
     members = active_members(db)
-    off = days_off_between(db, first, first + timedelta(days=6))
-    no_school = {}  # {day: "Sam, Kim"}: kids with no school that day
-    for n in range(7):
-        day = first + timedelta(days=n)
-        names = [m.name for m in members if day in off.get(m.id, {})]
-        if names:
-            no_school[day] = ", ".join(names)
+    schools = school_notes(db, first, first + timedelta(days=6))
     return render(
         request,
         "wall.html",
@@ -81,7 +75,7 @@ def week_page(request: Request, start: str | None = None, db: Session = Depends(
             "household": household,
             "members": members,
             "days": week_of(first, tz, db),
-            "no_school": no_school,
+            "schools": schools,
             "week_title": week_title(first),
             "prev_start": (first - timedelta(days=7)).isoformat(),
             "next_start": (first + timedelta(days=7)).isoformat(),

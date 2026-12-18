@@ -11,6 +11,7 @@ from app.agenda import agenda_for, items_for_day, events_between, is_for, is_for
 from app.chores import chores_for_day
 from app.models import BEDTIME, MORNING, Household, Member
 from app.routines import current_period, custom_routines, routines_for
+from app.school import days_off_between, school_hours
 
 AFTER_SCHOOL = 15 * 60 + 30  # chores sit on the path after school (they have no time of their own)
 WEEK_AHEAD = 7
@@ -127,6 +128,15 @@ def path_for(db: Session, household: Household, member: Member, now: datetime) -
                           done=end <= now, now=start <= now < end, starts=start if start > now else None,
                           href=f"/events/{e.id}"))
 
+    # School, from the school's hours on Parents → School (not an event anyone typed in).
+    hours = school_hours(db, today, days_off_between(db, today, today)).get(member.id)
+    if hours:
+        begins, ends = _hhmm(hours[0]), _hhmm(hours[1])
+        start = now.replace(hour=begins // 60, minute=begins % 60, second=0, microsecond=0)
+        stops.append(Stop(kind="event", title="School", icon="🏫", minutes=begins, time=_clock(begins),
+                          sub=f"until {_clock(ends)}", done=minute_now >= ends, now=begins <= minute_now < ends,
+                          starts=start if start > now else None, extra={"school": True}))
+
     for inst in chores_for_day(db, today):
         if inst.member_id != member.id:
             continue
@@ -140,6 +150,9 @@ def path_for(db: Session, household: Household, member: Member, now: datetime) -
     for s in stops:
         if s.kind == "routine" and not s.done and s.routine and s.period == current_period(household, now, db):
             s.now = True
+            for other in stops:  # a routine running late outranks school as the thing to do now
+                if other.extra.get("school"):
+                    other.now = False
     if not any(s.now for s in stops):
         later = [s for s in stops if not s.done and (s.minutes >= minute_now or s.kind == "chore")]
         if later:

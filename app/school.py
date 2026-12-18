@@ -236,6 +236,41 @@ def school_hours(db: Session, day: date, off: dict[int, dict[date, str]]) -> dic
     return out
 
 
+def school_notes(db: Session, first: date, last: date, members: list[Member] | None = None) -> dict[date, list[dict]]:
+    """The school notes for each weekday from first to last, a school at a time:
+    {"kind": "school", "text": "School 8:10 to 3:00", "members": [...], "cal": cal} on a school
+    day, {"kind": "off", "text": "No School! Snow day 🎉", ...} on a weekday off. Weekends and
+    summer get none. `members` limits it to those people."""
+    wanted = {m.id for m in members} if members is not None else None
+    off = days_off_between(db, first, last)
+    out: dict[date, list[dict]] = {}
+    cals = list(db.scalars(select(SchoolCalendar).order_by(SchoolCalendar.id)))
+    d = first
+    while d <= last:
+        if d.weekday() < 5:
+            for cal in cals:
+                kids = [m for m in cal.members if m.active and (wanted is None or m.id in wanted)]
+                if not kids:
+                    continue
+                at = [m for m in kids if d not in off.get(m.id, {})]
+                if at:
+                    hours = (cal.day_from, cal.day_until) if cal.day_from and cal.day_until else None
+                    out.setdefault(d, []).append({
+                        "kind": "school", "cal": cal, "members": at, "hours": hours,
+                        "text": "School " + hours_text(hours) if hours else "School",
+                    })
+                reasons: dict[str, list[Member]] = {}
+                for m in kids:
+                    why = off.get(m.id, {}).get(d)
+                    if why is not None and why != SUMMER:
+                        reasons.setdefault(why, []).append(m)
+                for why, who in reasons.items():
+                    out.setdefault(d, []).append({"kind": "off", "cal": cal, "members": who, "hours": None,
+                                                  "why": why, "text": off_pill(why)})
+        d += timedelta(days=1)
+    return out
+
+
 def hours_text(hours: tuple[str, str]) -> str:
     """("08:10", "15:00") -> "8:10 to 3:00" (school hours need no AM and PM)."""
     def clock(hhmm: str) -> str:

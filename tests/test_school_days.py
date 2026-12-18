@@ -4,7 +4,11 @@ calendar link. Also the facts the event page shows."""
 from datetime import date, datetime, timedelta, timezone
 
 from app.event_view import countdown_text, maps_url, view_data, when_text
-from app.models import Event
+from sqlalchemy.orm import Session
+
+from app import kid_day
+from app.db import make_engine
+from app.models import Event, Household, Member
 from tests.test_homes_school import TZ, FakeSchool, at, board, rows, school_client, setup
 
 
@@ -60,7 +64,9 @@ def test_school_year_hand_picked_days_and_one_kid_off(settings):
         assert cards["Sam"]["school"] == cards["Kim"]["school"] == "No School Today 🎉"
         cards = board(settings, at(fri))
         assert cards["Kim"]["school"] == "No School Today 🎉" and cards["Sam"]["school_hours"] == ("08:10", "15:00")
-        assert "No school: Sam, Kim" in client.get(f"/week?start={(mon - timedelta(days=1)).isoformat()}").text
+        week = client.get(f"/week?start={(mon - timedelta(days=1)).isoformat()}").text
+        assert 'aria-label="No School! Fair day 🎉: Sam, Kim"' in week and 'aria-label="No School! 🎉: Kim"' in week
+        assert week.count("school-band is-school") == 2  # Wednesday, and Sam on Friday; summer gets none
 
         # Unticking a day in the months shown clears it.
         client.post("/portal/school/1/days-off", data={"dates": [], "shown": [mon.isoformat(), (mon + timedelta(days=30)).isoformat()]})
@@ -148,3 +154,29 @@ def test_off_pill_words():
     assert off_pill("Winter Break - No School") == "No School! 🎉"
     assert off_pill("") == "No School! 🎉"
     assert off_pill("Summer break") == "No School! Summer break 🎉"
+
+
+def test_school_shows_on_the_week_a_day_a_kid_and_the_sitter(settings):
+    mon = next_monday()
+    with school_client(settings, FakeSchool("unused")) as client:
+        setup(client)
+        add_plain_school(client, member_ids=["2", "3"])
+        client.post("/portal/school/1/days-off", data={"dates": [(mon + timedelta(days=1)).isoformat()],
+                                                       "reason": "Snow day"})
+        week = client.get(f"/week?start={(mon - timedelta(days=1)).isoformat()}").text
+        assert week.count("&#127979; School 8:10 to 3:00") == 4  # Mon, Wed, Thu, Fri; not the weekend
+        assert week.count(">No School! Snow day 🎉<") == 1
+        assert 'id="school-pop-1"' in week and "Manage School" in week and 'data-open-dialog="school-pop-1"' in week
+
+        day = client.get(f"/day/{mon.isoformat()}").text
+        assert "School 8:10 to 3:00" in day and "school-pop-1" in day
+        assert "school-band" not in client.get(f"/day/{(mon + timedelta(days=5)).isoformat()}").text  # Saturday
+
+        # Sam's own day has School on the path at its hours, and nothing on the snow day.
+        def path(now):
+            with Session(make_engine(settings.database_url)) as db:
+                h = db.query(Household).one()
+                return kid_day.path_for(db, h, db.get(Member, 2), now)
+        stop = next(s for s in path(at(mon, "09:00")) if s.title == "School")
+        assert stop.time == "8:10 AM" and stop.sub == "until 3 PM" and stop.icon == "🏫"
+        assert not any(s.title == "School" for s in path(at(mon + timedelta(days=1), "09:00")))

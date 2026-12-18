@@ -14,7 +14,7 @@ from app.homes import lines_for
 from app.house import contacts
 from app.models import BEDTIME, Sitter
 from app.routines import current_period, routines_for
-from app.school import card_line, days_off_between
+from app.school import card_line, days_off_between, school_hours
 from app.security import SESSION_COOKIE, get_active_session, try_passcode
 from app.services import active_members, get_household
 from app.sitters import SITTER_COOKIE, end_sitter_session, get_sitter_session, start_sitter_session, tonight_note, usable_sitters
@@ -47,6 +47,7 @@ def sitter_page(request: Request, db: Session = Depends(get_db)):
     period = current_period(h, now, db) or BEDTIME
     routines = routines_for(db, period, today, kids)
     off = days_off_between(db, today, today + timedelta(days=1))
+    hours = school_hours(db, today, off)
     events = items_for_day(events_between(db, today, today + timedelta(days=1), tz), today, tz)
     return render(
         request,
@@ -59,7 +60,7 @@ def sitter_page(request: Request, db: Session = Depends(get_db)):
             "contacts": contacts(db),
             "kids": kids,
             "homes": lines_for(db, kids, now),
-            "school": {k.id: card_line(k.id, today, off) for k in kids},
+            "school": {k.id: card_line(k.id, today, off, hours) for k in kids},
             "routines": routines,
             "events": events,
             "idle_seconds": idle * 60 if session else 0,

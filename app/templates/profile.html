@@ -2,6 +2,7 @@
 {% from "_macros.html" import avatar %}
 {% from "_chore_macros.html" import chore_card, routine_block %}
 {% from "_list_parts.html" import on_my_lists %}
+{% from "_school_parts.html" import school_band, school_pops %}
 {% from "_wall_parts.html" import wall_header, wall_nav, wall_scripts %}
 {% block title %}{{ member.name }} · {{ household.name }}{% endblock %}
 {% block body_class %}wall profile{% endblock %}
@@ -36,6 +37,7 @@
           {% if d.is_today %}Today{% elif d.is_tomorrow %}Tomorrow{% else %}{{ d.date.strftime('%A') }}{% endif %}
           <span>{{ d.date.strftime('%b') }} {{ d.date.day }}</span>
         </a>
+        {% for n in schools.get(d.date, []) %}{{ school_band(n, faces=False) }}{% endfor %}
         {% for item in d["items"] %}
         {% set e = item.event %}
         <a class="agenda-row{% if not e.members and not (e.calendar and e.calendar.member_id) %} family{% endif %}" href="{{ e.link(here) }}">
@@ -45,7 +47,7 @@
           {% elif e.members | length > 1 %}<span class="agenda-with">{% for m in e.members if m.id != member.id %}<span class="dot" style="--member-color: {{ m.color }}" title="{{ m.name }}"></span>{% endfor %}</span>{% endif %}
         </a>
         {% else %}
-        <p class="agenda-none">Nothing on today.</p>
+        {% if not schools.get(d.date) %}<p class="agenda-none">Nothing on today.</p>{% endif %}
         {% endfor %}
       </div>
       {% endfor %}
@@ -96,6 +98,7 @@
 </main>
 
 {{ wall_nav('', members) }}
+{{ school_pops(schools) }}
 {% endblock %}
 
 {% block scripts %}{{ wall_scripts() }}{% endblock %}
