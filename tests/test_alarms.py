@@ -198,6 +198,8 @@ def test_ringing_wall_and_kid_page_next(client, settings):
     state = client.get("/api/alarms").json()
     ring = state["ring"]
     assert state["circle"]["state"] == "ring" and ring["kind"] == "alarm" and ring["sound"] == "rooster"
+    assert "data-sound-locked" in ring["html"]  # "Tap Here to Turn On the Sound" while the browser keeps it quiet
+    assert "data-test-sound" in client.get("/alarms/panel").text
     assert "Wake up, Sam!" in ring["html"] and "Clover says" in ring["html"] and "Snooze 5 min" in ring["html"]
     assert client.get("/api/alarms").json()["ring"]["key"] == ring["key"]  # the same ring, not a new one
     # A snooze shows its time on the circle, and rings again as a new ring (the wall answered the first).

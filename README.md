@@ -163,6 +163,19 @@ weekends never do. Repeating events count only on their first date.
 - A morning routine step marked **School days only** ("Pack backpack") is skipped on weekends
   and on that kid's days off.
 
+## Alarms and quick timers
+
+The ⏰ circle next to the weather shows the next alarm, a running timer, or "Now!". Tap it for the
+list. Anyone can start a quick timer (5, 10 or 20 minutes); parents add alarms (behind the
+passcode) for School Days (from the school settings), every day, weekends, once, or picked days.
+Alarms ring on the wall screen only: the whole screen, with Snooze 5 min and I'm Up!.
+
+**Sound.** Browsers keep a page silent until it has been tapped, and again after every reload.
+Until then the wall shows "Tap to turn on sound 🔔". To make alarms ring on their own, open the
+browser's site settings for the calendar's address and set **Sound** to **Allow** (in Brave, also
+**Autoplay** to **Allow**). The Raspberry Pi's kiosk script already starts Chromium with sound
+allowed. "Test Sound" in the alarm list plays a short chime.
+
 ## House: trash night, guest Wi-Fi, babysitters
 
 Under **Parents → House**:

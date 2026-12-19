@@ -9,16 +9,21 @@
   const here = () => location.pathname + location.search;
 
   // ---------- Sounds ----------
+  // Browsers (Brave above all) keep a page silent until someone taps it, and a reload makes it
+  // silent again. So: start the sound engine on a tap, wake it again on every tap, and while it's
+  // locked say so ("Tap to turn on sound") instead of ringing silently.
   let ctx = null;
   function audio() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      ctx = new AC();
+      try { ctx = new AC(); } catch (e) { return null; }
+      ctx.addEventListener("statechange", soundChanged);
     }
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
     return ctx;
   }
+  const unlocked = () => !!ctx && ctx.state === "running";
   function tone(a, at, freq, len, type = "sine", vol = 0.25, to = null) {
     const o = a.createOscillator();
     const g = a.createGain();
@@ -62,31 +67,36 @@
     },
   };
   let loop = null;
+  let wanted = null; // the sound that should be playing ({name, once}), even while locked
   function play(name, once = false) {
     stopSound();
+    wanted = { name, once };
     const a = audio();
     if (!a) return;
     const go = () => {
+      if (!wanted) return;
+      // Locked: don't pile up notes that would all blare at once later; try again shortly.
+      if (a.state !== "running") { loop = setTimeout(go, 500); return; }
       const len = (SOUNDS[name] || SOUNDS.bells)(a, a.currentTime + 0.05);
-      if (!once) loop = setTimeout(go, len * 1000 + 600);
+      if (once) wanted = null;
+      else loop = setTimeout(go, len * 1000 + 600);
     };
     go();
   }
-  function stopSound() { clearTimeout(loop); loop = null; }
+  function stopSound() { clearTimeout(loop); loop = null; wanted = null; }
 
-  // "Tap to turn on sound": browsers keep a page quiet until it's been touched.
+  // "Tap to turn on sound": on the wall (where alarms ring) until the sound is on, and big on
+  // the ringing screen. Every tap or key wakes the sound.
   const note = document.getElementById("sound-note");
-  function soundReady() {
-    const a = audio();
-    return a && a.state === "running";
+  function soundChanged() {
+    const on = unlocked();
+    if (note && kiosk) note.hidden = on;
+    document.querySelectorAll("[data-sound-locked]").forEach((el) => { el.hidden = on; });
   }
-  if (kiosk && note) {
-    setTimeout(() => { if (!soundReady()) note.hidden = false; }, 800);
-    window.addEventListener("pointerdown", () => {
-      audio();
-      setTimeout(() => { if (soundReady()) note.hidden = true; }, 200);
-    }, { passive: true });
-  }
+  ["pointerdown", "touchend", "keydown", "click"].forEach((ev) =>
+    window.addEventListener(ev, () => { audio(); setTimeout(soundChanged, 150); }, { capture: true, passive: true }));
+  // Some browsers (an "Allow sound/autoplay" site setting, or the Pi's kiosk) let it start untouched.
+  setTimeout(() => { audio(); setTimeout(soundChanged, 300); }, 300);
 
   // ---------- Talking to the calendar ----------
   async function post(url, data = {}) {
@@ -138,6 +148,7 @@
     wall.hidden = false;
     document.body.dataset.ringing = "1";
     play(r.sound);
+    soundChanged();
     const left = r.until - Date.now();
     clearTimeout(wall._auto);
     wall._auto = setTimeout(() => hideRing(), Math.max(1000, left));
@@ -228,6 +239,7 @@
     const toggle = t.closest("[data-alarm-toggle]");
     const start = t.closest("[data-timer-start]");
     const stop = t.closest("[data-timer-stop]");
+    if (t.closest("[data-test-sound]")) { audio(); play("bells", true); setTimeout(soundChanged, 300); return; }
     if (add) return openForm("/portal/alarms/new");
     if (edit) return openForm(`/portal/alarms/${edit.dataset.alarmEdit}/edit`);
     try {

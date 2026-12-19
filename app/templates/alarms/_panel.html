@@ -17,6 +17,9 @@
 {% else %}
 <p class="al-empty">No alarms yet.{% if not parent %} A parent can add one.{% endif %}</p>
 {% endif %}
+<p class="al-locked hint" data-sound-locked hidden>&#128263; Sound is off until the screen is tapped. To make alarms ring
+  on their own, open this browser's site settings for this address and set <strong>Sound</strong> (and, in Brave,
+  <strong>Autoplay</strong>) to <strong>Allow</strong>.</p>
 {% if timers %}
 <ul class="al-timers">
   {% for x in timers %}
@@ -29,6 +32,7 @@
 <div class="al-quick">
   <span class="al-k">Quick Timer</span>
   {% for m in quick %}<button type="button" class="chip" data-timer-start="{{ m }}">&#9201; {{ m }} min</button>{% endfor %}
+  <button type="button" class="chip" data-test-sound>&#128264; Test Sound</button>
   <span class="al-sp"></span>
   <button type="button" class="btn primary al-add" data-alarm-add>{% if not parent %}<span aria-hidden="true">&#128274; </span>{% endif %}&#65291; Add Alarm</button>
 </div>

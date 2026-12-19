@@ -8,6 +8,7 @@
   <div class="ring-who">{% for m in r.alarm.members %}{{ avatar(m, "lg") }}{% endfor %}</div>
   {% endif %}
   {% if pet %}<div class="ring-pet">{{ pet }}</div>{% endif %}
+  <button type="button" class="ring-sound" data-sound-locked hidden>&#128276; Tap Here to Turn On the Sound</button>
   <div class="ring-btns">
     {% if r.kind == "alarm" %}
     <button type="button" class="btn ring-snooze" data-ring="snooze">&#128564; Snooze 5 min</button>
