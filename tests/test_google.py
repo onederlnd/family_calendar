@@ -80,8 +80,83 @@ def test_settings_page_explains_setup_when_not_configured(client):
     client.post("/setup", data={"household_name": "T", "name": "Alex", "color": GREEN,
                                 "passcode": "246810", "passcode_confirm": "246810"})
     page = client.get("/portal/google")
-    assert "Set Up Google Sign-In First" in page.text
+    assert "Set Up Google Sign-In" in page.text and 'action="/portal/google/client"' in page.text
     assert "http://localhost:8000/portal/google/callback" in page.text
+    assert ".env" not in page.text  # nothing to edit by hand
+
+
+# ---------- Setting up Google sign-in in the app ----------
+
+GOOD_ID, GOOD_SECRET = "555-abc.apps.googleusercontent.com", "GOCSPX-right"
+
+
+@pytest.fixture
+def bare(tmp_path, google):
+    """A family with Google sign-in not set up yet."""
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'test.db'}", household_name="Testers",
+                        timezone="America/New_York", google_sync_minutes=0)
+    google.client = (GOOD_ID, GOOD_SECRET)
+    with TestClient(create_app(settings, google_transport=google.transport())) as c:
+        c.post("/setup", data={"household_name": "Testers", "name": "Alex", "color": GREEN,
+                               "passcode": "246810", "passcode_confirm": "246810"})
+        yield c, settings
+
+
+def test_client_pasted_in_the_app_is_checked_saved_and_used(bare, google, tmp_path):
+    client, settings = bare
+    resp = client.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
+    assert resp.headers["location"] == "/portal/google?notice=not_configured"
+
+    # Plain-words problems before asking Google.
+    resp = client.post("/portal/google/client", data={"client_id": "GOCSPX-right", "client_secret": GOOD_ID})
+    assert resp.status_code == 400 and "doesn&#39;t look like a Client ID" in resp.text
+    resp = client.post("/portal/google/client", data={"client_id": GOOD_ID, "client_secret": GOOD_ID})
+    assert resp.status_code == 400 and "Client ID in the secret box" in resp.text
+    # Google says the pair is wrong.
+    resp = client.post("/portal/google/client", data={"client_id": GOOD_ID, "client_secret": "GOCSPX-wrong"})
+    assert resp.status_code == 400 and "recognize that Client ID and secret" in resp.text
+    assert GOOD_ID in resp.text and "GOCSPX-wrong" not in resp.text  # the secret isn't shown back
+
+    # Pasted with spaces, quotes and the .env name: still fine.
+    resp = client.post("/portal/google/client", follow_redirects=False,
+                       data={"client_id": f'  "{GOOD_ID}" ', "client_secret": f"FC_GOOGLE_CLIENT_SECRET={GOOD_SECRET}\n"})
+    assert resp.headers["location"] == "/portal/google?notice=client_saved"
+    assert settings.google_configured and settings.google_client_id == GOOD_ID
+    [(saved_id, secret_enc)] = rows(settings, "SELECT google_client_id, google_client_secret_enc FROM household")
+    assert saved_id == GOOD_ID and GOOD_SECRET not in secret_enc  # stored encrypted
+
+    page = client.get("/portal/google?notice=client_saved").text
+    assert "Google sign-in is set up" in page and "Connect with Google" in page
+    assert 'action="/portal/google/client"' not in page and "/portal/google/setup" in page
+    assert 'action="/portal/google/client"' in client.get("/portal/google/setup").text
+
+    assert connect(client).status_code == 200
+    assert rows(settings, "SELECT email FROM google_account") == [(PRIMARY,)]
+
+    # After a restart, with nothing in .env, it's still set up.
+    fresh = Settings(database_url=settings.database_url, household_name="Testers",
+                     timezone="America/New_York", google_sync_minutes=0)
+    with TestClient(create_app(fresh, google_transport=google.transport())):
+        assert fresh.google_configured and fresh.google_client_secret == GOOD_SECRET
+
+
+def test_connect_from_a_tailscale_link_comes_back_there(gclient, google):
+    tablet = TestClient(gclient.app, base_url="https://family-pc.tail1234.ts.net")
+    tablet.post("/portal/unlock/1", data={"passcode": "246810"})
+    page = tablet.get("/portal/google/setup").text
+    assert "http://localhost:8000/portal/google/callback" in page
+    assert "https://family-pc.tail1234.ts.net/portal/google/callback" in page  # both to add in Google
+
+    resp = tablet.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
+    query = parse_qs(urlparse(resp.headers["location"]).query)
+    assert query["redirect_uri"] == ["https://family-pc.tail1234.ts.net/portal/google/callback"]
+    assert tablet.get("/portal/google/callback", params={"state": query["state"][0], "code": "good-code"}).status_code == 200
+    assert google.redirects == ["https://family-pc.tail1234.ts.net/portal/google/callback"]
+
+    # On the computer itself it stays localhost.
+    resp = gclient.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
+    assert parse_qs(urlparse(resp.headers["location"]).query)["redirect_uri"] == [
+        "http://localhost:8000/portal/google/callback"]
 
 
 def test_connect_flow(gclient, gsettings, google):

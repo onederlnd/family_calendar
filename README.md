@@ -53,9 +53,9 @@ several people) means the family calendar; one person means their own calendar, 
 have one.
 
 Two-way sync with family members' Google calendars. Setup (about 10 minutes, once) is in
-[docs/google-setup.md](docs/google-setup.md). In short: create a Google OAuth client, put
-`FC_GOOGLE_CLIENT_ID` and `FC_GOOGLE_CLIENT_SECRET` in `.env`, then connect accounts under
-**Parents → Calendars**.
+**Parents → Calendars**, which walks you through it step by step: create a Google OAuth
+client, paste its ID and secret there (the app checks them with Google), then connect
+accounts. The long version is [docs/google-setup.md](docs/google-setup.md).
 
 - Syncs every 5 minutes and a few seconds after any change on the wall.
 - Choose which calendars show, whose they are (for colors), and where new events go.

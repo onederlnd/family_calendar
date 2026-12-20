@@ -25,6 +25,9 @@ class FakeGoogle:
         self.access_token = "access-1"
         self.refresh_token = "refresh-secret-1"
         self.revoked = False
+        # When set, only this client ID and secret pair is accepted (like Google's invalid_client).
+        self.client: tuple[str, str] | None = None
+        self.redirects: list[str] = []  # the redirect_uri of each sign-in code trade
         self.expire_sync_tokens = False
         self.clock: datetime | None = None  # set to control "updated" times
         self.requests: list[tuple[str, str]] = []
@@ -115,7 +118,10 @@ class FakeGoogle:
 
     def _token(self, form) -> httpx2.Response:
         grant = form.get("grant_type", [""])[0]
+        if self.client and (form.get("client_id", [""])[0], form.get("client_secret", [""])[0]) != self.client:
+            return httpx2.Response(401, json={"error": "invalid_client", "error_description": "Unauthorized"})
         if grant == "authorization_code":
+            self.redirects += form.get("redirect_uri", [])
             if form.get("code") != ["good-code"] or not form.get("code_verifier"):
                 return httpx2.Response(400, json={"error": "invalid_grant"})
             return httpx2.Response(200, json={"access_token": self.access_token, "expires_in": 3600,

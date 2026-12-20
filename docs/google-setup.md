@@ -3,6 +3,10 @@
 The app needs its own Google sign-in credentials (an "OAuth client") before anyone in the
 family can connect a Google account. You do this once, in about 10 minutes. It's free.
 
+**Easiest:** open **Parents → Calendars** in the app. It walks you through the same steps
+with links straight to each Google page and copy buttons for every value, and you paste the
+Client ID and secret right there (no `.env`, no restart). The steps below are the long version.
+
 > Google reorganizes its Cloud Console now and then, so menu names may differ slightly
 > from what's written here. The pieces you need are always the same: a project, the Google
 > Calendar API turned on, a consent screen, and a "Web application" OAuth client.
@@ -68,15 +72,23 @@ last one everything still syncs, but calendars can't be added or deleted from th
 
 ## 5. Give the app the credentials
 
-In the project folder, copy `.env.example` to `.env` (if you haven't already) and fill in:
+Paste the **Client ID** and **Client secret** in **Parents → Calendars** → **Save and Check**.
+The app asks Google right away whether they belong together, and keeps the secret encrypted.
+
+Or, instead, put them in `.env` in the project folder (copy `.env.example` to `.env` first)
+and restart the app:
 
 ```
 FC_GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
 FC_GOOGLE_CLIENT_SECRET=GOCSPX-...
 ```
 
-`.env` is ignored by Git, so the secret never goes to GitHub. Restart the app
-(`scripts/dev.sh`).
+Ones saved in the app win over `.env`.
+
+**Connecting from phones and tablets:** Google only accepts `http://localhost:8000` or an
+https address. With the Tailscale https link (docs/windows-setup.md), open Parents →
+Calendars → **Change or see the steps** from that link: it shows a second redirect URI to add
+in step 4. Then parents can connect from their own phones.
 
 ## 6. Connect accounts
 

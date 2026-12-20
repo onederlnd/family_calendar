@@ -23,6 +23,7 @@ from app.guard import Guard
 from app.kid_day import icon_of
 from app.school import hours_text
 from app.deps import NEXT_COOKIE, PortalLocked, add_query, redirect
+from app.google import client_setup
 from app.google.runner import SyncRunner
 from app.lists import summary as lists_summary
 from app.migrate import upgrade_database
@@ -96,6 +97,7 @@ def create_app(
             keep_private(Path(settings.database_url.removeprefix("sqlite:///")))
         with session_factory() as db:
             ensure_household(db, settings)
+            client_setup.apply_saved(settings, db)
         sync_runner.start()
         backup_runner.start()
         school_runner.start()

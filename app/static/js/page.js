@@ -507,3 +507,23 @@ document.querySelectorAll(".day-picks").forEach((picks) => {
     show();
   });
 })();
+
+// Copy buttons beside read-only values (Google sign-in setup). The clipboard needs a secure
+// page (localhost or https); elsewhere the value is selected, ready to copy by hand.
+(() => {
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-copy-btn]");
+    if (!btn) return;
+    const src = btn.parentElement.querySelector("[data-copy-src]");
+    const range = document.createRange();
+    range.selectNodeContents(src);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    let done = false;
+    try { await navigator.clipboard.writeText(src.textContent.trim()); done = true; } catch { done = document.execCommand?.("copy"); }
+    if (!done) return;
+    btn.textContent = "Copied ✓";
+    btn.classList.add("copied");
+    setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("copied"); }, 1600);
+  });
+})();

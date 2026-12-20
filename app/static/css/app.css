@@ -3191,3 +3191,20 @@ dialog.alarm-form-pop { width: min(68rem, calc(100vw - 2rem)); padding-bottom: 0
   background: var(--ink); color: #fff; font: inherit; font-weight: 800; box-shadow: var(--soft-shadow);
 }
 .sound-note[hidden] { display: none; }
+
+/* Google sign-in setup, step by step (portal/_google_setup.html) */
+.gs-steps { margin: 1rem 0 0; padding: 0; list-style: none; counter-reset: gs; display: grid; gap: 1rem; }
+.gs-steps > li { counter-increment: gs; position: relative; padding: 0.9rem 1rem 1rem 3.4rem; border-radius: 14px; background: var(--bg); }
+.gs-steps > li::before { content: counter(gs); position: absolute; left: 1rem; top: 0.9rem; width: 1.7rem; height: 1.7rem;
+  border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; display: grid; place-items: center; }
+.gs-steps h3 { margin: 0.1rem 0 0.3rem; font-size: 1.05rem; }
+.gs-steps p { margin: 0.3rem 0 0.6rem; }
+.gs-pair { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.gs-pair > span { min-width: 7.5rem; font-weight: 600; font-size: 0.92rem; }
+.gs-copy { display: inline-flex; gap: 0.4rem; flex: 1; min-width: min(100%, 18rem); }
+.gs-val { flex: 1; min-width: 0; font: 0.88rem ui-monospace, monospace; padding: 0.55rem 0.7rem; user-select: all;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff; overflow-wrap: anywhere; }
+.btn.small { padding: 0.35rem 0.8rem; font-size: 0.9rem; min-height: 0; }
+.gs-copy .btn.copied { background: var(--accent); color: #fff; }
+.gs-form { display: grid; gap: 0.8rem; max-width: 36rem; }
+.gs-form .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }

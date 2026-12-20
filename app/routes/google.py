@@ -4,6 +4,7 @@ delete calendars in Google."""
 import json
 import secrets
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -12,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.crypto import InvalidToken, fernet_for
 from app.deps import get_db, redirect, render, require_parent
-from app.google import oauth
+from app.google import client_setup, oauth
 from app.google.errors import GoogleError
 from app.google.sync import api_for, refresh_calendar_list, remove_calendar_events
 from app.models import Event, GoogleAccount, GoogleCalendar, Member
@@ -31,6 +32,8 @@ NOTICES = {
     "synced": ("Synced with Google.", "ok"),
     "sync_problem": ("Sync finished with problems. See the account below.", "error"),
     "not_configured": ("Google sign-in isn't set up yet. See the steps below.", "error"),
+    "client_saved": ("Google sign-in is set up. Now connect an account below.", "ok"),
+    "client_saved_offline": ("Saved. Google couldn't be reached to check it, so try connecting an account.", "ok"),
     "cal_added": ("Calendar added in Google. It's on the wall now.", "ok"),
     "cal_renamed": ("Calendar renamed.", "ok"),
     "cal_deleted": ("Calendar deleted from Google.", "ok"),
@@ -42,8 +45,24 @@ def _all_calendars(db: Session) -> list[GoogleCalendar]:
     return list(db.scalars(select(GoogleCalendar)))
 
 
+def _setup_context(request: Request, db: Session) -> dict:
+    """What the step-by-step Google sign-in setup shows."""
+    settings = request.app.state.settings
+    here = client_setup.base_url(settings, str(request.url))
+    uris = [oauth.redirect_uri(settings)]
+    if here != settings.public_url.rstrip("/"):
+        uris.append(oauth.redirect_uri(settings, here))
+    return {
+        "redirect_uris": uris,
+        "home_page": settings.public_url.rstrip("/"),
+        "here_works": here != settings.public_url.rstrip("/") or urlsplit(str(request.url)).hostname in client_setup.LOCAL_NAMES,
+        "from_env": client_setup.from_env(settings, db),
+        "client_id": settings.google_client_id,
+    }
+
+
 def _settings_page(request: Request, db: Session, parent: Member, notice=None, new_values=None, new_error=None,
-                   status_code=200):
+                   status_code=200, client_error=None, client_values=None, show_setup=False):
     settings = request.app.state.settings
     accounts = list(db.scalars(select(GoogleAccount).order_by(GoogleAccount.id)))
     return render(
@@ -55,6 +74,10 @@ def _settings_page(request: Request, db: Session, parent: Member, notice=None, n
             "notice": notice,
             "configured": settings.google_configured,
             "redirect_uri": oauth.redirect_uri(settings),
+            "setup": _setup_context(request, db),
+            "show_setup": show_setup or not settings.google_configured,
+            "client_error": client_error,
+            "client_values": client_values or {"client_id": "", "client_secret": ""},
             "accounts": accounts,
             "members": active_members(db),
             "can_manage": oauth.can_manage,
@@ -70,6 +93,35 @@ def google_settings(
     request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
 ):
     return _settings_page(request, db, parent, NOTICES.get(notice or ""))
+
+
+@router.get("/portal/google/setup")
+def google_setup(request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    """The step-by-step setup again, to change the client."""
+    return _settings_page(request, db, parent, show_setup=True)
+
+
+@router.post("/portal/google/client")
+def google_client(
+    request: Request,
+    client_id: str = Form(""),
+    client_secret: str = Form(""),
+    parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    client_id, client_secret = client_setup.clean(client_id), client_setup.clean(client_secret)
+    values = {"client_id": client_id, "client_secret": ""}
+    problem = client_setup.problem_with(client_id, client_secret)
+    if not problem:
+        problem = client_setup.check(request.app.state.google_http, client_id, client_secret,
+                                     oauth.redirect_uri(settings))
+    if problem and problem != "offline":
+        return _settings_page(request, db, parent, client_error=problem, client_values=values,
+                              show_setup=True, status_code=400)
+    client_setup.save(settings, db, client_id, client_secret)
+    request.app.state.sync.trigger()
+    return redirect("/portal/google?notice=" + ("client_saved_offline" if problem else "client_saved"))
 
 
 @router.post("/portal/google/connect")
@@ -96,8 +148,12 @@ def _sign_in(request: Request, member: Member | None, login_hint: str | None = N
 
     state = secrets.token_urlsafe(24)
     verifier, challenge = oauth.new_pkce()
-    payload = json.dumps({"state": state, "verifier": verifier, "member_id": member.id if member else None})
-    response = RedirectResponse(oauth.authorization_url(settings, state, challenge, login_hint), status_code=303)
+    # Google sends people back to the address they started from (a Tailscale https link works
+    # on phones and tablets too), as long as that address is in the client's redirect URIs.
+    back = oauth.redirect_uri(settings, client_setup.base_url(settings, str(request.url)))
+    payload = json.dumps({"state": state, "verifier": verifier, "member_id": member.id if member else None,
+                          "redirect": back})
+    response = RedirectResponse(oauth.authorization_url(settings, state, challenge, login_hint, back), status_code=303)
     # Lax (not Strict) so the browser sends it when Google sends the person back.
     # It's encrypted, so it can't be forged, and only an unlocked parent can get one.
     response.set_cookie(
@@ -151,7 +207,7 @@ def google_callback(
         return _finish(request, error="Google didn't send a sign-in code. Please try again.")
 
     try:
-        tokens = oauth.exchange_code(http, settings, code, payload["verifier"])
+        tokens = oauth.exchange_code(http, settings, code, payload["verifier"], payload.get("redirect"))
         refresh_token = tokens.get("refresh_token")
         if not refresh_token:
             return _finish(request, error="Google didn't grant ongoing access. Please try connecting again.")

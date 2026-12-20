@@ -108,6 +108,10 @@ class Household(Base):
     # if a parent wants. The room and playing stay open.
     shop_closed_bedtime: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
     shop_closed_school_mornings: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    # Google sign-in credentials pasted in Parents -> Google (app/google/client_setup.py), used
+    # instead of FC_GOOGLE_CLIENT_ID / _SECRET in .env. The secret is encrypted like the tokens.
+    google_client_id: Mapped[str | None] = mapped_column(String(200), default=None)
+    google_client_secret_enc: Mapped[str | None] = mapped_column(Text, default=None)
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 

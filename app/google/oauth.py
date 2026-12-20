@@ -35,8 +35,10 @@ def can_manage(scopes: str | None) -> bool:
     return MANAGE_SCOPE in (scopes or "").split()
 
 
-def redirect_uri(settings: Settings) -> str:
-    return settings.public_url.rstrip("/") + "/portal/google/callback"
+def redirect_uri(settings: Settings, base: str | None = None) -> str:
+    """Where Google sends people back to: base is the address sign-in started from
+    (client_setup.base_url), else public_url."""
+    return (base or settings.public_url).rstrip("/") + "/portal/google/callback"
 
 
 def new_pkce() -> tuple[str, str]:
@@ -46,10 +48,11 @@ def new_pkce() -> tuple[str, str]:
     return verifier, challenge
 
 
-def authorization_url(settings: Settings, state: str, challenge: str, login_hint: str | None = None) -> str:
+def authorization_url(settings: Settings, state: str, challenge: str, login_hint: str | None = None,
+                      redirect: str | None = None) -> str:
     params = {
         "client_id": settings.google_client_id,
-        "redirect_uri": redirect_uri(settings),
+        "redirect_uri": redirect or redirect_uri(settings),
         "response_type": "code",
         "scope": " ".join(SCOPES),
         "access_type": "offline",  # we need a refresh token to sync in the background
@@ -77,7 +80,8 @@ def _token_request(http: httpx2.Client, data: dict) -> dict:
     return body
 
 
-def exchange_code(http: httpx2.Client, settings: Settings, code: str, verifier: str) -> dict:
+def exchange_code(http: httpx2.Client, settings: Settings, code: str, verifier: str,
+                  redirect: str | None = None) -> dict:
     """Trade the code Google sent back for tokens. Returns the token response."""
     return _token_request(
         http,
@@ -85,7 +89,7 @@ def exchange_code(http: httpx2.Client, settings: Settings, code: str, verifier: 
             "code": code,
             "client_id": settings.google_client_id,
             "client_secret": settings.google_client_secret,
-            "redirect_uri": redirect_uri(settings),
+            "redirect_uri": redirect or redirect_uri(settings),
             "grant_type": "authorization_code",
             "code_verifier": verifier,
         },

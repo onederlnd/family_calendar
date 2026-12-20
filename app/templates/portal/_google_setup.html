@@ -1,0 +1,70 @@
+{# Step-by-step: make the app's own Google sign-in (an OAuth client) and paste it here. #}
+{% macro copy_field(value, label) %}
+<span class="gs-copy"><code class="gs-val" aria-label="{{ label }}" data-copy-src>{{ value }}</code>
+<button type="button" class="btn small" data-copy-btn>Copy</button></span>
+{% endmacro %}
+
+<section class="card gs" id="google-setup">
+  <h2>Set Up Google Sign-In</h2>
+  <p>Google wants each app to have its own sign-in. You make it once, free, in about 10 minutes.
+     Sign in to Google as a parent. Each step opens Google in a new tab; come back here after each one.</p>
+
+  <ol class="gs-steps">
+    <li>
+      <h3>Make a project</h3>
+      <p>Name it <b>Family Calendar</b> → <b>Create</b>.</p>
+      <a class="btn" href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Open Google ↗</a>
+    </li>
+    <li>
+      <h3>Turn on Google Calendar</h3>
+      <p>Check the new project is picked at the top, then <b>Enable</b>.</p>
+      <a class="btn" href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noopener">Open Google ↗</a>
+    </li>
+    <li>
+      <h3>Set up the sign-in screen</h3>
+      <p><b>Get started</b>. App name <b>Family Calendar</b>, your email, audience <b>External</b>,
+         your email again, agree → <b>Create</b>.</p>
+      <a class="btn" href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Open Google ↗</a>
+      <p>Then <b>Branding</b>: paste these two, leave the logo empty, <b>Save</b>.</p>
+      <p class="gs-pair"><span>Home page</span>{{ copy_field("https://github.com/onederlnd/family_calendar", "Application home page") }}</p>
+      <p class="gs-pair"><span>Privacy policy</span>{{ copy_field("https://github.com/onederlnd/family_calendar/blob/main/PRIVACY.md", "Privacy policy link") }}</p>
+      <p>Then <b>Audience → Publish app → Confirm</b>. Without this, Google disconnects everyone after 7 days.</p>
+    </li>
+    <li>
+      <h3>Make the sign-in</h3>
+      <a class="btn" href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noopener">Open Google ↗</a>
+      <p>Type <b>Web application</b>, name <b>Family Calendar</b>. Under <b>Authorized redirect URIs</b>,
+         <b>Add URI</b> and paste {% if setup.redirect_uris|length > 1 %}each of these{% else %}this{% endif %}:</p>
+      {% for uri in setup.redirect_uris %}
+      <p class="gs-pair">{{ copy_field(uri, "Redirect URI") }}</p>
+      {% endfor %}
+      {% if setup.redirect_uris|length > 1 %}
+      <p class="hint">The second one lets parents connect from their phones and tablets over Tailscale.</p>
+      {% endif %}
+      <p><b>Create</b>. Google shows a Client ID and a Client secret: keep that window open.</p>
+    </li>
+    <li>
+      <h3>Paste them here</h3>
+      <form method="post" action="/portal/google/client" class="gs-form" autocomplete="off">
+        <label class="field">
+          <span>Client ID</span>
+          <input type="text" name="client_id" value="{{ client_values.client_id }}" spellcheck="false"
+                 placeholder="1234567890-abc….apps.googleusercontent.com">
+        </label>
+        <label class="field">
+          <span>Client secret</span>
+          <input type="password" name="client_secret" value="" spellcheck="false" placeholder="GOCSPX-…">
+        </label>
+        {% if client_error %}<p class="field-error" role="alert">{{ client_error }}</p>{% endif %}
+        <div class="actions">
+          <button class="btn primary" type="submit">Save and Check</button>
+          {% if configured %}<a class="btn" href="/portal/google">Cancel</a>{% endif %}
+        </div>
+        <p class="hint">The app asks Google right away whether they match. The secret is stored encrypted.</p>
+      </form>
+    </li>
+  </ol>
+  {% if setup.from_env %}
+  <p class="hint">Now set in the <code>.env</code> file ({{ setup.client_id }}). Saving here replaces it.</p>
+  {% endif %}
+</section>

@@ -9,16 +9,8 @@
 </div>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
-{% if not configured %}
-<section class="card">
-  <h2>Set Up Google Sign-In First</h2>
-  <p>Before anyone can connect a Google account, this app needs its own Google sign-in
-     credentials. It takes about 10 minutes, once. The steps are in
-     <code>docs/google-setup.md</code> in the project folder.</p>
-  <p>When Google asks for a redirect URI, use:</p>
-  <p><code class="copy">{{ redirect_uri }}</code></p>
-  <p>Then put the client ID and secret in the <code>.env</code> file and restart the app.</p>
-</section>
+{% if show_setup %}
+{% include "portal/_google_setup.html" %}
 {% else %}
 
 <div class="pager" data-pager aria-label="Google Calendar sections">
@@ -140,8 +132,12 @@
     </label>
     <button class="btn primary" type="submit">Connect with Google</button>
   </form>
-  <p class="hint">Sign-in only works on a device where the app's address is
-     <code>{{ redirect_uri.rsplit('/portal', 1)[0] }}</code>. See docs/google-setup.md.</p>
+  {% if not setup.here_works %}
+  <p class="hint">Google only lets you connect from this computer (<code>{{ setup.home_page }}</code>)
+     or from the Tailscale https link, not from this address.</p>
+  {% endif %}
+  <p class="hint">Google sign-in for this app: {{ setup.client_id.split('-')[0] }}… ·
+     <a href="/portal/google/setup">Change or see the steps</a></p>
 </section>
 </div>
 {% endif %}
