@@ -43,6 +43,10 @@ and again by itself after a restart, or a few seconds after it ever stops. To ke
 after a restart without anyone signing in, set Windows to sign in by itself
 (search "netplwiz", or Settings → Accounts → Sign-in options).
 
+It's set up for the Windows account you run it in (the task is named after it, such as
+"Family Calendar (rdp)"), so no administrator is needed. Run it in the account that should
+keep the calendar running, and sign other accounts that run it out.
+
 - `scripts\windows-autostart.cmd status`: is it on, and is it running?
 - `scripts\windows-autostart.cmd restart`: restart it, such as after an update.
 - `scripts\windows-autostart.cmd remove`: turn it off and stop it; then `dev.cmd` works as before.
