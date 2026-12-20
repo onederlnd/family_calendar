@@ -15,6 +15,10 @@ def isolate_from_local_settings(monkeypatch):
     for name in list(os.environ):
         if name.startswith("FC_"):
             monkeypatch.delenv(name)
+    # Nor the Google sign-in built into the app (tests that want it set their own).
+    from app import google_client
+    monkeypatch.setattr(google_client, "CLIENT_ID", "")
+    monkeypatch.setattr(google_client, "CLIENT_SECRET", "")
 
 
 @pytest.fixture
