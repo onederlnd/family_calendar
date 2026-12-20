@@ -549,3 +549,83 @@ def test_google_refusing_shows_the_reason(gclient, gsettings, google):
     resp = gclient.post("/portal/google/calendars/new", data={"account_id": "1", "name": "Family"})
     assert resp.status_code == 400 and "Reconnect the account" in resp.text
     assert rows(gsettings, "SELECT count(*) FROM google_calendar") == [(1,)]
+
+
+# ---------- One-tap Connect (built-in client, fixed return page) ----------
+
+@pytest.mark.parametrize("base,ok", [
+    ("http://localhost:8000", True), ("http://192.168.1.50:8000", True), ("http://192.168.1.50:8000", True),
+    ("http://172.20.1.2:8000", True), ("https://family-pc.tail1234.ts.net", True), ("http://family-pc.local:8000", True),
+    ("http://127.0.0.1:8000", True),
+    ("https://evil.example.com", False), ("http://172.32.0.1", False), ("http://8.8.8.8", False),
+    ("javascript:alert(1)", False), ("https://family-pc.tail1234.ts.net/elsewhere", False),
+    ("http://192.168.1.50.evil.com", False), ("ftp://192.168.1.50", False),
+])
+def test_return_page_only_goes_home(base, ok):
+    from app.google.client_setup import return_ok
+    assert return_ok(base) is ok
+
+
+def test_return_page_checks_the_same_things():
+    from pathlib import Path
+    page = (Path(__file__).resolve().parents[1] / "docs" / "oauth" / "index.html").read_text()
+    for rule in ['"localhost"', "a === 10", "a === 192 && b === 168", "b >= 16 && b <= 31", r"/\.ts\.net$/",
+                 r"/\.local$/", '"/portal/google/callback?"', "location.replace"]:
+        assert rule in page, rule
+
+
+@pytest.fixture
+def one_tap(tmp_path, google, monkeypatch):
+    from app import google_client
+    monkeypatch.setattr(google_client, "CLIENT_ID", "builtin.apps.googleusercontent.com")
+    monkeypatch.setattr(google_client, "CLIENT_SECRET", "builtin-secret")
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'test.db'}", household_name="Testers",
+                        timezone="America/New_York", google_sync_minutes=0)
+    with TestClient(create_app(settings, google_transport=google.transport()),
+                    base_url="http://192.168.1.50:8000") as c:
+        c.post("/setup", data={"household_name": "Testers", "name": "Alex", "color": GREEN,
+                               "passcode": "246810", "passcode_confirm": "246810"})
+        yield c, settings
+
+
+def test_one_tap_connect_goes_through_the_return_page(one_tap, google):
+    import base64
+    from app import google_client
+    client, settings = one_tap
+    assert settings.google_use_relay and settings.google_client_id == "builtin.apps.googleusercontent.com"
+
+    page = client.get("/portal/google").text
+    assert "Connect with Google" in page and "isn't verified yet" in page
+    assert "redirect" not in page.lower() and ".env" not in page and "Set Up Google Sign-In" not in page
+
+    resp = client.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
+    query = parse_qs(urlparse(resp.headers["location"]).query)
+    assert query["redirect_uri"] == [google_client.RELAY_URL]
+    assert query["client_id"] == ["builtin.apps.googleusercontent.com"] and query["code_challenge_method"] == ["S256"]
+    nonce, where = query["state"][0].split(".", 1)
+    assert len(nonce) > 20 and base64.urlsafe_b64decode(where + "==").decode() == "http://192.168.1.50:8000"
+
+    # The return page forwards code and state here; the code is traded with the fixed address.
+    assert client.get("/portal/google/callback", params={"state": query["state"][0], "code": "good-code"}).status_code == 200
+    assert google.redirects == [google_client.RELAY_URL]
+    assert rows(settings, "SELECT email FROM google_account") == [(PRIMARY,)]
+
+    # A state with another address (or a made-up one) doesn't match the cookie.
+    resp = client.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
+    nonce = parse_qs(urlparse(resp.headers["location"]).query)["state"][0].split(".")[0]
+    forged = nonce + "." + base64.urlsafe_b64encode(b"http://192.168.1.51:8000").decode().rstrip("=")
+    assert "expired or didn" in client.get("/portal/google/callback", params={"state": forged, "code": "good-code"}).text
+
+
+def test_one_tap_refuses_addresses_the_return_page_wont_use(one_tap):
+    client, _ = one_tap
+    outside = TestClient(client.app, base_url="http://calendar.example.home")
+    outside.post("/portal/unlock/1", data={"passcode": "246810"})
+    resp = outside.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
+    assert resp.headers.get("location", "") in ("/portal/google?notice=relay_address", "")
+
+
+def test_own_client_in_env_keeps_the_old_way(gclient):
+    resp = gclient.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
+    assert parse_qs(urlparse(resp.headers["location"]).query)["redirect_uri"] == [
+        "http://localhost:8000/portal/google/callback"]

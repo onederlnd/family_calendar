@@ -3208,3 +3208,4 @@ dialog.alarm-form-pop { width: min(68rem, calc(100vw - 2rem)); padding-bottom: 0
 .gs-copy .btn.copied { background: var(--accent); color: #fff; }
 .gs-form { display: grid; gap: 0.8rem; max-width: 36rem; }
 .gs-form .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.big-connect { min-height: 60px; font-size: 1.15rem; padding: 0 1.8rem; }

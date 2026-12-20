@@ -130,14 +130,18 @@
         {% for m in members %}<option value="{{ m.id }}" {% if m.id == parent.id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
       </select>
     </label>
-    <button class="btn primary" type="submit">Connect with Google</button>
+    <button class="btn primary{% if setup.one_tap %} big-connect{% endif %}" type="submit">Connect with Google</button>
   </form>
+  {% if setup.one_tap %}
+  <p class="hint">Google may say the app isn't verified yet. Tap <b>Advanced</b>, then <b>Go to Family Calendar</b>.</p>
+  {% else %}
   {% if not setup.here_works %}
   <p class="hint">Google only lets you connect from this computer (<code>{{ setup.home_page }}</code>)
      or from the Tailscale https link, not from this address.</p>
   {% endif %}
   <p class="hint">Google sign-in for this app: {{ setup.client_id.split('-')[0] }}… ·
      <a href="/portal/google/setup">Change or see the steps</a></p>
+  {% endif %}
 </section>
 </div>
 {% endif %}

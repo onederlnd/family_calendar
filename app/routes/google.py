@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.crypto import InvalidToken, fernet_for
 from app.deps import get_db, redirect, render, require_parent
+from app import google_client as built_in_client
 from app.google import client_setup, oauth
 from app.google.errors import GoogleError
 from app.google.sync import api_for, refresh_calendar_list, remove_calendar_events
@@ -32,6 +33,8 @@ NOTICES = {
     "synced": ("Synced with Google.", "ok"),
     "sync_problem": ("Sync finished with problems. See the account below.", "error"),
     "not_configured": ("Google sign-in isn't set up yet. See the steps below.", "error"),
+    "relay_address": ("Google can only send you back to a home address (like 192.168.1.50 or a Tailscale name). "
+                      "Open the app by one of those and try again.", "error"),
     "client_saved": ("Google sign-in is set up. Now connect an account below.", "ok"),
     "client_saved_offline": ("Saved. Google couldn't be reached to check it, so try connecting an account.", "ok"),
     "cal_added": ("Calendar added in Google. It's on the wall now.", "ok"),
@@ -58,6 +61,8 @@ def _setup_context(request: Request, db: Session) -> dict:
         "here_works": here != settings.public_url.rstrip("/") or urlsplit(str(request.url)).hostname in client_setup.LOCAL_NAMES,
         "from_env": client_setup.from_env(settings, db),
         "client_id": settings.google_client_id,
+        "one_tap": settings.google_use_relay,
+        "built_in": client_setup.built_in(settings),
     }
 
 
@@ -148,9 +153,17 @@ def _sign_in(request: Request, member: Member | None, login_hint: str | None = N
 
     state = secrets.token_urlsafe(24)
     verifier, challenge = oauth.new_pkce()
-    # Google sends people back to the address they started from (a Tailscale https link works
-    # on phones and tablets too), as long as that address is in the client's redirect URIs.
-    back = oauth.redirect_uri(settings, client_setup.base_url(settings, str(request.url)))
+    if settings.google_use_relay:
+        # One-tap Connect: Google returns to the fixed page, which forwards to this address.
+        home = client_setup.here(str(request.url))
+        if not client_setup.return_ok(home):
+            return redirect("/portal/google?notice=relay_address")
+        state = client_setup.relay_state(state, home)
+        back = built_in_client.RELAY_URL
+    else:
+        # Google sends people back to the address they started from (a Tailscale https link
+        # works on phones and tablets too), as long as it's in the client's redirect URIs.
+        back = oauth.redirect_uri(settings, client_setup.base_url(settings, str(request.url)))
     payload = json.dumps({"state": state, "verifier": verifier, "member_id": member.id if member else None,
                           "redirect": back})
     response = RedirectResponse(oauth.authorization_url(settings, state, challenge, login_hint, back), status_code=303)

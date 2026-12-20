@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     # redirect URI registered with Google: {public_url}/portal/google/callback
     public_url: str = "http://localhost:8000"
     google_sync_minutes: int = 5  # 0 turns off background sync (tests)
+    # Send Google sign-in back through the fixed return page (app/google_client.py RELAY_URL).
+    # On by itself for the built-in client; set FC_GOOGLE_USE_RELAY=1 to use it with your own.
+    google_use_relay: bool = False
     # Other names this computer is reached by (comma-separated), beyond its own name, any
     # address like 192.168.1.20, *.local and Tailscale names. See app/guard.py.
     allowed_hosts: str = ""

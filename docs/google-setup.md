@@ -147,3 +147,24 @@ Google only allows plain `http://` redirect addresses for `localhost`. So:
   the app's access, or the app was left in Testing for 7 days. Connect the account again.
 - **Tokens:** Google tokens are stored encrypted in the database. The key is
   `data/secret.key`. If that file is lost, everyone just reconnects.
+
+## One-tap Connect (a sign-in built into the app)
+
+`app/google_client.py` has room for one Google sign-in built into the app. When it's filled
+in, families skip all of the above: Parents → Calendars shows just **Connect with Google**,
+from any device at home or over Tailscale. It's empty for now. To turn it on:
+
+1. Make the client as in steps 1–4, and under **Authorized redirect URIs** add
+   `https://onederlnd.github.io/family_calendar/oauth/`.
+2. Make sure the sign-in screen is **In production** (step 3), or connections end after 7 days.
+3. On GitHub: **Settings → Pages → Deploy from a branch → main, /docs**. The return page is
+   `docs/oauth/index.html`. It forwards the sign-in only to home addresses (localhost,
+   10.x, 192.168.x, 172.16–31.x, `.local`) and Tailscale names (`.ts.net`).
+4. Put the Client ID and secret in `app/google_client.py`.
+
+Keep in mind: the repository is public, so the secret would be too. Until Google reviews
+the app, it allows 100 people in total to connect, and shows the "isn't verified" screen.
+
+A Client ID and secret in `.env`, or pasted in Parents → Calendars, still win and keep the
+usual way back (`http://localhost:8000/...`). Set `FC_GOOGLE_USE_RELAY=1` to send your own
+client through the return page too (add the address in step 1 to it).
