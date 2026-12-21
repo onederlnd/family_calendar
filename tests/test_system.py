@@ -55,7 +55,8 @@ def test_app_page_shows_the_last_backup(client, settings, parent):
     make_backup(settings.database_url, backup_dir(settings), MANUAL, keep=5)
     client.post("/portal/unlock", data={"passcode": CODE})
     html = client.get("/portal/app", headers=HTML).text
-    assert "Last copy" in html and (" AM" in html or " PM" in html)
+    assert "Your Calendar Is Backed Up" in html and "Last backup Today at" in html
+    assert " AM" in html or " PM" in html
 
 
 def settings_db_dir(settings):
@@ -121,13 +122,15 @@ def test_nightly_schedule(tmp_path):
 
 
 def test_backups_page(client, settings, parent):
-    html = client.get("/portal/backups").text
-    assert "No backups yet" in html and "last 14" in html
+    assert client.get("/portal/backups", follow_redirects=False).headers["location"] == "/portal/app#backups"
+    html = client.get("/portal/app").text
+    assert "No Backup Yet" in html and "Keeps the last 14 nights" in html
     resp = client.post("/portal/backups/now", follow_redirects=False)
-    assert resp.headers["location"] == "/portal/backups?notice=backed_up"
+    assert resp.headers["location"] == "/portal/app?notice=backed_up#backups"
     (b,) = list_backups(backup_dir(settings))
-    html = client.get("/portal/backups").text
-    assert "Made by hand" in html and b.name in html
+    html = client.get("/portal/app?notice=backed_up").text
+    assert "Your Calendar Is Backed Up" in html and "Made by hand" in html and f"/portal/backups/{b.name}/restore" in html
+    assert "Go back to " in html and "Today's changes will be saved first" in html
     download = client.get(f"/portal/backups/{b.name}")
     assert download.status_code == 200 and download.content.startswith(b"SQLite format 3")
     assert client.get("/portal/backups/..%2Fsecret.key").status_code == 404
@@ -156,7 +159,7 @@ def test_screen_settings_default_off(client):
 def test_parent_sets_night_mode(client, parent):
     before = client.get("/api/version").json()["version"]
     resp = client.post("/portal/screen", data={"enabled": "1", "start": "22:00", "end": "06:00"}, follow_redirects=False)
-    assert resp.headers["location"] == "/portal/screen?notice=saved"
+    assert resp.headers["location"] == "/portal/app?notice=saved#screen"
     assert client.get("/api/screen").json()["night"] == {"enabled": True, "start": "22:00", "end": "06:00"}
     assert client.get("/api/version").json()["version"] > before  # the wall picks it up
     client.post("/portal/screen", data={"start": "22:00", "end": "06:00"})
@@ -217,3 +220,34 @@ def test_icons_and_manifest(client):
         resp = client.get(icon["src"])
         assert resp.status_code == 200, icon["src"]
     assert client.get("/static/icons/icon-512.png").content.startswith(b"\x89PNG")
+
+
+def test_app_page_panes_and_switches(client, settings, parent):
+    html = client.get("/portal/app").text
+    assert "Change My Passcode" in html and 'href="/portal/members/1"' in html
+    assert "Privacy Policy" in html and "Version " in html
+    for word in ("GitHub", "commit", "branch"):
+        assert word not in html
+    # The switches save as soon as they change.
+    assert html.count("data-autosubmit") >= 3
+    client.post("/portal/backups/usb", data={})
+    client.post("/portal/updates/overnight", data={"on": "1"})
+    with sqlite3.connect(settings.database_url.removeprefix("sqlite:///")) as con:
+        assert con.execute("SELECT backup_to_usb, auto_update FROM household").fetchall() == [(0, 1)]
+    # A bad night-mode time comes back on the App page, on the Wall Screen pane.
+    resp = client.post("/portal/screen", data={"enabled": "1", "start": "06:00", "end": "06:00"})
+    assert resp.status_code == 400 and "Pick a different time" in resp.text and 'id="screen"' in resp.text
+
+
+def test_parents_home_flags_an_old_backup(client, settings, parent):
+    import os
+    import time
+
+    assert "No backup for 2 days" not in client.get("/portal").text  # a new calendar: first backup tonight
+    path = make_backup(settings.database_url, backup_dir(settings), MANUAL, keep=5)
+    old = time.time() - 3 * 86400
+    stamp = time.strftime("%Y-%m-%d-%H%M%S", time.localtime(old))
+    os.rename(path, path.with_name(f"family-{stamp}-manual.db"))
+    html = client.get("/portal").text
+    assert "No backup for 2 days" in html
+    assert "No Backup for 2 Days" in client.get("/portal/app").text

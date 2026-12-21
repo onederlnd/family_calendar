@@ -61,13 +61,13 @@ def test_restore_a_backup_saves_today_first(client, settings, parent):
     version = rows(settings, "SELECT data_version FROM household")[0][0]
 
     resp = client.post(f"/portal/backups/{old.name}/restore", follow_redirects=False)
-    assert resp.headers["location"] == "/portal/backups?notice=restored"
+    assert resp.headers["location"] == "/portal/app?notice=restored#backups"
     assert names(settings) == ["Alex", "Sam"]
     assert rows(settings, "SELECT data_version FROM household")[0][0] != version  # the walls reload
     [safety] = [b for b in list_backups(backup_dir(settings)) if b.kind == BEFORE_RESTORE]
     with sqlite3.connect(safety.path) as conn:
         assert [r[0] for r in conn.execute("SELECT name FROM member ORDER BY id")] == ["Alex", "Sam", "Kim"]
-    assert "Restored." in client.get("/portal/backups?notice=restored").text
+    assert "Restored." in client.get("/portal/app?notice=restored").text
     assert "Before a restore" in client.get("/portal/backups").text
     assert client.get("/").status_code == 200 and client.get("/portal").status_code == 200  # the app still works on the restored data
 
@@ -228,7 +228,7 @@ def test_usb_drives_never_fails(monkeypatch):
 class FakeUpdater:
     def __init__(self, can):
         self.can, self.installs = can, 0
-        self.state, self.message, self.last_check = "idle", "", None
+        self.state, self.message, self.last_check, self.last_checked = "idle", "", None, None
 
     def check(self):
         return type("C", (), {"can_update": self.can})()

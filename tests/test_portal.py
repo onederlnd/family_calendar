@@ -301,8 +301,9 @@ def test_new_portal_pages(client, settings):
         assert client.get(href).status_code == 200, href
     assert "Add Kid" in client.get("/portal/family").text
     app_page = client.get("/portal/app").text
-    assert 'href="/portal/updates"' in app_page and 'href="/portal/backups"' in app_page
-    assert 'href="/portal/weather"' in client.get("/portal/screen").text
+    for pane in ('id="updates"', 'id="backups"', 'id="screen"', 'id="passcode"', 'id="about"'):
+        assert pane in app_page, pane
+    assert 'href="/portal/weather"' in app_page and "Night Mode" in app_page
     client.post("/portal/lock")
     for href in ["/portal/family", "/portal/app"]:
         assert client.get(href, follow_redirects=False).headers["location"].startswith("/portal/unlock")

@@ -152,6 +152,7 @@ class Updater:
         self.state = "idle"  # idle | running | done | failed
         self.message = ""
         self.last_check: CheckResult | None = None
+        self.last_checked: datetime | None = None  # when it last asked (this computer's time)
 
     # ---------- git (never named to a parent) ----------
 
@@ -218,6 +219,7 @@ class Updater:
         except UpdateError:
             raise UpdateError("Couldn't reach the update server. Check the internet connection and try again.")
         result = self._check_main() if self.channel == MAIN else self._check_releases()
+        self.last_checked = datetime.now()
 
         branch = self._git("rev-parse", "--abbrev-ref", "HEAD")
         changed = changed_files(self._git("status", "--porcelain", "-z", "--untracked-files=no", strip=False))

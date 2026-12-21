@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.backup import backup_dir, list_backups
+from app.backup import status as backup_status
 from app.house import upcoming
 from app.chores import balances, fmt_money, pending_approvals
 from app.models import Alarm, Chore, FamilyList, GoogleAccount, GoogleCalendar, RoutineStep, SchoolCalendar, SchoolDayOff, Store
@@ -77,6 +78,10 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
         app_line = f"Last backup {when}"
     else:
         app_line = "Backups and updates"
+    # A new calendar makes its first backup tonight, so only an old backup is worth a badge.
+    stale = bool(backups) and backup_status(settings, usb_on=False)["stale"]
+    if stale:
+        app_line = "No backup for 2 days"
 
     soon = upcoming(db, local_today)
     if soon:
@@ -124,5 +129,5 @@ def tiles(db: Session, settings, approvals: int) -> list[dict]:
                              plural(stores, "store") if stores else "add stores for aisles"])},
         {"href": "/portal/house", "icon": "🏠", "name": "House", "line": house_line},
         {"href": "/portal/screen", "icon": "🖼️", "name": "Wall Screen", "line": " · ".join(screen)},
-        {"href": "/portal/app", "icon": "⚙️", "name": "App", "line": app_line},
+        {"href": "/portal/app", "icon": "⚙️", "name": "App", "line": app_line, "warn": stale, "badge": "!" if stale else 0},
     ]

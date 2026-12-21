@@ -3209,3 +3209,35 @@ dialog.alarm-form-pop { width: min(68rem, calc(100vw - 2rem)); padding-bottom: 0
 .gs-form { display: grid; gap: 0.8rem; max-width: 36rem; }
 .gs-form .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 .big-connect { min-height: 60px; font-size: 1.15rem; padding: 0 1.8rem; }
+
+/* ---------- Parents -> App: Updates, Backups, Wall Screen, Passcode, About ---------- */
+.appx h2 { margin: 0; }
+.appx-status { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.1rem; border-radius: 18px; background: var(--accent-soft); margin-bottom: 1rem; }
+.appx-status.is-new { background: #eef6f1; }
+.appx-status.is-warn { background: #fff5d6; }
+.appx-status.is-busy { background: #f3efe7; }
+.appx-round { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; font-weight: 900; background: #fff; color: var(--accent); box-shadow: var(--soft-shadow); }
+.appx-status.is-ok .appx-round { background: var(--accent); color: #fff; }
+.appx-status-text { flex: 1 1 auto; min-width: 0; }
+.appx-status-text h2 { font-size: 1.2rem; }
+.appx-status-text p { margin: 0.15rem 0 0; }
+.appx-status form { flex: none; }
+.appx-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: 1rem; }
+.appx-card { border: 1px solid var(--line); border-radius: 18px; padding: 0.9rem 1rem; }
+.appx-card h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+.appx-notes { list-style: none; margin: 0; padding: 0; }
+.appx-notes li { padding: 0.45rem 0; border-top: 1px solid var(--line); }
+.appx-notes li:first-child { border-top: 0; }
+.appx-row { display: flex; align-items: center; gap: 0.75rem; min-height: 56px; padding: 0.35rem 0; border-top: 1px solid var(--line); margin: 0; }
+.appx-card h3 + .appx-row, .appx h2 + .appx-row { border-top: 0; }
+.appx-row-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.appx-row-text .hint-line { margin: 0; }
+.appx-row .btn { min-height: 48px; flex: none; }
+a.appx-row.appx-link { color: inherit; text-decoration: none; }
+.appx-switch { display: flex; align-items: center; min-height: 56px; cursor: pointer; flex: none; }
+.appx-file { position: relative; overflow: hidden; cursor: pointer; }
+.appx-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+@media (max-width: 700px) {
+  .appx-status { flex-wrap: wrap; }
+  .appx-status form, .appx-status form .btn { width: 100%; }
+}

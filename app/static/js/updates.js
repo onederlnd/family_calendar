@@ -9,10 +9,10 @@
       if (r.ok) {
         const s = await r.json();
         if (s.state !== "running" && s.state !== "restarting") return location.reload();
-        msg.textContent = s.message;
+        msg.textContent = s.state === "restarting" ? "Back in a minute." : s.message;
       }
     } catch (e) {
-      msg.textContent = "Restarting…";
+      msg.textContent = "Restarting… back in a minute.";
     }
     setTimeout(poll, 2000);
   }

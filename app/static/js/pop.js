@@ -117,7 +117,7 @@
     if (!message) return;
     if (form.dataset.confirmed) { delete form.dataset.confirmed; return; }
     e.preventDefault();
-    ask(message, yesWord(message)).then((ok) => {
+    ask(message, form.dataset.confirmYes || yesWord(message)).then((ok) => {
       if (!ok) return;
       form.dataset.confirmed = "1";
       form.requestSubmit(btn || undefined);

@@ -2,7 +2,7 @@
 
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -10,7 +10,18 @@ from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 
 from app import backup as backups_mod
-from app.backup import MANUAL, RestoreError, backup_dir, find_backup, list_backups, make_backup
+from app.agenda import fmt_time
+from app.backup import (
+    BEFORE_RESTORE,
+    BEFORE_UPGRADE,
+    MANUAL,
+    NIGHTLY,
+    RestoreError,
+    backup_dir,
+    find_backup,
+    list_backups,
+    make_backup,
+)
 from app.deps import get_db, redirect, render, require_parent
 from app.models import Member
 from app.services import bump_version, get_household
@@ -42,14 +53,80 @@ def screen_settings(db: Session = Depends(get_db)):
             "star_sound": h.stars_on and h.star_sound}
 
 
-@router.get("/portal/screen")
-def screen_page(
-    request: Request, notice: str | None = None, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
-):
+# ---------- Parents -> App: Updates, Backups, Wall Screen, Passcode, About ----------
+
+
+KIND_WORDS = {NIGHTLY: "Nightly", MANUAL: "Made by hand", BEFORE_UPGRADE: "Before an update",
+              BEFORE_RESTORE: "Before a restore"}
+PRIVACY_URL = "https://onederlnd.github.io/family_calendar/privacy/"
+
+
+def day_words(when: datetime) -> str:
+    """"Sun, Dec 20" (no platform-specific strftime flags: Windows rejects them)."""
+    return f"{when.strftime('%a, %b')} {when.day}"
+
+
+def when_words(when: datetime | None) -> str:
+    if when is None:
+        return "Never"
+    today = datetime.now().date()
+    day = "Today" if when.date() == today else "Yesterday" if when.date() == today - timedelta(days=1) \
+        else day_words(when)
+    return f"{day} at {fmt_time(when)}"
+
+
+def _app_page(request: Request, parent: Member, db: Session, notice=None, screen_values=None,
+              screen_errors=None, restore_error: str | None = None, status_code: int = 200):
+    settings = request.app.state.settings
+    updater = request.app.state.updater
     h = get_household(db)
-    values = {"enabled": h.night_enabled, "start": h.night_start, "end": h.night_end}
-    return render(request, "portal/screen.html",
-                  _ctx(request, parent, household=h, values=values, errors={}, notice=NOTICES.get(notice or "")))
+    folder = backup_dir(settings)
+    backups = list_backups(folder)
+    status = backups_mod.status(settings, usb_on=h.backup_to_usb)
+    last = next((b for b in backups if b.kind in (NIGHTLY, MANUAL)), None)
+    check = updater.last_check
+    current = updater.current()
+    newest = check.newest if check and check.newer else None
+    showing = newest or current  # What's New: the new version's notes, or this one's
+    return render(request, "portal/app.html", _ctx(
+        request, parent, household=h, notice=notice,
+        updater=updater, check=check, current=current, newest=newest, showing=showing,
+        last_checked=when_words(updater.last_checked),
+        status=status, last=last, last_words=when_words(last.created) if last else None,
+        usb_last_words=when_words(datetime.fromisoformat(status["usb_last"])) if status["usb_last"] else None,
+        recent=[{"b": b, "kind": KIND_WORDS.get(b.kind, ""), "day": day_words(b.created),
+                 "time": fmt_time(b.created)} for b in backups[:10]],
+        keep=settings.backup_keep, hour=settings.backup_hour, restore_error=restore_error,
+        screen_values=screen_values or {"enabled": h.night_enabled, "start": h.night_start, "end": h.night_end},
+        screen_errors=screen_errors or {}, privacy_url=PRIVACY_URL,
+    ), status_code)
+
+
+@router.get("/portal/app")
+def app_page(request: Request, notice: str | None = None, parent: Member = Depends(require_parent),
+             db: Session = Depends(get_db)):
+    """Updates, backups, the wall screen, the passcode and About, iPad-Settings style."""
+    return _app_page(request, parent, db, notice=NOTICES.get(notice or ""))
+
+
+def _to_app(section: str, notice: str | None = None):
+    return redirect(f"/portal/app{'?notice=' + notice if notice else ''}#{section}")
+
+
+# The old pages' addresses land on their section.
+@router.get("/portal/screen")
+def screen_page(notice: str | None = None, parent: Member = Depends(require_parent)):
+    return _to_app("screen", notice if notice in NOTICES else None)
+
+
+@router.get("/portal/backups")
+def backups_page(notice: str | None = None, parent: Member = Depends(require_parent)):
+    return _to_app("backups", notice if notice in NOTICES else None)
+
+
+@router.get("/portal/updates")
+def updates_page(parent: Member = Depends(require_parent)):
+    return _to_app("updates")
 
 
 @router.post("/portal/screen")
@@ -69,43 +146,15 @@ def screen_save(
     if not errors and values["start"] == values["end"]:
         errors["end"] = "Pick a different time from the start."
     if errors:
-        return render(request, "portal/screen.html",
-                      _ctx(request, parent, household=get_household(db), values=values, errors=errors, notice=None), 400)
+        return _app_page(request, parent, db, screen_values=values, screen_errors=errors, status_code=400)
     h = get_household(db)
     h.night_enabled, h.night_start, h.night_end = values["enabled"], values["start"], values["end"]
     bump_version(db)
     db.commit()
-    return redirect("/portal/screen?notice=saved")
+    return _to_app("screen", "saved")
 
 
 # ---------- Backups ----------
-
-
-@router.get("/portal/app")
-def app_page(request: Request, parent: Member = Depends(require_parent)):
-    """Backups and updates together."""
-    backups = list_backups(backup_dir(request.app.state.settings))
-    return render(request, "portal/app.html",
-                  _ctx(request, parent, latest=backups[0] if backups else None, current=request.app.state.updater.current()))
-
-
-@router.get("/portal/backups")
-def backups_page(request: Request, notice: str | None = None, parent: Member = Depends(require_parent)):
-    settings = request.app.state.settings
-    folder = backup_dir(settings)
-    return render(
-        request,
-        "portal/backups.html",
-        _ctx(
-            request,
-            parent,
-            backups=list_backups(folder),
-            folder=folder,
-            keep=settings.backup_keep,
-            hour=settings.backup_hour,
-            notice=NOTICES.get(notice or ""),
-        ),
-    )
 
 
 @router.post("/portal/backups/now")
@@ -115,7 +164,7 @@ def backup_now(request: Request, parent: Member = Depends(require_parent), db: S
     h = get_household(db)
     if h and h.backup_to_usb:
         backups_mod.copy_to_usb(path, max(settings.backup_keep, 5))
-    return redirect("/portal/backups?notice=backed_up")
+    return _to_app("backups", "backed_up")
 
 
 @router.get("/portal/backups/status")
@@ -133,7 +182,7 @@ def backups_usb(request: Request, on: str = Form(""), parent: Member = Depends(r
                 db: Session = Depends(get_db)):
     get_household(db).backup_to_usb = on in ("1", "on", "true")
     db.commit()
-    return redirect("/portal/backups?notice=saved")
+    return _to_app("backups")
 
 
 @router.get("/portal/backups/download")
@@ -164,15 +213,12 @@ def _restore(request: Request, source, key: bytes | None = None):
             h.data_version = max(h.data_version, before)
         bump_version(db)
         db.commit()
-    return redirect("/portal/backups?notice=restored"), None
+    return _to_app("backups", "restored"), None
 
 
 def _restore_failed(request: Request, parent: Member, error: str):
-    settings = request.app.state.settings
-    folder = backup_dir(settings)
-    return render(request, "portal/backups.html",
-                  _ctx(request, parent, backups=list_backups(folder), folder=folder, keep=settings.backup_keep,
-                       hour=settings.backup_hour, notice=(error, "error")), status_code=400)
+    with request.app.state.session_factory() as db:
+        return _app_page(request, parent, db, restore_error=error, status_code=400)
 
 
 @router.post("/portal/backups/restore-file")
@@ -220,28 +266,19 @@ def backup_download(request: Request, name: str, parent: Member = Depends(requir
 # ---------- Updates ----------
 
 
-@router.get("/portal/updates")
-def updates_page(request: Request, parent: Member = Depends(require_parent)):
-    updater = request.app.state.updater
-    return render(
-        request,
-        "portal/updates.html",
-        _ctx(request, parent, current=updater.current(), check=updater.last_check, error=None, updater=updater),
-    )
-
-
 @router.post("/portal/updates/check")
 def updates_check(request: Request, parent: Member = Depends(require_parent)):
-    updater = request.app.state.updater
     try:
-        check, error = updater.check(), None
+        request.app.state.updater.check()
     except UpdateError as e:
-        check, error = None, str(e)
-    return render(
-        request,
-        "portal/updates.html",
-        _ctx(request, parent, current=updater.current(), check=check, error=error, updater=updater),
-    )
+        return _check_failed(request, parent, str(e))
+    return _to_app("updates")
+
+
+def _check_failed(request: Request, parent: Member, error: str):
+    with request.app.state.session_factory() as db:
+        resp = _app_page(request, parent, db, notice=(error, "error"))
+    return resp
 
 
 @router.get("/portal/updates/info")
@@ -262,13 +299,13 @@ def updates_overnight(request: Request, on: str = Form(""), parent: Member = Dep
     """Install Updates Overnight: after the nightly backup, around 3 AM."""
     get_household(db).auto_update = on in ("1", "on", "true")
     db.commit()
-    return redirect("/portal/updates")
+    return _to_app("updates")
 
 
 @router.post("/portal/updates/install")
 def updates_install(request: Request, parent: Member = Depends(require_parent)):
     request.app.state.updater.start_install()
-    return redirect("/portal/updates")
+    return _to_app("updates")
 
 
 @router.get("/portal/updates/status")

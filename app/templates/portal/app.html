@@ -1,27 +1,206 @@
 {% extends "portal/_layout.html" %}
 {% block title %}App{% endblock %}
 
+{% macro switch(name, on, label) -%}
+<label class="appx-switch"><input class="switch-input" type="checkbox" name="{{ name }}" value="1" {% if on %}checked{% endif %} role="switch" aria-label="{{ label }}" data-autosubmit><span class="switch-track" aria-hidden="true"></span></label>
+{%- endmacro %}
+
 {% block portal %}
 <div class="touch-head">
   <a class="back" href="/portal">&lsaquo; Home</a>
   <h1>App</h1>
 </div>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
-<a class="card link-card" href="/portal/updates">
-  <span class="tile-icon" aria-hidden="true">&#11015;&#65039;</span>
-  <span class="link-card-text">
-    <span class="tile-name">Updates</span>
-    <span class="tile-line">{% if current %}Version {{ current.version }} ({{ current.date }}){% else %}Get the newest version{% endif %}</span>
-  </span>
-  <span class="chev" aria-hidden="true">&rsaquo;</span>
-</a>
+<div class="pager" data-pager aria-label="App settings">
 
-<a class="card link-card" href="/portal/backups">
-  <span class="tile-icon" aria-hidden="true">&#128190;</span>
-  <span class="link-card-text">
-    <span class="tile-name">Backups</span>
-    <span class="tile-line">{% if latest %}Last copy {{ latest.created.strftime('%b') }} {{ latest.created.day }} at {{ latest.created | clock }}{% else %}Copies of your family's data{% endif %}</span>
-  </span>
-  <span class="chev" aria-hidden="true">&rsaquo;</span>
-</a>
+{# ---------- Updates ---------- #}
+<section class="card appx" id="updates" data-tab="Updates" data-icon="⬇️">
+  {% set busy = updater.state in ("running", "restarting") %}
+  {% if busy %}
+  <div class="appx-status is-busy" id="update-progress" data-running>
+    <span class="appx-round" aria-hidden="true">⏳</span>
+    <div class="appx-status-text">
+      <h2>{{ "Restarting…" if updater.state == "restarting" else "Installing the New Version" }}</h2>
+      <p id="update-message">{{ "Back in a minute." if updater.state == "restarting" else updater.message }}</p>
+      <p class="hint-line">The wall reloads by itself when it's done.</p>
+    </div>
+  </div>
+  {% elif updater.state == "failed" and updater.message %}
+  <div class="appx-status is-warn">
+    <span class="appx-round" aria-hidden="true">⚠️</span>
+    <div class="appx-status-text"><h2>The Update Didn't Finish</h2><p>{{ updater.message }}</p></div>
+  </div>
+  {% elif newest and check.problem %}
+  <div class="appx-status is-warn">
+    <span class="appx-round" aria-hidden="true">⚠️</span>
+    <div class="appx-status-text"><h2>Version {{ newest.version }} Is Ready</h2><p>{{ check.problem }}</p></div>
+  </div>
+  {% elif newest %}
+  <div class="appx-status is-new">
+    <span class="appx-round" aria-hidden="true">✨</span>
+    <div class="appx-status-text">
+      <h2>A New Version Is Ready</h2>
+      <p>Version {{ newest.version }}{% if current %} · You have {{ current.version }}{% endif %}</p>
+    </div>
+    <form method="post" action="/portal/updates/install" data-confirm="Install version {{ newest.version }} now? The calendar restarts, which takes about a minute." data-confirm-yes="Install">
+      <button class="btn primary big" type="submit">Install Now</button>
+    </form>
+  </div>
+  {% else %}
+  <div class="appx-status is-ok">
+    <span class="appx-round" aria-hidden="true">✓</span>
+    <div class="appx-status-text">
+      <h2>{% if check %}You're Up to Date{% else %}Version {{ current.version if current else "Unknown" }}{% endif %}</h2>
+      <p>{% if check %}Version {{ current.version if current else "Unknown" }}{% else %}Tap Check Now to look for a newer version.{% endif %}</p>
+      {% if updater.state == "done" and updater.message %}<p class="hint-line">{{ updater.message }}</p>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="appx-pair">
+    <div class="appx-card">
+      <h3>What's New{% if showing %} in {{ showing.version }}{% endif %}</h3>
+      {% if showing and showing.notes %}
+      <ul class="appx-notes">{% for n in showing.notes[:3] %}<li>{{ n }}</li>{% endfor %}</ul>
+      {% else %}
+      <p class="hint-line">Notes about each version show up here.</p>
+      {% endif %}
+    </div>
+    <div class="appx-card">
+      <h3>Update Settings</h3>
+      <form method="post" action="/portal/updates/overnight" class="appx-row">
+        <span class="appx-row-text"><strong>Install Updates Overnight</strong><span class="hint-line">Around {{ hour }} AM, after the nightly backup</span></span>
+        {{ switch("on", household.auto_update, "Install updates overnight") }}
+      </form>
+      <form method="post" action="/portal/updates/check" class="appx-row">
+        <span class="appx-row-text"><strong>Last Checked</strong><span class="hint-line">{{ last_checked }}</span></span>
+        <button class="btn" type="submit" {% if busy %}disabled{% endif %}>Check Now</button>
+      </form>
+      <div class="appx-row">
+        <span class="appx-row-text"><strong>Your Version</strong><span class="hint-line">{% if current %}{{ current.version }}{% if current.date %} · {{ current.date }}{% endif %}{% else %}Unknown{% endif %}</span></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ---------- Backups ---------- #}
+<section class="card appx" id="backups" data-tab="Backups" data-icon="💾">
+  {% if status.stale %}
+  <div class="appx-status is-warn">
+    <span class="appx-round" aria-hidden="true">⚠️</span>
+    <div class="appx-status-text">
+      <h2>{% if last %}No Backup for 2 Days{% else %}No Backup Yet{% endif %}</h2>
+      <p>{% if last %}Last backup {{ last_words }}. {% endif %}Back up now to keep everything safe.</p>
+    </div>
+    <form method="post" action="/portal/backups/now"><button class="btn primary big" type="submit">Back Up Now</button></form>
+  </div>
+  {% else %}
+  <div class="appx-status is-ok">
+    <span class="appx-round" aria-hidden="true">✓</span>
+    <div class="appx-status-text">
+      <h2>Your Calendar Is Backed Up</h2>
+      <p>Last backup {{ last_words }}</p>
+      {% if status.usb_on and usb_last_words %}<p class="hint-line">Also saved to USB stick</p>{% endif %}
+    </div>
+    <form method="post" action="/portal/backups/now"><button class="btn big" type="submit">Back Up Now</button></form>
+  </div>
+  {% endif %}
+
+  <div class="appx-pair">
+    <div class="appx-card">
+      <h3>Where Backups Go</h3>
+      <div class="appx-row">
+        <span class="appx-row-text"><strong>On This Calendar</strong><span class="hint-line">{% if keep > 0 %}Keeps the last {{ keep }} nights{% else %}Nightly backups are off{% endif %}</span></span>
+      </div>
+      <form method="post" action="/portal/backups/usb" class="appx-row">
+        <span class="appx-row-text"><strong>USB Stick</strong><span class="hint-line">{% if status.usb_drive %}{{ status.usb_drive }}{% if usb_last_words %} · saved {{ usb_last_words }}{% endif %}{% else %}Plug in a USB stick any time{% endif %}</span></span>
+        {{ switch("on", status.usb_on, "Copy backups to a USB stick") }}
+      </form>
+      <div class="appx-row">
+        <span class="appx-row-text"><strong>Save a Copy to This Device</strong><span class="hint-line">Keep it somewhere safe. It can restore on a new calendar too.</span></span>
+        <a class="btn" href="/portal/backups/download" download>Download</a>
+      </div>
+    </div>
+    <div class="appx-card">
+      <h3>Restore</h3>
+      {% if restore_error %}<p class="field-error">{{ restore_error }}</p>{% endif %}
+      {% for r in recent %}
+      <form method="post" action="/portal/backups/{{ r.b.name }}/restore" class="appx-row"
+            data-confirm="Go back to {{ r.day }}? Today's changes will be saved first, just in case." data-confirm-yes="Restore">
+        <span class="appx-row-text"><strong>{{ r.day }}</strong><span class="hint-line">{{ r.time }} · {{ r.kind }}</span></span>
+        <button class="btn" type="submit">Restore</button>
+      </form>
+      {% else %}
+      <p class="hint-line">Backups you can go back to show up here.</p>
+      {% endfor %}
+      <form method="post" action="/portal/backups/restore-file" enctype="multipart/form-data" class="appx-row"
+            data-confirm="Restore from this file? Today's changes will be saved first, just in case." data-confirm-yes="Restore">
+        <span class="appx-row-text"><strong>From a File…</strong><span class="hint-line">A copy you saved to a phone or computer</span></span>
+        <label class="btn appx-file">Choose<input type="file" name="file" accept=".zip,.db" data-autosubmit></label>
+      </form>
+    </div>
+  </div>
+</section>
+
+{# ---------- Wall Screen ---------- #}
+<section class="card appx" id="screen" data-tab="Wall Screen" data-icon="🖼️">
+  <h2>Wall Screen</h2>
+  <a class="appx-row appx-link" href="/portal/weather">
+    <span class="appx-row-text"><strong>Weather</strong><span class="hint-line">{% if household.weather_place %}Showing {{ household.weather_place }}{% else %}Off. Pick your town to show the weather on the wall.{% endif %}</span></span>
+    <span class="chev" aria-hidden="true">&rsaquo;</span>
+  </a>
+  <form method="post" action="/portal/screen" class="form section-gap">
+    <h3>Night Mode</h3>
+    <p class="hint-line">The wall goes dark overnight, showing only a dim clock. Tap it to wake it for a couple of minutes. Phones aren't affected.</p>
+    <label class="check"><input type="checkbox" name="enabled" value="1" {% if screen_values.enabled %}checked{% endif %}> Turn on night mode</label>
+    <div class="field-row">
+      <label class="field">
+        <span>Goes dark at</span>
+        <input class="time-input" type="time" name="start" value="{{ screen_values.start }}" required>
+        {% if screen_errors.start %}<p class="field-error">{{ screen_errors.start }}</p>{% endif %}
+      </label>
+      <label class="field">
+        <span>Wakes up at</span>
+        <input class="time-input" type="time" name="end" value="{{ screen_values.end }}" required>
+        {% if screen_errors.end %}<p class="field-error">{{ screen_errors.end }}</p>{% endif %}
+      </label>
+    </div>
+    <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+  </form>
+</section>
+
+{# ---------- Passcode ---------- #}
+<section class="card appx" id="passcode" data-tab="Passcode" data-icon="🔒">
+  <h2>Passcode</h2>
+  <p class="hint-line">Parents use their passcode to open Parents. After 5 wrong tries, the keypad makes you wait a little before trying again.</p>
+  <a class="appx-row appx-link" href="/portal/members/{{ parent.id }}">
+    <span class="appx-row-text"><strong>Change My Passcode</strong><span class="hint-line">{{ parent.name }}</span></span>
+    <span class="chev" aria-hidden="true">&rsaquo;</span>
+  </a>
+  <a class="appx-row appx-link" href="/portal/family">
+    <span class="appx-row-text"><strong>Other Parents</strong><span class="hint-line">Each parent has their own passcode, set in Family</span></span>
+    <span class="chev" aria-hidden="true">&rsaquo;</span>
+  </a>
+</section>
+
+{# ---------- About ---------- #}
+<section class="card appx" id="about" data-tab="About" data-icon="ℹ️">
+  <h2>About</h2>
+  <div class="appx-row">
+    <span class="appx-row-text"><strong>Family Calendar</strong><span class="hint-line">Version {{ current.version if current else "Unknown" }}</span></span>
+  </div>
+  <a class="appx-row appx-link" href="{{ privacy_url }}" target="_blank" rel="noopener">
+    <span class="appx-row-text"><strong>Privacy Policy</strong><span class="hint-line">Your family's information stays on this calendar</span></span>
+    <span class="chev" aria-hidden="true">&rsaquo;</span>
+  </a>
+  {% block about_extra %}{% endblock %}
+</section>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="{{ static_url('js/updates.js') }}"></script>
 {% endblock %}

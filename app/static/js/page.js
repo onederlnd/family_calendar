@@ -322,6 +322,14 @@
     else show(phone() ? -1 : 0);
   });
 
+  // --- Switches and file pickers that save as soon as they change (Parents -> App).
+  document.addEventListener("change", (e) => {
+    const el = e.target.closest && e.target.closest("[data-autosubmit]");
+    if (!el || !el.form) return;
+    if (el.type === "file" && !el.files.length) return;
+    el.form.requestSubmit();
+  });
+
   // --- Event form: hide the time fields for all-day events.
   const allDay = document.getElementById("all-day");
   if (allDay) {

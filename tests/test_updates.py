@@ -334,14 +334,17 @@ def app_client(settings, repos, monkeypatch):
 
 def test_updates_page(app_client):
     client, dev, app, updater = app_client
-    html = client.get("/portal/updates").text
-    assert "Version 1.0.0" in html and "Check for Updates" in html
-    assert "You're up to date" in client.post("/portal/updates/check").text
+    assert client.get("/portal/updates", follow_redirects=False).headers["location"] == "/portal/app#updates"
+    html = client.get("/portal/app").text
+    assert "Version 1.0.0" in html and "Check Now" in html and "Last Checked" in html and "Never" in html
+    html = client.post("/portal/updates/check").text
+    assert "You're Up to Date" in html and "Install Now" not in html and "Today at" in html
 
     commit(dev, "app.txt", "v2", "Second version")
     release(dev, "1.1.0", ["Bigger buttons on the wall.", "Faster weather."])
     html = client.post("/portal/updates/check").text
-    assert "Version 1.1.0 is ready" in html and "Bigger buttons on the wall." in html and "Update now" in html
+    assert "A New Version Is Ready" in html and "Version 1.1.0 · You have 1.0.0" in html
+    assert "What's New in 1.1.0" in html and "Bigger buttons on the wall." in html and "Install Now" in html
     for word in ("GitHub", "commit", "branch", "Second version"):
         assert word not in html
     info = client.get("/portal/updates/info").json()
@@ -349,12 +352,12 @@ def test_updates_page(app_client):
     assert info["releases"][0]["notes"] == ["Bigger buttons on the wall.", "Faster weather."] and info["can_update"]
 
     resp = client.post("/portal/updates/install", follow_redirects=False)
-    assert resp.headers["location"] == "/portal/updates"
+    assert resp.headers["location"] == "/portal/app#updates"
     wait_for(updater)
     assert client.get("/portal/updates/status").json() == {
         "state": "done", "message": "Updated to version 1.1.0. Restart the app to use it.", "version": "1.1.0"}
     assert (app / "app.txt").read_text() == "v2"
-    assert "Restart the app" in client.get("/portal/updates").text
+    assert "Restart the app" in client.get("/portal/app").text
 
 
 def test_updates_need_the_portal(app_client):
