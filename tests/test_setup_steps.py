@@ -68,6 +68,7 @@ def test_google_step_connects_and_comes_back_to_the_wizard(wizard, gsettings, go
     page = wizard.get("/setup/google").text
     assert "Bring In Your Google Calendars" in page and "Connect Google" in page and "Skip for Now" in page
     assert 'href="/setup/school"' in page
+    assert "One sign-in is all you need" in page and "One Google sign-in" in page  # not one per person
 
     resp = wizard.post("/portal/google/connect", data={"member_id": "1", "next": "/setup/google"}, follow_redirects=False)
     state = parse_qs(urlparse(resp.headers["location"]).query)["state"][0]

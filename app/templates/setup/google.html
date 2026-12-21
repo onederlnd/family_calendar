@@ -2,10 +2,11 @@
 {% block setup %}
 <section class="setup-card wide">
   <h1>Bring In Your Google Calendars</h1>
-  <p class="setup-lede">One Google account is enough. If each person has their own calendar in it, you can show each one on their own card.</p>
+  <p class="setup-lede">One sign-in is all you need. There's no need for everyone to connect their own account.</p>
   {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
 
   {% if not accounts %}
+  {% include "setup/_one_login.html" %}
   {% if configured %}
   <form method="post" action="/portal/google/connect" class="setup-connect">
     <input type="hidden" name="member_id" value="{{ parent.id }}">

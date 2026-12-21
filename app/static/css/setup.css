@@ -192,3 +192,15 @@ body.wall.osk-open::after, body.wall.osk-open .wall-nav, body.wall.osk-open .mem
 .routine-picks.one .routine-col legend { grid-column: 1 / -1; }
 .more-setup-link { text-align: center; margin-top: 1.25rem; }
 .field.big select { font-size: 1.15rem; min-height: 3.2rem; padding: .5rem .75rem; width: 100%; }
+
+/* Setup -> Google: one sign-in, a calendar per person (setup/_one_login.html). */
+.one-login { display: inline-flex; align-items: center; gap: 1.1rem; flex-wrap: wrap; margin: 1.2rem 0 0.4rem;
+  padding: 1rem 1.2rem; border-radius: 1.2rem; background: var(--card, #fff); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+.one-login-acct, .one-login-wall { display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+  text-align: center; font-size: 0.95rem; max-width: 10rem; }
+.one-login-acct b { white-space: nowrap; }
+.one-login-acct > span, .one-login-wall > span { font-size: 1.8rem; }
+.one-login-arrow { font-size: 1.5rem; color: var(--muted); }
+.one-login-cals { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.95rem; }
+.one-login-cals li { display: flex; align-items: center; gap: 0.45rem; }
+.one-login-cals .dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--c); flex: none; }
