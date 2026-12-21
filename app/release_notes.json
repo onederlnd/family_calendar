@@ -3,9 +3,11 @@
     "version": "0.9.0",
     "date": "2026-12-21",
     "notes": [
+      "📶 The wall keeps showing your day when the Wi-Fi drops, and catches up when it's back.",
+      "➕ Adding and copying events is quicker in a pop-up, with every day you pick at once.",
+      "🧭 Setup now covers Google calendars, school days and backups.",
       "⏰ Alarms and kid timers, with a sound that starts with a tap.",
       "🏫 School days, hours and days off on Today and the Week.",
-      "📅 Connect Google Calendar in one tap from Parents.",
       "💾 Nightly backups, also to a USB stick, and easy restore."
     ]
   }
