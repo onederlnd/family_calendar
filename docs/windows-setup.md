@@ -113,9 +113,9 @@ A short checklist for the PC that runs the calendar, once it works:
 - **Sleep and power:** Settings → System → Power → Screen and sleep: **Never** when plugged in.
   If the PC's settings (the BIOS) have "Restore on AC power loss" or "Power on after power
   failure", turn it on so the calendar comes back after a power cut.
-- **The feedback address** (Parents → App → About → Send Feedback): add a line to `.env`, such
-  as `FC_FEEDBACK_EMAIL=you@example.com`, then `scripts\windows-autostart.cmd restart`.
-  Without it, the Send Feedback button is hidden.
+- **Send Feedback** (Parents → App → About) emails the app's maintainer. To send it somewhere
+  else, add a line to `.env`, such as `FC_FEEDBACK_EMAIL=you@example.com` (or
+  `FC_FEEDBACK_EMAIL=off` to hide the button), then `scripts\windows-autostart.cmd restart`.
 
 ## 4. The wall tablet
 

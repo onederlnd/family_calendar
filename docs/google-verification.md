@@ -16,9 +16,7 @@ This is for whoever owns the Google Cloud project behind the built-in sign-in
 
 - [ ] **Home page and privacy page are live.** They're at `https://onederlnd.github.io/family_calendar/`
       and `…/privacy/`, published from the `docs/` folder by GitHub Pages.
-- [ ] **The privacy page has a real contact address.** Replace `[contact email]` in
-      `docs/privacy/index.html` with the address families can write to. Google rejects
-      placeholder text.
+- [x] **The privacy page has a real contact address** (`docs/privacy/index.html`).
 - [ ] **You own the home page's domain in Google's eyes.** In
       [Google Search Console](https://search.google.com/search-console), add the URL-prefix
       property `https://onederlnd.github.io/family_calendar/`. Pick the **HTML tag** method, then

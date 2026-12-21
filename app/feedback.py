@@ -3,6 +3,7 @@
 It goes by email: on a phone or computer, Send opens the mail app with the note filled in; on the
 wall, which has no mail app, it shows a QR code for the same email to send from a phone.
 FC_FEEDBACK_EMAIL in .env overrides FEEDBACK_EMAIL; with neither, the button is hidden.
+FC_FEEDBACK_EMAIL=off hides it.
 """
 
 import io
@@ -11,14 +12,17 @@ from urllib.parse import quote
 import segno
 from markupsafe import Markup
 
-FEEDBACK_EMAIL = ""
+FEEDBACK_EMAIL = "rchristenhusz@gmail.com"  # the app's maintainer
 
 FACES = [("😍", "Love It"), ("🙂", "Good"), ("😐", "Okay"), ("😟", "Not Great"), ("🐞", "Something's Broken")]
 MAX_TEXT = 600  # keeps the QR code scannable
 
 
 def feedback_email(settings) -> str:
-    return (getattr(settings, "feedback_email", "") or FEEDBACK_EMAIL).strip()
+    mine = (getattr(settings, "feedback_email", "") or "").strip()
+    if mine.lower() == "off":
+        return ""
+    return mine or FEEDBACK_EMAIL.strip()
 
 
 def subject(version: str) -> str:

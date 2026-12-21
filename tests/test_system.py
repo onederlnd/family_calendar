@@ -255,7 +255,11 @@ def test_parents_home_flags_an_old_backup(client, settings, parent):
 
 # ---------- Send Feedback ----------
 
-def test_send_feedback_is_hidden_without_an_address(client, parent):
+def test_send_feedback_goes_to_the_maintainer_unless_turned_off(client, settings, parent):
+    from app import feedback
+
+    assert feedback.FEEDBACK_EMAIL and "Send Feedback" in client.get("/portal/app").text
+    settings.feedback_email = "off"
     html = client.get("/portal/app").text
     assert "Send Feedback" not in html and "feedback-pop" not in html
     assert client.post("/portal/feedback/qr", data={"face": "🙂"}).status_code == 404

@@ -70,5 +70,5 @@ Changes to this policy will be published in this file in the project's repositor
 
 ## Contact
 
-Questions about this policy can be raised as an issue at
+Questions about this policy: email <rchristenhusz@gmail.com>, or open an issue at
 <https://github.com/onederlnd/family_calendar/issues>.
