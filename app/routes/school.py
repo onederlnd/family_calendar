@@ -21,6 +21,11 @@ MONTHS = 12  # how far ahead the Days Off calendar goes
 NOTICES = {
     "added": ("School calendar added.", "ok"),
     "saved": ("Saved.", "ok"),
+    "saved_unread": ("Saved, but the school calendar didn't load. Check the link (it should end in .ics), "
+                     "or try Read Again later.", "error"),
+    "added_unread": ("School added, but its calendar didn't load. Check the link (it should end in .ics), "
+                     "or try Read Again later.", "error"),
+    "unread": ("The school calendar didn't load. Check the link, or try again later.", "error"),
     "removed": ("School calendar removed.", "ok"),
     "refreshed": ("Read the school calendar again.", "ok"),
 }
@@ -128,9 +133,21 @@ def _apply_year_and_hours(cal: SchoolCalendar, values: dict) -> None:
     cal.first_day, cal.last_day = values["first_day"] or None, values["last_day"] or None
 
 
-def _load(request: Request, db: Session, cal: SchoolCalendar) -> None:
+def _load(request: Request, db: Session, cal: SchoolCalendar) -> bool:
     now = _now(db)
-    refresh(db, request.app.state.school_http, cal, now.tzinfo, now.date())
+    return refresh(db, request.app.state.school_http, cal, now.tzinfo, now.date())
+
+
+def _relink(request: Request, db: Session, cal: SchoolCalendar, url: str) -> bool:
+    """Saving reads the link again (new, changed, or the same one: the school may have added
+    days, or it didn't load before). A new or cleared link drops the days the old one brought;
+    days tapped by hand stay. Returns False when the link didn't load."""
+    if url != cal.url:
+        cal.url = url
+        cal.days_off = []
+        cal.failed = False
+        cal.fetched_at = None
+    return _load(request, db, cal) if url else True
 
 
 @router.get("/portal/school")
@@ -148,11 +165,10 @@ async def school_add(request: Request, parent: Member = Depends(require_parent),
     _apply_year_and_hours(cal, values)
     db.add(cal)
     db.flush()
-    if cal.url:
-        _load(request, db, cal)  # read it now, so the parent sees right away whether it worked
+    loaded = _load(request, db, cal) if cal.url else True  # read it now, so the parent sees whether it worked
     bump_version(db)
     db.commit()
-    return redirect("/portal/school?notice=added")
+    return redirect("/portal/school?notice=" + ("added" if loaded else "added_unread"))
 
 
 def _cal_or_404(db: Session, cal_id: int) -> SchoolCalendar:
@@ -190,15 +206,10 @@ async def school_settings(request: Request, cal_id: int, parent: Member = Depend
     if errors:
         return _page(request, db, parent, errors=errors, status_code=400)
     _apply_year_and_hours(cal, values)
-    if url != cal.url:
-        cal.url = url
-        cal.days_off = []
-        cal.failed = False
-        if url:
-            _load(request, db, cal)
+    loaded = _relink(request, db, cal, url)
     bump_version(db)
     db.commit()
-    return redirect("/portal/school?notice=saved")
+    return redirect("/portal/school?notice=" + ("saved" if loaded else "saved_unread"))
 
 
 @router.post("/portal/school/{cal_id}/save")
@@ -239,16 +250,10 @@ async def school_save(request: Request, cal_id: int, parent: Member = Depends(re
                     keep.append(SchoolPickedOff(day=d, member_id=member_id, reason=reasons.get((member_id, d), "")))
         cal.picked_off = keep
 
-    if url != cal.url:
-        cal.url = url
-        cal.days_off = []
-        cal.failed = False
-        cal.fetched_at = None
-        if url:
-            _load(request, db, cal)
+    loaded = _relink(request, db, cal, url)
     bump_version(db)
     db.commit()
-    return redirect(f"/portal/school?notice=saved#school-{cal.id}")
+    return redirect(f"/portal/school?notice={'saved' if loaded else 'saved_unread'}#school-{cal.id}")
 
 
 @router.post("/portal/school/{cal_id}/days-off")
@@ -279,10 +284,9 @@ async def school_days_off(request: Request, cal_id: int, parent: Member = Depend
 def school_refresh(request: Request, cal_id: int, parent: Member = Depends(require_parent),
                    db: Session = Depends(get_db)):
     cal = _cal_or_404(db, cal_id)
-    if cal.url:
-        _load(request, db, cal)
+    loaded = _load(request, db, cal) if cal.url else True
     db.commit()
-    return redirect("/portal/school?notice=refreshed")
+    return redirect("/portal/school?notice=" + ("refreshed" if loaded else "unread"))
 
 
 @router.post("/portal/school/{cal_id}/remove")

@@ -181,3 +181,69 @@ def test_school_shows_on_the_week_a_day_a_kid_and_the_sitter(settings):
         stop = next(s for s in path(at(mon, "09:00")) if s.title == "School")
         assert stop.time == "8:10 AM" and stop.sub == "until 3 PM" and stop.icon == "🏫"
         assert not any(s.title == "School" for s in path(at(mon + timedelta(days=1), "09:00")))
+
+
+def _save(client, **extra):
+    data = {"member_ids": ["2"], "day_from": "08:10", "day_until": "15:00", "first_day": "", "last_day": ""}
+    data.update(extra)
+    return client.post("/portal/school/1/save", data=data, follow_redirects=False)
+
+
+def test_a_link_added_later_changed_or_cleared(settings):
+    from tests.test_homes_school import ics
+
+    base = next_monday() + timedelta(days=7)
+    fake = FakeSchool(ics(base))
+    count = lambda: rows(settings, "SELECT COUNT(*) FROM school_day_off")[0][0]  # noqa: E731
+    with school_client(settings, fake) as client:
+        setup(client)
+        add_plain_school(client)
+        assert fake.calls == 0 and count() == 0
+        mon = base + timedelta(days=21)
+        window = [base.replace(day=1).isoformat(), (base + timedelta(days=60)).isoformat()]
+
+        # Added later, on the school page: read right away. A day tapped by hand stays.
+        resp = _save(client, use_link="1", url="webcal://school.example/cal.ics", window=window,
+                     off_all=[mon.isoformat()])
+        assert resp.headers["location"].startswith("/portal/school?notice=saved#") and fake.calls == 1
+        assert count() == 12 and "12 days off found" in client.get("/portal/school").text
+
+        # The same link saved again reads it again (the school may have added days).
+        fake.body = ics(base).replace("SUMMARY:Winter concert", "SUMMARY:No School")
+        _save(client, use_link="1", url="webcal://school.example/cal.ics", window=window, off_all=[mon.isoformat()])
+        assert fake.calls == 2 and count() == 13
+
+        # A changed link replaces the days the old one brought.
+        later = base + timedelta(days=28)
+        fake.body = ics(later)
+        _save(client, use_link="1", url="https://school.example/new.ics", window=window, off_all=[mon.isoformat()])
+        assert fake.calls == 3 and count() == 12
+        assert rows(settings, "SELECT MIN(day) FROM school_day_off")[0][0] == (later + timedelta(days=2)).isoformat()
+
+        # A link that won't load says so plainly, and keeps nothing from the old link.
+        fake.status = 404
+        resp = _save(client, use_link="1", url="https://school.example/gone.ics", window=window,
+                     off_all=[mon.isoformat()])
+        assert "notice=saved_unread" in resp.headers["location"] and count() == 0
+        page = client.get(resp.headers["location"]).text
+        assert "didn&#39;t load" in page and "notice error" in page
+        assert "notice=unread" in client.post("/portal/school/1/refresh", follow_redirects=False).headers["location"]
+
+        # Turning the link off drops what it brought; the day tapped by hand stays.
+        fake.status = 200
+        _save(client, use_link="1", url="https://school.example/new.ics", window=window, off_all=[mon.isoformat()])
+        assert count() == 12
+        _save(client, url="https://school.example/new.ics", window=window, off_all=[mon.isoformat()])
+        assert count() == 0 and rows(settings, "SELECT url FROM school_calendar") == [("",)]
+        assert rows(settings, "SELECT day FROM school_picked_off") == [(mon.isoformat(),)]
+        assert "No link" in client.get("/portal/school").text
+
+
+def test_adding_a_school_whose_link_wont_load_says_so(settings):
+    fake = FakeSchool("<html>Sign in</html>")
+    with school_client(settings, fake) as client:
+        setup(client)
+        resp = client.post("/portal/school/new", data={"name": "Maple", "url": "https://school.example/x",
+                                                       "member_ids": ["2"]}, follow_redirects=False)
+        assert resp.headers["location"] == "/portal/school?notice=added_unread"
+        assert "its calendar didn&#39;t load" in client.get(resp.headers["location"]).text
