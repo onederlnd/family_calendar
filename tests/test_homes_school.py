@@ -297,6 +297,20 @@ def test_school_calendar_marks_days_off(settings):
         assert rows(settings, "SELECT COUNT(*) FROM school_day_off") == [(0,)]
 
 
+def test_a_huge_school_calendar_is_cut_off(monkeypatch):
+    from app import school
+
+    monkeypatch.setattr(school, "MAX_BYTES", 1000)
+    head = "BEGIN:VCALENDAR\r\n"
+    for headers in ({}, {"content-length": "5000"}):
+        http = httpx2.Client(transport=httpx2.MockTransport(
+            lambda r, h=headers: httpx2.Response(200, content=(head + "x" * 4000).encode(), headers=h)))
+        with pytest.raises(ValueError, match="too big"):
+            school.fetch(http, "https://school.example/cal.ics")
+    http = httpx2.Client(transport=httpx2.MockTransport(lambda r: httpx2.Response(200, text=head + "END:VCALENDAR")))
+    assert "VCALENDAR" in school.fetch(http, "webcal://school.example/cal.ics")
+
+
 def test_a_school_calendar_that_wont_load_never_breaks_the_wall(settings):
     fake = FakeSchool("Server error", status=500)
     with school_client(settings, fake) as client:

@@ -144,11 +144,17 @@ def fetch(http: httpx2.Client, url: str) -> str:
     url = url.strip()
     if url.lower().startswith("webcal://"):
         url = "https://" + url[len("webcal://"):]
-    resp = http.get(url, timeout=FETCH_TIMEOUT, follow_redirects=True)
-    resp.raise_for_status()
-    if len(resp.content) > MAX_BYTES:
-        raise ValueError("calendar too big")
-    text = resp.text
+    # Read it in pieces and stop past MAX_BYTES, so a huge (or endless) file can't fill memory.
+    with http.stream("GET", url, timeout=FETCH_TIMEOUT, follow_redirects=True) as resp:
+        resp.raise_for_status()
+        if int(resp.headers.get("content-length") or 0) > MAX_BYTES:
+            raise ValueError("calendar too big")
+        body = bytearray()
+        for chunk in resp.iter_bytes():
+            body += chunk
+            if len(body) > MAX_BYTES:
+                raise ValueError("calendar too big")
+        text = bytes(body).decode(resp.encoding or "utf-8", errors="replace")
     if "BEGIN:VCALENDAR" not in text.upper():
         raise ValueError("not an iCal calendar")
     return text

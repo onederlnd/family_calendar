@@ -6,6 +6,7 @@
   no passcode, so without this, any site a family member opened could press them.
 - Security headers: no showing the calendar inside another site's page, scripts only from the
   calendar itself.
+- No huge requests: forms are small. Only restoring a backup file may send more.
 """
 
 import ipaddress
@@ -18,6 +19,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app.config import Settings
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+MAX_BODY = 1024 * 1024  # 1 MB: every form in the app is far smaller
+BIG_BODY_PATHS = {"/portal/backups/restore-file": 210 * 1024 * 1024}  # a backup file
 # Names that only ever mean a computer at home or on the family's Tailscale network.
 LOCAL_SUFFIXES = (".local", ".localhost", ".ts.net", ".home.arpa", ".lan", ".internal")
 
@@ -78,7 +81,8 @@ def same_site(headers: dict[str, str]) -> bool:
     """Is this change coming from the calendar's own pages (or a script, which sends neither)?"""
     fetch_site = headers.get("sec-fetch-site")
     if fetch_site:
-        return fetch_site in ("same-origin", "same-site", "none")
+        # Not "same-site": another device's page on the same Tailscale network is same-site.
+        return fetch_site in ("same-origin", "none")
     origin = headers.get("origin")
     if origin is None:
         return True  # older browsers and scripts; the parent cookie is still SameSite=Strict
@@ -88,6 +92,25 @@ def same_site(headers: dict[str, str]) -> bool:
     host = headers.get("host", "").lower()
     default = ":443" if origin.startswith("https:") else ":80"
     return netloc.removesuffix(default) == host.removesuffix(default)
+
+
+class TooBig(Exception):
+    pass
+
+
+def _capped(receive: Receive, limit: int) -> Receive:
+    seen = 0
+
+    async def capped():
+        nonlocal seen
+        message = await receive()
+        if message["type"] == "http.request":
+            seen += len(message.get("body", b""))
+            if seen > limit:
+                raise TooBig
+        return message
+
+    return capped
 
 
 class Guard:
@@ -104,6 +127,16 @@ class Guard:
         if scope["method"] not in SAFE_METHODS and not same_site(headers):
             return await PlainTextResponse("Not allowed from another site", status_code=403)(scope, receive, send)
 
+        limit = BIG_BODY_PATHS.get(scope["path"], MAX_BODY)
+        try:
+            length = int(headers.get("content-length") or 0)
+        except ValueError:
+            length = limit + 1
+        if length > limit:
+            return await PlainTextResponse("Too big", status_code=413)(scope, receive, send)
+        if scope["method"] not in SAFE_METHODS:
+            receive = _capped(receive, limit)  # also when it doesn't say its length up front
+
         page = not scope["path"].startswith("/static/")  # static files: offline.html runs its own script
 
         async def add_headers(message):
@@ -114,4 +147,15 @@ class Guard:
                 message["headers"] = list(message.get("headers", [])) + extra
             await send(message)
 
-        await self.app(scope, receive, add_headers)
+        started = False
+
+        async def send_tracked(message):
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await add_headers(message)
+
+        try:
+            await self.app(scope, receive, send_tracked)
+        except TooBig:
+            if not started:
+                await PlainTextResponse("Too big", status_code=413)(scope, receive, send)

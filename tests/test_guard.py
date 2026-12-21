@@ -51,6 +51,7 @@ def test_same_site_rules():
     assert same_site({"sec-fetch-site": "same-origin"})
     assert same_site({"sec-fetch-site": "none"})  # typed in or a bookmark
     assert not same_site({"sec-fetch-site": "cross-site"})
+    assert not same_site({"sec-fetch-site": "same-site"})  # another device's page on the same tailnet
     assert same_site({"origin": "http://localhost:8000", "host": "localhost:8000"})
     assert same_site({"origin": "https://wall.tail1.ts.net", "host": "wall.tail1.ts.net"})
     assert same_site({"origin": "https://wall.tail1.ts.net", "host": "wall.tail1.ts.net:443"})
@@ -140,3 +141,22 @@ def test_the_database_and_key_are_private(tmp_path):
         pass
     mode = lambda p: stat.S_IMODE(p.stat().st_mode)  # noqa: E731
     assert mode(data) == 0o700 and mode(data / "family.db") == 0o600 and mode(data / "secret.key") == 0o600
+
+
+def test_huge_requests_are_refused(client):
+    setup(client)
+    big = "x" * (1024 * 1024 + 10)
+    resp = client.post("/portal/unlock/1", data={"passcode": big})
+    assert resp.status_code == 413
+
+    def chunks():  # no length up front
+        for _ in range(20):
+            yield b"a=" + b"x" * 100_000
+
+    resp = client.post("/portal/unlock/1", content=chunks(),
+                       headers={"content-type": "application/x-www-form-urlencoded"})
+    assert resp.status_code in (400, 413)  # cut off while the form is read
+    assert client.get("/healthz").status_code == 200
+    # A backup file may be bigger.
+    resp = client.post("/portal/backups/restore-file", files={"file": ("x.db", b"z" * (2 * 1024 * 1024))})
+    assert resp.status_code != 413
