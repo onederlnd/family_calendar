@@ -112,6 +112,10 @@ class Household(Base):
     # instead of FC_GOOGLE_CLIENT_ID / _SECRET in .env. The secret is encrypted like the tokens.
     google_client_id: Mapped[str | None] = mapped_column(String(200), default=None)
     google_client_secret_enc: Mapped[str | None] = mapped_column(Text, default=None)
+    # Parents -> App: copy each night's backup to a USB stick when one is plugged in, and
+    # install a new version overnight (after the nightly backup).
+    backup_to_usb: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
+    auto_update: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 

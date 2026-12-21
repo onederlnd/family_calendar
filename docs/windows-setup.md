@@ -114,5 +114,6 @@ The calendar is built for your home network, not the open internet.
   (`scripts\windows-autostart.cmd`), it restarts by itself after an update. If you run
   `dev.cmd` instead, close that window and start it again. Copies set up before this was
   added need one `scripts\windows-autostart.cmd restart` (or a restart of the PC) first.
-- **Backups** are in the `data\backups` folder. Copy one somewhere safe now and then, and
-  keep copies of `data\secret.key` and `.env` too.
+- **Backups** are made every night in the `data\backups` folder, with the key beside them.
+  Plug in a USB stick and each night's copy goes there too. Parents → App → Backups saves
+  a copy to another device and restores one. Keep a copy of `.env` somewhere safe too.

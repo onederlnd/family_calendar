@@ -1,5 +1,6 @@
 """FastAPI application: the wall display, phone pages and the parent portal."""
 
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from datetime import datetime
@@ -13,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.backup import BackupRunner, backup_dir
+from app.backup import BackupRunner, backup_dir, copy_to_usb
 from app.house import names as pickup_names, pickup_news
 from app.birthdays import birthday_news, is_birthday
 from app.chores import fmt_coin, fmt_money
@@ -31,8 +32,8 @@ from app.routes import (
     alarms, chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, setup, setup_more, sitter, system, wall,
 )
 from app.school import SchoolRunner
-from app.services import ensure_household
-from app.updater import Updater
+from app.services import ensure_household, get_household
+from app.updater import UpdateError, Updater
 from app.weather import WeatherService
 
 APP_DIR = PROJECT_ROOT / "app"
@@ -71,6 +72,9 @@ def make_localtime_filter(tz_name: str):
     return localtime
 
 
+log = logging.getLogger(__name__)
+
+
 def create_app(
     settings: Settings | None = None,
     google_transport: httpx2.BaseTransport | None = None,
@@ -88,7 +92,7 @@ def create_app(
     school_http = httpx2.Client(transport=school_transport) if school_transport else httpx2.Client()
     school_runner = SchoolRunner(session_factory, school_http)
     sync_runner = SyncRunner(settings, session_factory, google_http)
-    backup_runner = BackupRunner(settings)
+    backup_runner = BackupRunner(settings, after_nightly=lambda path: after_nightly(path))
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -115,6 +119,25 @@ def create_app(
     app.add_middleware(Guard, settings=settings)
     app.state.settings = settings
     app.state.session_factory = session_factory
+    app.state.engine = engine
+    app.state.after_nightly = lambda path: after_nightly(path)
+
+    def after_nightly(path: Path) -> None:
+        """After the nightly backup: copy it to a USB stick, and install a new version if the
+        family turned on overnight updates (only at night, not when the app just started)."""
+        with session_factory() as db:
+            h = get_household(db)
+            usb, auto = bool(h and h.backup_to_usb), bool(h and h.auto_update)
+            tz = ZoneInfo(h.timezone) if h else None
+        if usb:
+            copy_to_usb(path, settings.backup_keep)
+        hour = datetime.now(tz).hour
+        if auto and settings.backup_hour <= hour < settings.backup_hour + 3:
+            try:
+                if app.state.updater.check().can_update:
+                    app.state.updater.start_install()
+            except UpdateError as e:
+                log.info("Overnight update didn't run: %s", e)
     templates = Jinja2Templates(directory=APP_DIR / "templates")
     templates.env.filters["localtime"] = make_localtime_filter(settings.timezone)
     templates.env.globals["static_url"] = static_url

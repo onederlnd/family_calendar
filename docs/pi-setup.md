@@ -170,13 +170,15 @@ before any upgrade. The wall reloads by itself.
 - A copy of the database is made every night around 3 AM (the last 14 are kept), and
   before every update. They're in `/opt/family-calendar/data/backups/`
   (only the app's own user can open that folder; use `sudo ls` to look).
-- **Parents → App → Backups** lists them, makes one on demand, and lets you
-  download one. Now and then, download one and keep it off the Pi (an SD card can fail).
-- Backups don't include `data/secret.key` or `.env`. Keep copies of those somewhere safe
-  too. Without `secret.key`, a restored backup works fine but Google accounts need to be
-  connected again.
+- A copy of `data/secret.key` (it unlocks the saved Google sign-ins) is kept beside them.
+- **USB stick:** plug one in and each night's copy goes to a `Family Calendar Backups`
+  folder on it too (the last 14). Turn that off in Parents → App → Backups.
+- **Parents → App → Backups** lists them, makes one on demand, saves a copy to your phone
+  or computer (a zip with the key, which restores on a new device too), and restores one.
+  Restoring saves today's data first, just in case.
+- `.env` isn't backed up. Keep a copy somewhere safe.
 
-**To restore a backup:**
+**To restore a backup by hand** (if the app won't start):
 
 ```bash
 cd /opt/family-calendar

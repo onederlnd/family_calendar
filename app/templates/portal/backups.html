@@ -22,7 +22,7 @@
   <table class="ledger">
     {% for b in backups %}
     <tr>
-      <td>{{ b.created.strftime('%b') }} {{ b.created.day }}, {{ b.created.strftime('%Y') }} <span class="hint-line block">{{ {"nightly": "Nightly", "manual": "Made by hand", "before-upgrade": "Before an update"}[b.kind] }} · {{ (b.size / 1024) | round | int }} KB</span></td>
+      <td>{{ b.created.strftime('%b') }} {{ b.created.day }}, {{ b.created.strftime('%Y') }} <span class="hint-line block">{{ {"nightly": "Nightly", "manual": "Made by hand", "before-upgrade": "Before an update", "before-restore": "Before a restore"}[b.kind] }} · {{ (b.size / 1024) | round | int }} KB</span></td>
       <td class="ledger-amt"><a class="btn" href="/portal/backups/{{ b.name }}" download>Download</a></td>
     </tr>
     {% endfor %}
