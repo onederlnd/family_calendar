@@ -191,8 +191,17 @@ def portal_home(
             today=datetime.now(ZoneInfo(get_household(db).timezone)).date(),
             tiles=tiles(db, request.app.state.settings, len(waiting["approvals"])),
             notice=NOTICES.get(notice or ""),
+            show_intro=not parent.parents_intro_seen,
         ),
     )
+
+
+@router.post("/portal/intro/seen")
+def intro_seen(parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    """The first-time "how Parents works" is closed: don't show it to this parent again."""
+    parent.parents_intro_seen = True
+    db.commit()
+    return redirect("/portal")
 
 
 @router.get("/portal/family")

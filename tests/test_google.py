@@ -683,6 +683,40 @@ def test_make_a_calendar_for_someone_without_one(gclient, gsettings, google):
     add_wall_event(gclient, title="Swim", member_ids=str(sam_id))
     sync(gclient)
     assert any(e["summary"] == "Swim" for e in google.live_events(made[0]["id"]))
+    assert made[0]["backgroundColor"] == BLUE  # Sam's color in the Google app too
+
+
+def test_a_persons_calendar_takes_their_color_in_google(gclient, gsettings, google):
+    google.add_calendar("kids@group.calendar.google.com", "Kids", color="#ff0000")
+    connect(gclient)
+    gclient.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    sam_id = rows(gsettings, "SELECT id FROM member WHERE name='Sam'")[0][0]
+    cals = dict(rows(gsettings, "SELECT google_id, id FROM google_calendar"))
+    kids = "kids@group.calendar.google.com"
+    gclient.post("/portal/google/calendars", data={f"who_{cals[PRIMARY]}": "all", f"who_{cals[kids]}": str(sam_id)})
+    assert google.calendars[kids]["backgroundColor"] == BLUE
+    assert google.calendars[PRIMARY]["backgroundColor"] != BLUE  # Everyone's keeps its own
+    sync(gclient)  # and the next sync doesn't undo it
+    assert rows(gsettings, "SELECT color FROM google_calendar WHERE id = ?", cals[kids]) == [(BLUE,)]
+    patches = [r for r in google.requests if r[0] == "PATCH" and "calendarList" in r[1]]
+    gclient.post("/portal/google/calendars", data={f"who_{cals[PRIMARY]}": "all", f"who_{cals[kids]}": str(sam_id)})
+    assert [r for r in google.requests if r[0] == "PATCH" and "calendarList" in r[1]] == patches  # already matches
+
+
+def test_an_older_connection_keeps_its_colors(gclient, gsettings, google):
+    google.add_calendar("kids@group.calendar.google.com", "Kids", color="#ff0000")
+    from tests.fake_google import COLOR
+
+    google.granted.remove(COLOR)
+    connect(gclient)
+    gclient.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    sam_id = rows(gsettings, "SELECT id FROM member WHERE name='Sam'")[0][0]
+    cals = dict(rows(gsettings, "SELECT google_id, id FROM google_calendar"))
+    kids = "kids@group.calendar.google.com"
+    resp = gclient.post("/portal/google/calendars",
+                        data={f"who_{cals[PRIMARY]}": "all", f"who_{cals[kids]}": str(sam_id)}, follow_redirects=False)
+    assert resp.status_code == 303 and google.calendars[kids]["backgroundColor"] != BLUE
+    assert not [r for r in google.requests if r[0] == "PATCH" and "calendarList" in r[1]]
 
 
 def test_making_a_calendar_says_plainly_when_it_cant(gclient, gsettings, google):

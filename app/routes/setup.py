@@ -160,7 +160,8 @@ def create_first_parent(
         return _passcode(request, db, values, str(e), status_code=400)
 
     household.name = household_name
-    parent = Member(household_id=household.id, name=values["name"], color=values["color"], role=PARENT, sort_order=0)
+    parent = Member(household_id=household.id, name=values["name"], color=values["color"], role=PARENT, sort_order=0,
+                    parents_intro_seen=True)  # they just set everything up
     set_passcode(parent, code)
     db.add(parent)
     if wizard:

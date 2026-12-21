@@ -26,13 +26,21 @@ SCOPES = [
     "https://www.googleapis.com/auth/calendar.events",
     # Create calendars, and rename or delete them (not their sharing, not other settings).
     "https://www.googleapis.com/auth/calendar.calendars",
+    # Set a calendar's color in Google to the person's color (not its sharing).
+    "https://www.googleapis.com/auth/calendar.calendarlist",
 ]
 MANAGE_SCOPE = "https://www.googleapis.com/auth/calendar.calendars"
+COLOR_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist"
 
 
 def can_manage(scopes: str | None) -> bool:
     """Did Google allow creating, renaming and deleting calendars at the last sign-in?"""
     return MANAGE_SCOPE in (scopes or "").split()
+
+
+def can_color(scopes: str | None) -> bool:
+    """Did Google allow setting calendar colors? (Accounts connected before 0.9 need to reconnect.)"""
+    return COLOR_SCOPE in (scopes or "").split()
 
 
 def redirect_uri(settings: Settings, base: str | None = None) -> str:

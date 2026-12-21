@@ -82,6 +82,11 @@ The calendar is built for your home network, not the open internet.
 - **Never** forward port 8000 on your router. To reach it from outside the house, use
   Tailscale (above): `tailscale serve`, **never** `tailscale funnel`, which would put it on the
   public internet.
+- **Tailscale only:** once every phone and tablet uses the https link, add
+  `FC_ALLOWED_NETWORKS=tailscale` to `.env` and restart. Then the calendar only answers the
+  family's Tailscale devices and the PC itself, not every device on the home Wi-Fi (a guest's
+  phone, a smart TV). The plain `http://192.168.1.50:8000` link stops working for the others.
+  To also let in the home Wi-Fi again, list it too: `FC_ALLOWED_NETWORKS=tailscale, 192.168.1.0/24`.
 - Only invite family to your Tailscale network. Anyone on it, like anyone on your home Wi-Fi,
   can open the wall pages, and the Guests page shows the Wi-Fi password.
 - Give each parent their own passcode, 6 digits or more if you can. Five wrong tries lock

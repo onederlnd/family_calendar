@@ -321,12 +321,32 @@ def _back(form, notice: str):
     return redirect(f"{nxt}{sep}notice={notice}")
 
 
+def _match_colors(request: Request, db: Session) -> None:
+    """Each calendar that's one person's takes that person's color in Google too. Best effort:
+    an account connected before this could ask for it, or a calendar Google won't let us color,
+    just keeps its color."""
+    members = {m.id: m for m in active_members(db)}
+    for cal in _all_calendars(db):
+        member = members.get(cal.member_id) if cal.enabled else None
+        if member is None or (cal.color or "").lower() == member.color.lower():
+            continue
+        if not oauth.can_color(cal.account.scopes) or cal.account.status == "reconnect":
+            continue
+        try:
+            _api(request, db, cal.account).set_calendar_color(cal.google_id, member.color)
+        except GoogleError as e:
+            log.warning("Couldn't color a Google calendar: %s", e)
+            continue
+        cal.color = member.color
+
+
 @router.post("/portal/google/calendars")
 async def google_save_calendars(
     request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
 ):
     form = await request.form()
     _apply_who(db, form)
+    _match_colors(request, db)
     bump_version(db)
     db.commit()
     request.app.state.sync.trigger()
@@ -430,8 +450,9 @@ async def google_calendar_for(
         log.warning("Couldn't make a calendar for a family member: %s", e)
         return _back(form, "make_failed")
     cal = GoogleCalendar(google_id=created["id"], name=name[:200], is_primary=False, writable=True, is_owner=True,
-                         enabled=True, member_id=member.id, color=member.color)
+                         enabled=True, member_id=member.id, color="")
     account.calendars.append(cal)
+    _match_colors(request, db)
     _ensure_default_calendar(db)
     bump_version(db)
     db.commit()

@@ -15,6 +15,21 @@
   {% include "portal/_add_tiles.html" %}
 </dialog>
 {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+{% if show_intro %}
+<dialog class="pop pop-small intro-pop" id="parents-intro" aria-labelledby="intro-title" data-pop-on-load>
+  <h2 class="intro-title" id="intro-title">Welcome to Parents, {{ parent.name }}</h2>
+  <p class="hint-line">Here's where the calendar gets set up. Four things to know:</p>
+  <ul class="intro-tips">
+    <li><span aria-hidden="true">🧩</span><span>Each tile opens one part: Family, Chores, Calendars and more.</span></li>
+    <li><span aria-hidden="true">➕</span><span>The round + adds an event, a chore or a list item.</span></li>
+    <li><span aria-hidden="true">✅</span><span>Needs You shows chores waiting for your OK.</span></li>
+    <li><span aria-hidden="true">🔒</span><span>It locks itself after a few minutes. Your passcode opens it again.</span></li>
+  </ul>
+  <form method="post" action="/portal/intro/seen" class="pop-choices">
+    <button class="btn primary" type="submit">Got It</button>
+  </form>
+</dialog>
+{% endif %}
 
 {% set count = needs.approvals | length + needs.reconnect | length + (1 if needs.jar else 0) %}
 {% if count %}

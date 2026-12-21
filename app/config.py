@@ -109,6 +109,10 @@ class Settings(BaseSettings):
     # Other names this computer is reached by (comma-separated), beyond its own name, any
     # address like 192.168.1.20, *.local and Tailscale names. See app/guard.py.
     allowed_hosts: str = ""
+    # Who may open the calendar at all, by network: empty lets every device on the home Wi-Fi
+    # in; "tailscale" lets in only the family's Tailscale devices (and this computer itself).
+    # Also takes address ranges, comma-separated, like "tailscale, 192.168.1.0/24". See app/guard.py.
+    allowed_networks: str = ""
 
     # Updates: "release" (the newest version) for families; "main" follows every change (developers).
     update_channel: str = "release"

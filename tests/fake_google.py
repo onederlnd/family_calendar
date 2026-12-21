@@ -13,6 +13,7 @@ def iso(dt: datetime) -> str:
 
 
 MANAGE = "https://www.googleapis.com/auth/calendar.calendars"
+COLOR = "https://www.googleapis.com/auth/calendar.calendarlist"
 
 
 class FakeGoogle:
@@ -34,7 +35,7 @@ class FakeGoogle:
         self.list_params: list[dict] = []  # the query of each events list call
         # What the person allows at sign-in; take out MANAGE to act like an older connection.
         self.granted = ["openid", "email", "https://www.googleapis.com/auth/calendar.readonly",
-                        "https://www.googleapis.com/auth/calendar.events", MANAGE]
+                        "https://www.googleapis.com/auth/calendar.events", MANAGE, COLOR]
         self._ids = itertools.count(1)
         self.add_calendar("parent@example.com", "Parent", primary=True)
 
@@ -93,6 +94,15 @@ class FakeGoogle:
         parts = [unquote(p) for p in path.removeprefix("/calendar/v3/").split("/")]
         if parts == ["users", "me", "calendarList"]:
             return httpx2.Response(200, json={"items": list(self.calendars.values())})
+        if parts[:3] == ["users", "me", "calendarList"] and len(parts) == 4 and method == "PATCH":
+            if COLOR not in self.granted:
+                return httpx2.Response(403, json={"error": {"message": "Request had insufficient authentication scopes."}})
+            if parts[3] not in self.calendars:
+                return httpx2.Response(404, json={"error": {"message": "no calendar"}})
+            if request.url.params.get("colorRgbFormat") != "true":
+                return httpx2.Response(400, json={"error": {"message": "colorRgbFormat needed"}})
+            self.calendars[parts[3]]["backgroundColor"] = json.loads(request.content)["backgroundColor"]
+            return httpx2.Response(200, json=self.calendars[parts[3]])
         if parts[0] == "calendars" and len(parts) <= 2:
             return self._calendar(method, parts[1] if len(parts) == 2 else None, request)
         if parts[0] == "calendars" and parts[2] == "events":

@@ -206,5 +206,7 @@
   });
 
   window.FCPop = { open, close, ask, confetti };
+  // A pop-up that opens by itself when the page loads (like the first-time Parents intro).
+  document.querySelectorAll("dialog[data-pop-on-load]").forEach((d) => open(d));
   confetti(document);
 })();

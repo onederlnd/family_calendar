@@ -348,3 +348,16 @@ def test_parents_pages_share_the_touch_layout(client, settings):
     # Labels read in Title Case; sentences stay as they are.
     assert ">Add Event</button>" in event
     assert "<span>Family Member</span>" in client.get("/portal/add").text
+
+
+def test_a_new_parent_sees_how_parents_works_once(client):
+    setup_parent(client)
+    assert "parents-intro" not in client.get("/portal").text  # the one who set it up
+    client.post("/portal/members/new", data={"name": "Jo", "role": "parent", "color": BLUE,
+                                             "passcode": "8642", "passcode_confirm": "8642"})
+    client.post("/portal/lock")
+    client.post("/portal/unlock/2", data={"passcode": "8642"})
+    html = client.get("/portal").text
+    assert "Welcome to Parents, Jo" in html and "data-pop-on-load" in html and "Needs You" in html
+    assert client.post("/portal/intro/seen", follow_redirects=False).headers["location"] == "/portal"
+    assert "parents-intro" not in client.get("/portal").text

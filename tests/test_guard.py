@@ -160,3 +160,36 @@ def test_huge_requests_are_refused(client):
     # A backup file may be bigger.
     resp = client.post("/portal/backups/restore-file", files={"file": ("x.db", b"z" * (2 * 1024 * 1024))})
     assert resp.status_code != 413
+
+
+# ---------- Tailscale only (FC_ALLOWED_NETWORKS) ----------
+
+def test_everyone_on_the_wifi_gets_in_by_default(settings):
+    with TestClient(create_app(settings), client=("192.168.1.50", 50000)) as c:
+        assert c.get("/healthz").status_code == 200
+
+
+def test_tailscale_only_lets_in_tailscale_and_this_computer(settings):
+    settings.allowed_networks = "tailscale"
+    app = create_app(settings)
+    for addr, ok in [("100.101.102.103", True), ("fd7a:115c:a1e0::1234", True), ("127.0.0.1", True),
+                     ("::1", True), ("192.168.1.50", False), ("8.8.8.8", False), ("testclient", False)]:
+        with TestClient(app, client=(addr, 50000)) as c:
+            resp = c.get("/healthz")
+            assert (resp.status_code == 200) is ok, addr
+            if not ok:
+                assert resp.status_code == 403 and "Tailscale" in resp.text
+
+
+def test_extra_ranges_can_be_let_in(settings):
+    from app.guard import allowed_networks, client_ok
+
+    settings.allowed_networks = "tailscale, 192.168.1.0/24"
+    nets = allowed_networks(settings)
+    assert client_ok(("192.168.1.50", 1), nets) and not client_ok(("192.168.2.50", 1), nets)
+    assert client_ok(("::ffff:100.64.0.9", 1), nets)
+    settings.allowed_networks = ""
+    assert allowed_networks(settings) is None and client_ok(None, None)
+    settings.allowed_networks = "not-a-range"
+    with pytest.raises(ValueError):
+        allowed_networks(settings)

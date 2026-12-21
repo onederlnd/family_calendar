@@ -158,6 +158,8 @@ class Member(Base):
     # Removed members are deactivated rather than deleted, so their chore and
     # money history (later steps) stays intact.
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # A parent added later sees a short "how Parents works" the first time they open it.
+    parents_intro_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_true())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     household: Mapped[Household] = relationship(back_populates="members")

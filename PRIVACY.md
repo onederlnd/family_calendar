@@ -22,6 +22,10 @@ permission to:
   appear on the family screen.
 - **View and edit events** (`calendar.events`): to show events on the family screen, and to
   save events created or changed on the screen back to your Google Calendar.
+- **Make calendars for the family** (`calendar.calendars`): to create a calendar for a family
+  member, and rename or delete the ones the app made.
+- **Set calendar colors** (`calendar.calendarlist`): to color a family member's calendar with
+  their color, so it matches on the screen and in Google Calendar.
 
 ## How the data is used
 

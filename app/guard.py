@@ -7,6 +7,8 @@
 - Security headers: no showing the calendar inside another site's page, scripts only from the
   calendar itself.
 - No huge requests: forms are small. Only restoring a backup file may send more.
+- Optionally (FC_ALLOWED_NETWORKS=tailscale), only answer the family's Tailscale devices and
+  this computer itself, not everything on the home Wi-Fi.
 """
 
 import ipaddress
@@ -41,6 +43,37 @@ HEADERS = [
     (b"x-frame-options", b"DENY"),
     (b"referrer-policy", b"same-origin"),
 ]
+
+
+# Tailscale gives each device an address in these ranges.
+TAILSCALE_NETWORKS = ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]
+
+
+def allowed_networks(settings: Settings) -> list | None:
+    """The address ranges let in, or None for everyone (the default)."""
+    words = [w.strip().lower() for w in settings.allowed_networks.split(",") if w.strip()]
+    if not words:
+        return None
+    nets = []
+    for w in words:
+        for net in (TAILSCALE_NETWORKS if w == "tailscale" else [w]):
+            nets.append(ipaddress.ip_network(net, strict=False))  # a typo stops the app at startup
+    return nets
+
+
+def client_ok(client: tuple | None, nets: list | None) -> bool:
+    """This computer itself always gets in (Tailscale's https link arrives from it too)."""
+    if nets is None:
+        return True
+    try:
+        addr = ipaddress.ip_address(client[0]) if client else None
+    except ValueError:
+        return False
+    if addr is None:
+        return False
+    if getattr(addr, "ipv4_mapped", None):
+        addr = addr.ipv4_mapped
+    return addr.is_loopback or any(addr in n for n in nets if n.version == addr.version)
 
 
 def _host_only(host: str) -> str:
@@ -117,10 +150,14 @@ class Guard:
     def __init__(self, app: ASGIApp, settings: Settings):
         self.app = app
         self.names = allowed_hosts(settings)
+        self.nets = allowed_networks(settings)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        if not client_ok(scope.get("client"), self.nets):
+            return await PlainTextResponse("This calendar only opens over the family's Tailscale.",
+                                           status_code=403)(scope, receive, send)
         headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope["headers"]}
         if not host_ok(headers.get("host", ""), self.names):
             return await PlainTextResponse("Unknown address", status_code=400)(scope, receive, send)

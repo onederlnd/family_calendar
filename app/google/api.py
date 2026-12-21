@@ -57,6 +57,12 @@ class GoogleCalendarApi:
     def rename_calendar(self, calendar_id: str, name: str) -> dict:
         return self._check(self._request("PATCH", f"/calendars/{quote(calendar_id, safe='')}", json={"summary": name}))
 
+    def set_calendar_color(self, calendar_id: str, color: str) -> dict:
+        """Color it in Google too, so it matches the person on the wall and in the Google app."""
+        return self._check(self._request(
+            "PATCH", f"/users/me/calendarList/{quote(calendar_id, safe='')}", params={"colorRgbFormat": "true"},
+            json={"backgroundColor": color, "foregroundColor": "#ffffff"}))
+
     def delete_calendar(self, calendar_id: str) -> None:
         resp = self._request("DELETE", f"/calendars/{quote(calendar_id, safe='')}")
         if resp.status_code in (404, 410):  # already gone
