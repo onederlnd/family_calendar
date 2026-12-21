@@ -15,7 +15,7 @@ while ($true) {
     if ((Test-Path $Log) -and (Get-Item $Log).Length -gt 5MB) { Move-Item -Force $Log "$Log.old" }
     Add-Content $Log "$(Get-Date -Format s) Starting Family Calendar"
     # Same as `scripts\dev.cmd --lan`, without auto-reload.
-    & $Uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1 *>> $Log
+    & $Uv run --frozen uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1 *>> $Log
     Add-Content $Log "$(Get-Date -Format s) Stopped (exit code $LASTEXITCODE); starting again in 10 seconds"
     Start-Sleep -Seconds 10
 }

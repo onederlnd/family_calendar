@@ -96,11 +96,71 @@ def test_refuses_when_this_copy_has_its_own_changes(repos):
     (app / "app.txt").write_text("edited by hand")
     updater = Updater(app, install_packages=[], restart=lambda: None)
     check = updater.check()
-    assert check.new_changes and not check.can_update and "changes of its own" in check.problem
+    assert check.new_changes and not check.can_update and "changes of its own (app.txt)" in check.problem
     updater.start_install()
     wait_for(updater)
     assert updater.state == "failed"
     assert (app / "app.txt").read_text() == "edited by hand"
+
+
+def test_edits_to_the_sample_env_lock_and_docs_are_saved_and_undone(repos, monkeypatch):
+    monkeypatch.delenv("INVOCATION_ID", raising=False)
+    monkeypatch.delenv("FC_RESTARTS_ITSELF", raising=False)
+    dev, app = repos
+    (dev / "docs").mkdir()
+    commit(dev, ".env.example", "FC_X=\n", "Sample settings")
+    commit(dev, "uv.lock", "lock v1", "Lock")
+    commit(dev, "docs/setup.md", "# Setup", "Docs")
+    git(dev, "push", "-q", "origin", "main")
+    git(app, "pull", "-q")
+    commit(dev, "app.txt", "v2", "Second version")
+    commit(dev, "uv.lock", "lock v2", "New packages")
+    git(dev, "push", "-q", "origin", "main")
+    (app / ".env.example").write_text("FC_X=mine\n")
+    (app / "uv.lock").write_text("lock edited")
+    (app / "docs/setup.md").write_text("# My notes")
+    git(app, "add", "docs/setup.md")  # staged counts too
+
+    updater = Updater(app, install_packages=[], restart=lambda: None)
+    check = updater.check()
+    assert check.can_update and sorted(check.set_aside) == [".env.example", "docs/setup.md", "uv.lock"]
+    assert updater.start_install()
+    wait_for(updater)
+    assert updater.state == "done", updater.message
+    assert "were saved in data/update-backups/" in updater.message
+    assert (app / "app.txt").read_text() == "v2" and (app / "uv.lock").read_text() == "lock v2"
+    assert (app / ".env.example").read_text() == "FC_X=\n" and git(app, "status", "--porcelain", "--untracked-files=no") == ""
+    [backup] = (app / "data" / "update-backups").iterdir()
+    assert (backup / ".env.example").read_text() == "FC_X=mine\n"
+    assert (backup / "uv.lock").read_text() == "lock edited"
+    assert (backup / "docs" / "setup.md").read_text() == "# My notes"
+
+
+def test_a_code_edit_still_stops_it_and_nothing_is_set_aside(repos):
+    dev, app = repos
+    commit(dev, "uv.lock", "lock v1", "Lock")
+    git(dev, "push", "-q", "origin", "main")
+    git(app, "pull", "-q")
+    commit(dev, "app.txt", "v2", "Second version")
+    git(dev, "push", "-q", "origin", "main")
+    (app / "app.txt").write_text("edited by hand")
+    (app / "uv.lock").write_text("lock edited")
+    updater = Updater(app, install_packages=[], restart=lambda: None)
+    check = updater.check()
+    assert "(app.txt)" in check.problem and "uv.lock" not in check.problem
+    updater.start_install()
+    wait_for(updater)
+    assert updater.state == "failed" and (app / "uv.lock").read_text() == "lock edited"
+    assert not (app / "data").exists()
+
+
+def test_changed_files_reads_renames_and_spaces():
+    from app.updater import changed_files, set_aside_ok
+
+    z = " M app/x.py\0R  new name.md\0old name.md\0M  uv.lock\0"
+    assert changed_files(z) == ["app/x.py", "new name.md", "uv.lock"]
+    assert set_aside_ok(".env.example") and set_aside_ok("docs/a.md") and set_aside_ok("README.md")
+    assert not set_aside_ok("app/x.py") and not set_aside_ok(".env") and not set_aside_ok("scripts/run.ps1")
 
 
 def test_refuses_when_this_copy_has_its_own_commits(repos):
