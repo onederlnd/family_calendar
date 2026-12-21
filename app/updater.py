@@ -1,13 +1,19 @@
-"""Updating the app from GitHub, started by a parent from the portal.
+"""Updating the app, started by a parent from the portal.
 
-Only ever fast-forwards the `main` branch from the `origin` remote this copy was cloned
-from, and refuses if this copy has changes of its own to the code. Edits to files nobody
-needs to edit (the sample .env, uv.lock, the docs) are copied to data/update-backups/ and
-put back to GitHub's version, so they never block an update. After installing, a copy run by
-systemd (the Pi) restarts itself; the database is backed up automatically when the new
-version upgrades it.
+Families get releases: the newest version tag (v1.2.3) on the `origin` remote this copy was
+downloaded from, with short notes from app/release_notes.json. A developer can follow every
+change on `main` instead with FC_UPDATE_CHANNEL=main.
+
+It only ever moves forward (a fast-forward), and refuses if this copy has changes of its own
+to the code. Edits to files nobody needs to edit (the sample .env, uv.lock, the docs) are
+copied to data/update-backups/ and put back first, so they never block an update. After
+installing, a copy run by systemd (the Pi) or the Windows loop restarts itself; the database
+is backed up automatically when the new version upgrades it.
+
+Everything a parent reads here says "update" and "version": never git, branches or commits.
 """
 
+import json
 import logging
 import os
 import re
@@ -49,23 +55,64 @@ class UpdateError(Exception):
     """Something a parent should read: says what went wrong in plain words."""
 
 
+RELEASE = "release"
+MAIN = "main"
+TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+VERSION_RE = re.compile(r'^VERSION\s*=\s*"([^"]+)"', re.MULTILINE)
+NOTES_FILE = "app/release_notes.json"
+GENERIC_NOTE = "Improvements and fixes."
+
+
+def version_key(version: str) -> tuple[int, int, int] | None:
+    m = TAG_RE.match("v" + version.removeprefix("v"))
+    return (int(m[1]), int(m[2]), int(m[3])) if m else None
+
+
+def notes_for(notes_json: str | None, version: str) -> tuple[str | None, list[str]]:
+    """The date and the bullets one version's notes give, from release_notes.json."""
+    try:
+        for entry in json.loads(notes_json or "[]"):
+            if entry.get("version") == version:
+                return entry.get("date"), [str(n) for n in entry.get("notes", []) if str(n).strip()]
+    except (ValueError, AttributeError, TypeError):
+        log.warning("release_notes.json can't be read")
+    return None, []
+
+
 @dataclass
-class Version:
-    commit: str
+class Release:
+    version: str  # "1.2.3"; on the main channel, a short code for the change
     date: str
-    subject: str
+    notes: list[str] = field(default_factory=list)
+
+    def as_dict(self) -> dict:
+        return {"version": self.version, "date": self.date, "notes": self.notes}
 
 
 @dataclass
 class CheckResult:
-    current: Version
-    new_changes: list[Version] = field(default_factory=list)
+    current: Release
+    newer: list[Release] = field(default_factory=list)  # newest first
     problem: str | None = None  # why it can't update, if it can't
     set_aside: list[str] = field(default_factory=list)  # edited files the update will save and undo
+    target: str | None = None  # what to move to: a tag, or origin/main
+
+    @property
+    def newest(self) -> Release | None:
+        return self.newer[0] if self.newer else None
+
+    @property
+    def new_changes(self) -> list[Release]:
+        return self.newer
 
     @property
     def can_update(self) -> bool:
-        return bool(self.new_changes) and self.problem is None
+        return bool(self.newer) and self.problem is None
+
+    def as_dict(self) -> dict:
+        return {"current": self.current.as_dict(), "newest": self.newest.as_dict() if self.newest else None,
+                "releases": [r.as_dict() for r in self.newer], "can_update": self.can_update,
+                "problem": self.problem}
 
 
 def find_uv() -> str | None:
@@ -92,8 +139,9 @@ def starts_again_by_itself() -> bool:
 
 
 class Updater:
-    def __init__(self, repo: Path, install_packages: list[str] | None = None, restart=None):
+    def __init__(self, repo: Path, install_packages: list[str] | None = None, restart=None, channel: str = RELEASE):
         self.repo = repo
+        self.channel = MAIN if channel == MAIN else RELEASE
         # Install the new version's packages. --inexact keeps developer tools on a computer.
         uv = find_uv()
         self.install_packages = install_packages if install_packages is not None else (
@@ -105,69 +153,106 @@ class Updater:
         self.message = ""
         self.last_check: CheckResult | None = None
 
-    # ---------- git ----------
+    # ---------- git (never named to a parent) ----------
 
-    def _git(self, *args: str, timeout: int = 60, strip: bool = True) -> str:
+    def _run(self, args: tuple[str, ...], timeout: int) -> subprocess.CompletedProcess:
         env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
         try:
-            done = subprocess.run(
-                ["git", "-C", str(self.repo), *args], capture_output=True, text=True, timeout=timeout, env=env
-            )
+            return subprocess.run(["git", "-C", str(self.repo), *args], capture_output=True, text=True,
+                                  timeout=timeout, env=env, check=False)
         except FileNotFoundError:
-            raise UpdateError("Git isn't installed on this device.")
+            raise UpdateError("This device is missing a tool the updater needs. See the setup guide.")
         except subprocess.TimeoutExpired:
-            raise UpdateError("GitHub took too long to answer. Check the internet connection and try again.")
+            raise UpdateError("The update server took too long to answer. Check the internet connection "
+                              "and try again.")
+
+    def _git(self, *args: str, timeout: int = 60, strip: bool = True) -> str:
+        done = self._run(args, timeout)
         if done.returncode != 0:
-            raise UpdateError(done.stderr.strip().splitlines()[-1] if done.stderr.strip() else f"git {args[0]} failed")
+            log.warning("git %s failed: %s", " ".join(args[:2]), done.stderr.strip())
+            raise UpdateError("Something went wrong while updating. Nothing was changed.")
         return done.stdout.strip() if strip else done.stdout
 
-    def _version(self, ref: str) -> Version:
-        commit, date, subject = self._git("log", "-1", "--format=%h%x09%cs%x09%s", ref).split("\t", 2)
-        return Version(commit, date, subject)
+    def _ok(self, *args: str) -> bool:
+        return self._run(args, 60).returncode == 0
+
+    def _show(self, ref: str, path: str) -> str | None:
+        done = self._run(("show", f"{ref}:{path}"), 60)
+        return done.stdout if done.returncode == 0 else None
+
+    def _release_at(self, ref: str, version: str | None = None) -> Release:
+        """The version at a ref (its app/version.py unless given), with its notes and date."""
+        if version is None:
+            m = VERSION_RE.search(self._show(ref, "app/version.py") or "")
+            version = m[1] if m else "0.0.0"
+        date, notes = notes_for(self._show(ref, NOTES_FILE), version)
+        return Release(version, date or self._git("log", "-1", "--format=%cs", ref), notes)
 
     def source(self) -> str | None:
-        """Where updates come from, without any password that might be in the address."""
+        """Where updates come from, without any password that might be in the address (for logs)."""
         try:
             url = self._git("remote", "get-url", "origin")
         except UpdateError:
             return None
         return re.sub(r"//[^/@]*@", "//", url).removesuffix(".git").removeprefix("https://")
 
-    def current(self) -> Version | None:
+    def current(self) -> Release | None:
         try:
-            return self._version("HEAD")
+            if self.channel == MAIN:
+                code, date, subject = self._git("log", "-1", "--format=%h%x09%cs%x09%s", "HEAD").split("\t", 2)
+                return Release(code, date, [subject])
+            return self._release_at("HEAD")
         except UpdateError:
             return None
 
     def check(self) -> CheckResult:
-        """Ask GitHub what's new. Never changes this copy."""
+        """Ask what's new. Never changes this copy."""
         if not (self.repo / ".git").exists():
-            raise UpdateError("This copy wasn't downloaded with git, so it can't update itself.")
-        current = self._version("HEAD")
+            raise UpdateError("This copy wasn't installed in a way that can update itself. "
+                              "Install it again from the setup guide to get updates.")
         try:
-            self._git("fetch", "--quiet", "origin", BRANCH, timeout=90)
-        except UpdateError as e:
-            raise UpdateError(f"Couldn't reach GitHub ({e}). Check the internet connection and try again.")
-        remote = f"origin/{BRANCH}"
-        lines = self._git("log", "--format=%h%x09%cs%x09%s", f"HEAD..{remote}")
-        new = [Version(*line.split("\t", 2)) for line in lines.splitlines() if line]
-        result = CheckResult(current, new)
+            if self.channel == MAIN:
+                self._git("fetch", "--quiet", "origin", BRANCH, timeout=90)
+            else:
+                self._git("fetch", "--quiet", "--tags", "--force", "origin", timeout=90)
+        except UpdateError:
+            raise UpdateError("Couldn't reach the update server. Check the internet connection and try again.")
+        result = self._check_main() if self.channel == MAIN else self._check_releases()
 
         branch = self._git("rev-parse", "--abbrev-ref", "HEAD")
-        ahead = int(self._git("rev-list", "--count", f"{remote}..HEAD") or 0)
         changed = changed_files(self._git("status", "--porcelain", "-z", "--untracked-files=no", strip=False))
         code = [p for p in changed if not set_aside_ok(p)]
         result.set_aside = [p for p in changed if set_aside_ok(p)]
         if branch != BRANCH:
-            result.problem = f"This copy is on the “{branch}” branch, not “{BRANCH}”, so it won't update itself."
+            result.problem = "This copy is set up for testing, so it won't update itself. Update it by hand."
         elif code:
             shown = ", ".join(code[:5]) + (f" and {len(code) - 5} more" if len(code) > 5 else "")
             result.problem = (f"This copy has changes of its own ({shown}), so updating could lose them. "
                               "Update it by hand.")
-        elif ahead:
-            result.problem = "This copy has changes GitHub doesn't, so it won't update itself. Update it by hand."
+        elif result.target and not self._ok("merge-base", "--is-ancestor", "HEAD", result.target):
+            result.problem = ("This copy has changes of its own that the new version doesn't, "
+                              "so it won't update itself. Update it by hand.")
         self.last_check = result
         return result
+
+    def _check_main(self) -> CheckResult:
+        current = self.current() or Release("?", "")
+        lines = self._git("log", "--format=%h%x09%cs%x09%s", f"HEAD..origin/{BRANCH}")
+        newer = [Release(c, d, [s]) for c, d, s in (line.split("\t", 2) for line in lines.splitlines() if line)]
+        return CheckResult(current, newer, target=f"origin/{BRANCH}" if newer else None)
+
+    def _check_releases(self) -> CheckResult:
+        current = self._release_at("HEAD")
+        have = version_key(current.version) or (0, 0, 0)
+        tags = sorted(((version_key(t), t) for t in self._git("tag", "--list", "v*").split() if TAG_RE.match(t)),
+                      reverse=True)
+        newer = []
+        for key, tag in tags:
+            if key <= have:
+                break
+            release = self._release_at(f"refs/tags/{tag}", tag[1:])
+            newer.append(release if release.notes else Release(release.version, release.date, [GENERIC_NOTE]))
+        return CheckResult(current, newer, target=f"refs/tags/{tags[0][1]}" if newer else None)
 
     # ---------- installing ----------
 
@@ -184,29 +269,29 @@ class Updater:
             check = self.check()
             if check.problem:
                 raise UpdateError(check.problem)
-            if not check.new_changes:
+            if not check.newer:
                 self.state, self.message = "done", "Already up to date."
                 return
             saved = self._set_aside(check.set_aside)
-            self._git("merge", "--ff-only", "--quiet", f"origin/{BRANCH}")
+            self._git("merge", "--ff-only", "--quiet", check.target)
             if self.install_packages:
                 self.message = "Installing…"
                 done = subprocess.run(
-                    self.install_packages, cwd=self.repo, capture_output=True, text=True, timeout=900
+                    self.install_packages, cwd=self.repo, capture_output=True, text=True, timeout=900, check=False
                 )
                 if done.returncode != 0:
                     log.error("Package install failed: %s", done.stderr)
                     raise UpdateError("The new version downloaded, but installing its packages failed. "
                                       + FINISH_BY_HAND)
-            new = self._version("HEAD")
+            new = self.current() or Release("?", "")
             self.last_check = CheckResult(new)
             note = f" Your edits to {', '.join(check.set_aside)} were saved in {saved}." if saved else ""
             if starts_again_by_itself():
                 # "restarting" keeps the Updates page waiting until the new version answers.
-                self.state, self.message = "restarting", f"Updated to {new.commit}. Restarting…{note}"
+                self.state, self.message = "restarting", f"Updated to version {new.version}. Restarting…{note}"
                 self.restart()
             else:
-                self.state, self.message = "done", f"Updated to {new.commit}. Restart the app to use it.{note}"
+                self.state, self.message = "done", f"Updated to version {new.version}. Restart the app to use it.{note}"
         except UpdateError as e:
             self.state, self.message = "failed", str(e)
         except Exception:

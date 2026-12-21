@@ -152,7 +152,7 @@ def create_app(
     app.state.templates = templates
     app.state.google_http = google_http
     app.state.sync = sync_runner
-    app.state.updater = updater or Updater(PROJECT_ROOT)
+    app.state.updater = updater or Updater(PROJECT_ROOT, channel=settings.update_channel)
     app.state.weather = WeatherService(weather_http)
     app.state.school_http = school_http
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")

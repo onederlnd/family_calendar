@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     # address like 192.168.1.20, *.local and Tailscale names. See app/guard.py.
     allowed_hosts: str = ""
 
+    # Updates: "release" (the newest version) for families; "main" follows every change (developers).
+    update_channel: str = "release"
+
     # Backups (see app/backup.py). Empty backup_dir means data/backups next to the database.
     backup_dir: str = ""
     backup_keep: int = 14  # nightly copies to keep; 0 turns nightly backups off

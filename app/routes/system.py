@@ -120,7 +120,7 @@ def backup_download(request: Request, name: str, parent: Member = Depends(requir
     return FileResponse(found.path, media_type="application/vnd.sqlite3", filename=found.name)
 
 
-# ---------- Updates from GitHub ----------
+# ---------- Updates ----------
 
 
 @router.get("/portal/updates")
@@ -147,6 +147,18 @@ def updates_check(request: Request, parent: Member = Depends(require_parent)):
     )
 
 
+@router.get("/portal/updates/info")
+def updates_info(request: Request, parent: Member = Depends(require_parent)):
+    """This version, the newest one, and the notes for each version in between."""
+    updater = request.app.state.updater
+    try:
+        return updater.check().as_dict()
+    except UpdateError as e:
+        current = updater.current()
+        return {"current": current.as_dict() if current else None, "newest": None, "releases": [],
+                "can_update": False, "problem": str(e)}
+
+
 @router.post("/portal/updates/install")
 def updates_install(request: Request, parent: Member = Depends(require_parent)):
     request.app.state.updater.start_install()
@@ -157,7 +169,7 @@ def updates_install(request: Request, parent: Member = Depends(require_parent)):
 def updates_status(request: Request, parent: Member = Depends(require_parent)):
     updater = request.app.state.updater
     current = updater.current()
-    return {"state": updater.state, "message": updater.message, "commit": current.commit if current else None}
+    return {"state": updater.state, "message": updater.message, "version": current.version if current else None}
 
 
 # ---------- Weather ----------

@@ -10,9 +10,9 @@
 <section class="card">
   <h2>This Version</h2>
   {% if current %}
-  <p class="hint-line">{{ current.subject }} <span class="tag">{{ current.commit }} · {{ current.date }}</span></p>
+  <p class="hint-line">Version {{ current.version }} <span class="tag">{{ current.date }}</span></p>
   {% else %}
-  <p class="hint-line">Unknown: this copy wasn't downloaded with git.</p>
+  <p class="hint-line">Unknown: this copy can't update itself.</p>
   {% endif %}
 </section>
 
@@ -29,7 +29,7 @@
 {% if updater.state not in ("running", "restarting") %}
 <section class="card">
   <div class="card-head">
-    <h2>Check GitHub for a Newer Version</h2>
+    <h2>Check for a Newer Version</h2>
     <form method="post" action="/portal/updates/check"><button class="btn{% if not check %} primary{% endif %}" type="submit">Check for Updates</button></form>
   </div>
   {% if error %}
@@ -38,9 +38,9 @@
     {% if not check.new_changes %}
     <p class="hint-line">You're up to date.</p>
     {% else %}
-    <p class="hint-line">{{ check.new_changes | length }} change{{ 's' if check.new_changes | length != 1 }} since this version:</p>
+    <p class="hint-line">Version {{ check.newest.version }} is ready. What's new:</p>
     <ul class="change-list">
-      {% for c in check.new_changes[:20] %}<li>{{ c.subject }} <span class="tag">{{ c.date }}</span></li>{% endfor %}
+      {% for r in check.newer[:10] %}{% for n in r.notes %}<li>{{ n }}{% if loop.first %} <span class="tag">{{ r.version }}</span>{% endif %}</li>{% endfor %}{% endfor %}
     </ul>
     {% if check.problem %}
     <p class="field-error">{{ check.problem }}</p>
@@ -51,8 +51,6 @@
     <p class="hint">Your family's data is backed up automatically before the update changes anything.</p>
     {% endif %}
     {% endif %}
-  {% else %}
-  {% if updater.source() %}<p class="hint-line">Updates come from <code>{{ updater.source() }}</code>.</p>{% endif %}
   {% endif %}
 </section>
 {% endif %}
