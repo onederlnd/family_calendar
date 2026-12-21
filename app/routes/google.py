@@ -45,6 +45,7 @@ NOTICES = {
     "cal_made": ("Made a new calendar in Google. Their events will go there.", "ok"),
     "make_failed": ("Google didn't make the calendar. Check the internet connection and try again.", "error"),
     "cant_make": ("To make calendars from here, reconnect your Google account and allow it.", "error"),
+    "name_needed": ("Give the new calendar a name first.", "error"),
 }
 MAX_CALENDAR_NAME = 100
 
@@ -427,6 +428,32 @@ def google_calendar_new(
     return redirect("/portal/google?notice=cal_added")
 
 
+def _make_calendar(request: Request, db: Session, form, name: str, member: Member | None):
+    """Make a Google calendar in the first account allowed to, keeping the page's choices so far,
+    and go back to the page with how it went."""
+    account = next((a for a in db.scalars(select(GoogleAccount).order_by(GoogleAccount.id))
+                    if oauth.can_manage(a.scopes) and a.status != "reconnect"), None)
+    if account is None:
+        db.commit()
+        return _back(form, "cant_make")
+    try:
+        created = _api(request, db, account).create_calendar(name, get_household(db).timezone)
+    except GoogleError as e:
+        db.commit()
+        log.warning("Couldn't make a calendar: %s", e)
+        return _back(form, "make_failed")
+    cal = GoogleCalendar(google_id=created["id"], name=name[:200], is_primary=False, writable=True, is_owner=True,
+                         enabled=True, member_id=member.id if member else None, color="")
+    account.calendars.append(cal)
+    _match_colors(request, db)  # their color in Google too, when allowed
+    cal.color = cal.color or (member.color if member else "#2f6f5e")  # the next sync brings Google's
+    _ensure_default_calendar(db)
+    bump_version(db)
+    db.commit()
+    request.app.state.sync.trigger()
+    return _back(form, "cal_made")
+
+
 @router.post("/portal/google/calendars/for/{member_id}")
 async def google_calendar_for(
     request: Request, member_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
@@ -437,27 +464,23 @@ async def google_calendar_for(
     member = get_active_member(db, member_id)
     if member is None:
         raise HTTPException(404, "Not found")
-    account = next((a for a in db.scalars(select(GoogleAccount).order_by(GoogleAccount.id))
-                    if oauth.can_manage(a.scopes) and a.status != "reconnect"), None)
-    if account is None:
+    return _make_calendar(request, db, form, f"{member.name} · Family Calendar"[:MAX_CALENDAR_NAME], member)
+
+
+@router.post("/portal/google/calendars/make")
+async def google_calendar_make(
+    request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    """Setup's "Make a calendar": a name (Family, Soccer…) and who it's for, from the calendar list."""
+    form = await request.form()
+    _apply_who(db, form)
+    name = _clean_name(str(form.get("new_name", "")))
+    if name is None:
         db.commit()
-        return _back(form, "cant_make")
-    name = f"{member.name} · Family Calendar"[:MAX_CALENDAR_NAME]
-    try:
-        created = _api(request, db, account).create_calendar(name, get_household(db).timezone)
-    except GoogleError as e:
-        db.commit()
-        log.warning("Couldn't make a calendar for a family member: %s", e)
-        return _back(form, "make_failed")
-    cal = GoogleCalendar(google_id=created["id"], name=name[:200], is_primary=False, writable=True, is_owner=True,
-                         enabled=True, member_id=member.id, color="")
-    account.calendars.append(cal)
-    _match_colors(request, db)
-    _ensure_default_calendar(db)
-    bump_version(db)
-    db.commit()
-    request.app.state.sync.trigger()
-    return _back(form, "cal_made")
+        return _back(form, "name_needed")
+    raw = str(form.get("new_member_id", ""))
+    member = get_active_member(db, int(raw)) if raw.isdigit() else None
+    return _make_calendar(request, db, form, name, member)
 
 
 def _managed_calendar_or_404(db: Session, calendar_id: int) -> GoogleCalendar:

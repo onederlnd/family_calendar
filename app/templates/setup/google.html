@@ -24,7 +24,7 @@
 
   {% else %}
   <form method="post" action="/setup/google" class="setup-gcal">
-    {% include "portal/_google_calendars.html" %}
+    {% set make_named = true %}{% include "portal/_google_calendars.html" %}
     <div class="setup-more-link">
       <button class="link-btn" type="submit" formaction="/portal/google/connect" formnovalidate>Add Another Google Account</button>
       <input type="hidden" name="member_id" value="{{ parent.id }}">

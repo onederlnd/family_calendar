@@ -135,3 +135,22 @@ def test_nightly_backups_can_be_turned_off(wizard, gsettings):
     wizard.post("/portal/backups/nightly", data={})
     assert rows(gsettings, "SELECT nightly_backups FROM household") == [(0,)]
     assert "Nightly backups are off" in wizard.get("/portal/app").text
+
+
+def test_setup_can_make_a_named_calendar(wizard, gsettings, google):
+    resp = wizard.post("/portal/google/connect", data={"member_id": "1", "next": "/setup/google"}, follow_redirects=False)
+    state = parse_qs(urlparse(resp.headers["location"]).query)["state"][0]
+    wizard.get("/portal/google/callback", params={"state": state, "code": "good-code"})
+    page = wizard.get("/setup/google").text
+    assert 'name="new_name"' in page and 'formaction="/portal/google/calendars/make"' in page
+    assert 'name="new_name"' not in wizard.get("/portal/google").text  # it has its own Add a Calendar card
+
+    resp = wizard.post("/portal/google/calendars/make", data={"new_name": "  ", "next": "/setup/google"},
+                       follow_redirects=False)
+    assert resp.headers["location"] == "/setup/google?notice=name_needed"
+    resp = wizard.post("/portal/google/calendars/make",
+                       data={"new_name": "Soccer", "new_member_id": "1", "next": "/setup/google"}, follow_redirects=False)
+    assert resp.headers["location"] == "/setup/google?notice=cal_made"
+    made = [c for c in google.calendars.values() if c["summary"] == "Soccer"]
+    assert len(made) == 1
+    assert "Made a new calendar in Google." in wizard.get("/setup/google?notice=cal_made").text

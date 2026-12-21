@@ -64,6 +64,11 @@ a.appx-row.appx-link { color: inherit; text-decoration: none; }
 .gcal-make { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--line); }
 .gcal-make-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .gcal-make-btn { border-color: var(--member-color); color: var(--ink); min-height: 48px; }
+.gcal-make-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.gcal-make-row input { flex: 1 1 12rem; min-height: 48px; font: inherit; font-size: 1.12rem; padding: 0 0.8rem;
+  border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+.gcal-make-row select { flex: 0 1 11rem; min-height: 48px; }
+.gcal-make-named .gcal-make-btn { border-color: var(--accent, var(--line)); }
 .gcal-default { margin-top: 0.75rem; }
 .gcal-who .who-chip:not([style]) { --member-color: var(--accent); }
 .gcal-who .who-chip:not([style]) .who-inner { padding-left: 0.9rem; }

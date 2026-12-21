@@ -49,3 +49,18 @@
   </div>
 </div>
 {% endif %}
+
+{% if manageable and make_named %}
+{# Setup only: Parents -> Calendars has its own Add a Calendar card. #}
+<div class="gcal-make gcal-make-named">
+  <p class="hint-line">Want another one, like Family or Soccer? Make it here:</p>
+  <div class="gcal-make-row">
+    <input type="text" name="new_name" maxlength="100" placeholder="Calendar name" aria-label="New calendar's name">
+    <select name="new_member_id" aria-label="Who it's for">
+      <option value="">For everyone</option>
+      {% for m in members %}<option value="{{ m.id }}">For {{ m.name }}</option>{% endfor %}
+    </select>
+    <button class="btn gcal-make-btn" type="submit" formaction="/portal/google/calendars/make" formnovalidate>+ Make Calendar</button>
+  </div>
+</div>
+{% endif %}

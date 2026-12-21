@@ -26,6 +26,7 @@ SETUP_NOTICES = {
     "cal_made": ("Made a new calendar in Google.", "ok"),
     "make_failed": ("Google didn't make the calendar. Check the internet connection and try again.", "error"),
     "cant_make": ("To make calendars from here, connect again and allow it.", "error"),
+    "name_needed": ("Give the new calendar a name first.", "error"),
     "not_configured": ("Google sign-in isn't set up on this calendar yet. You can skip this for now.", "error"),
     "relay_address": ("Google can only send you back to a home address (like 192.168.1.50 or a Tailscale name). "
                       "Open setup by one of those, or skip this for now.", "error"),
