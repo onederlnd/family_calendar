@@ -1,0 +1,221 @@
+/* Family Calendar styles, part 4 of 12: the kiosk, member colors, Parents home, trash night, Guests.
+   base.html links every part in order; later parts build on earlier ones. */
+
+/* ---------- The wall device (kiosk) ---------- */
+
+/* A touch screen needs no mouse pointer, and long-presses shouldn't pop up menus. */
+html.kiosk, html.kiosk * { cursor: none !important; }
+html.kiosk body { -webkit-touch-callout: none; }
+
+.night-cover {
+  position: fixed; inset: 0; z-index: 1000; background: #000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+}
+.night-cover[hidden] { display: none; }
+.night-clock { color: #3a3a3a; font-size: 6rem; font-weight: 200; font-variant-numeric: tabular-nums; }
+.night-hint { color: #262626; font-size: 1rem; }
+
+.offline-banner {
+  position: fixed; top: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 50;
+  background: #fde7c7; color: #92400e; font-weight: 600; padding: 0.6rem 1.1rem;
+  border-radius: 999px; box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+}
+.offline-banner[hidden] { display: none; }
+.offline-banner .offline-dot { display: none; }
+/* Offline wall: the last page stays, a little dimmer, with a small yellow note by the date. */
+body.is-offline main, body.is-offline .wall-nav, body.is-offline .member-chips, body.is-offline .header-right { filter: saturate(0.6) brightness(0.93); opacity: 0.85; transition: filter 0.4s, opacity 0.4s; }
+.offline-pill { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: 0.6rem; padding: 0.15rem 0.7rem; border-radius: 999px; background: #fef3c7; color: #854d0e; font-size: 0.85rem; font-weight: 700; vertical-align: middle; white-space: nowrap; transition: opacity 0.4s; }
+.offline-pill[hidden] { display: none; }
+.offline-pill.is-fading { opacity: 0; }
+.offline-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #eab308; flex: none; }
+.offline-toast { position: fixed; left: 50%; bottom: 7rem; transform: translateX(-50%); z-index: 90; max-width: min(34rem, calc(100vw - 2rem)); padding: 0.8rem 1.2rem; border-radius: 16px; background: rgb(30 27 22 / 0.92); color: #fff; font-weight: 600; font-size: 0.95rem; text-align: center; box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); }
+.offline-toast[hidden] { display: none; }
+.change-list { margin: 0.5rem 0 1rem; padding-left: 1.2rem; } .change-list li { margin: 0.3rem 0; }
+
+/* ---------- Light member colors ----------
+   Colors are set inline (style="--member-color: #..."). Light ones (yellow) need dark
+   lettering wherever the color fills a shape. Every element that sets a color resets the
+   lettering to white first, so it never leaks into a different person's color nested inside. */
+[style*="--member-color"] { --member-ink: #fff; }
+[style*="--ev-color"] { --ev-ink: #fff; }
+[style*="--member-color: #eab308"] { --member-ink: #1f2328; }
+[style*="--ev-color: #eab308"] { --ev-ink: #1f2328; }
+
+/* Several people on one chore: overlapping circles. */
+.avatar-stack { display: inline-flex; flex: none; }
+.avatar-stack .avatar { box-shadow: 0 0 0 2px var(--surface); }
+.avatar-stack .avatar + .avatar { margin-left: -0.9rem; }
+
+/* Picture picker on the family member form. */
+.pics { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.pic-choice { cursor: pointer; }
+.pic-choice input { position: absolute; opacity: 0; }
+.pic-dot {
+  width: 52px; height: 52px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 1.7rem; background: #fff; border: 3px solid var(--line);
+}
+.pic-dot.initial-dot { font-size: 1rem; font-weight: 800; color: var(--muted); }
+.pic-choice input:checked + .pic-dot { border-color: var(--ink); background: var(--accent-soft); }
+.pic-choice input:focus-visible + .pic-dot { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Routines and weather pages in the portal. */
+.step-list { list-style: none; margin: 0; padding: 0; }
+.step-list li { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0; border-top: 1px solid var(--line); }
+.step-list li:first-child { border-top: 0; }
+.step-list .member-name { display: flex; flex-direction: column; }
+.place-list { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.place-list label { display: flex; align-items: center; gap: 0.6rem; min-height: 48px; font-weight: 700; cursor: pointer; }
+.place-list input { width: 1.3rem; height: 1.3rem; accent-color: var(--accent); }
+.avatar-stack .avatar.sm + .avatar.sm { margin-left: -0.55rem; }
+
+/* Drawn pictures fill the circle. */
+.avatar-img { width: 92%; height: 92%; display: block; }
+.pic-dot img { width: 44px; height: 44px; display: block; }
+.claim-btn .avatar-img { width: 90%; height: 90%; margin: auto; }
+
+/* ---------- Parent portal home ---------- */
+
+.portal-hello { font-size: 2rem; margin: 0.25rem 0 1rem !important; }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+/* Portal home: "Hi Alex" with a round + (add an event) on the right. */
+.hello-row { flex-wrap: nowrap; margin-bottom: 1rem; }
+.hello-row .portal-hello { margin: 0.25rem 0 !important; }
+.add-round {
+  flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: #fff; font-size: 2.2rem; font-weight: 700; line-height: 1;
+  text-decoration: none; box-shadow: var(--soft-shadow);
+}
+.add-round:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* "Needs you": everything waiting on a parent, handled right here. */
+.needs { background: #fff1d6; border-radius: var(--radius); padding: 1rem 1.1rem; margin-bottom: 1.25rem; }
+.needs .card-head { margin-bottom: 0.4rem; }
+.needs h2 { margin: 0; font-size: 1.2rem; }
+.needs-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem;
+  border-radius: 999px; background: #b45309; color: #fff; font-size: 0.85rem; padding: 0 0.4rem; vertical-align: 2px;
+}
+.needs-list { list-style: none; margin: 0; padding: 0; }
+.need-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; flex-wrap: wrap; }
+.need-row + .need-row { border-top: 1px solid #f3dfb8; }
+.need-row form { margin: 0; }
+.need-row > a:first-child { text-decoration: none; }
+.need-text { flex: 1; min-width: 12rem; display: flex; flex-direction: column; line-height: 1.3; }
+.need-sub { color: var(--muted); font-size: 0.85rem; font-weight: 600; margin-top: 0.1rem; }
+.need-icon { font-size: 1.6rem; width: 2.6rem; text-align: center; }
+.all-clear {
+  background: var(--accent-soft); color: var(--accent); font-weight: 700;
+  border-radius: var(--radius); padding: 0.8rem 1.1rem; margin: 0 0 1.25rem;
+}
+
+/* Big section tiles with a live one-line summary. */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tile, .link-card {
+  background: var(--surface); border-radius: var(--radius); box-shadow: var(--soft-shadow);
+  color: var(--ink); text-decoration: none;
+}
+.tile { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.75rem 0.85rem; min-height: 6rem; }
+.tile:active, .link-card:active { background: var(--accent-soft); }
+.tile.warn { box-shadow: inset 0 0 0 2px #f0b65a, var(--soft-shadow); }
+.tile-icon { font-size: 1.45rem; line-height: 1; margin-bottom: 0.25rem; }
+.tile-name { font-weight: 800; font-size: 1rem; }
+.tile-line { color: var(--muted); font-size: 0.82rem; font-weight: 600; line-height: 1.3; }
+.link-card { display: flex; align-items: center; gap: 0.9rem; padding: 1rem 1.1rem; margin-bottom: 0.75rem; }
+.link-card .tile-icon { margin: 0; }
+.link-card-text { flex: 1; display: flex; flex-direction: column; }
+
+@media (max-width: 700px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .tile { min-height: 5.5rem; padding: 0.7rem; }
+  .portal-hello { font-size: 1.6rem; }
+  .need-row .btn { flex: 1; }
+}
+
+/* ---------- Trash night ---------- */
+.pickup-banner {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 0.75rem;
+  background: #e7f0e3; color: #2f4f2a; border-radius: var(--radius); padding: 0.55rem 0.6rem 0.55rem 1rem;
+  font-weight: 700;
+}
+.pickup-banner[hidden] { display: none; }
+.pickup-banner > span:nth-child(2) { flex: 1; }
+.pickup-icons { font-size: 1.6rem; letter-spacing: 0.1rem; }
+.pickup-done { background: #fff; }
+
+/* ---------- Guests screen ---------- */
+/* No toolbar row on this screen, so the content spans both middle rows of the wall grid.
+   Each column scrolls on its own; the Wi-Fi block always fits, its QR code shrinking if needed. */
+.guests {
+  grid-row: span 2; min-height: 0;
+  display: grid; grid-template-columns: minmax(16rem, 2fr) 3fr; gap: 1rem; padding: 0 0.25rem;
+}
+.guests > .guest-col { min-height: 0; overflow: auto; }
+.guests > .guest-col:first-child { overflow: hidden; }
+.wifi-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.wifi-card .qr-wrap { flex: 1 1 auto; min-height: 5rem; max-height: 14rem; display: flex; justify-content: center; }
+.wifi-card .qr-wrap svg { height: 100%; width: auto; max-width: 100%; aspect-ratio: 1; }
+.guest-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--soft-shadow); padding: 1.1rem 1.25rem; }
+.guest-card h2 { margin: 0 0 0.75rem; font-size: 1.3rem; }
+.guest-card h3 { margin: 1rem 0 0.4rem; font-size: 1rem; color: var(--muted); }
+.qr-wrap { background: #fff; border-radius: 16px; padding: 0.4rem; max-width: 12.5rem; margin: 0 auto; }
+.qr-wrap svg { display: block; width: 100%; height: auto; }
+.wifi-how { text-align: center; font-weight: 700; margin: 0.6rem 0; }
+.wifi-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 0.8rem; align-items: center; margin: 0; }
+.wifi-facts dt { color: var(--muted); font-weight: 700; }
+.wifi-facts dd { margin: 0; font-weight: 800; word-break: break-all; }
+.reveal.shown { font-family: ui-monospace, monospace; letter-spacing: 0.05em; }
+.emergency { background: #fde8e4; color: #8a2b1d; border-radius: 14px; padding: 0.6rem 0.9rem; font-weight: 700; margin: 0; }
+.emergency a { color: inherit; }
+.contact-list, .kid-care { list-style: none; margin: 0; padding: 0; }
+.contact-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); font-weight: 700; }
+.contact-list a { color: var(--accent); text-decoration: none; font-weight: 800; white-space: nowrap; }
+.kid-care li { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.45rem 0; }
+.kid-care-text { display: flex; flex-direction: column; gap: 0.15rem; }
+.bedtime { color: var(--muted); font-weight: 700; font-size: 0.9rem; }
+.care-notes, .sitter-notes { white-space: pre-line; margin: 0; }
+.empty-note { color: var(--muted); font-weight: 600; }
+@media (max-width: 700px) {
+  .guests { grid-template-columns: 1fr; grid-row: auto; }
+  .guests > .guest-col, .guests > .guest-col:first-child { overflow: visible; }
+  .wifi-card .qr-wrap { max-height: none; height: 13rem; flex: none; }
+}
+.pickup-list { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.pickup-list li { display: flex; align-items: center; gap: 0.8rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.pickup-list li form { margin: 0 0 0 auto; }
+.pickup-list .member-name { flex: 1; }
+.kid-fields { border-bottom: 1px solid var(--line); padding-bottom: 0.6rem; margin-bottom: 0.6rem; }
+.kid-fields-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; }
+.field.grow { flex: 1; }
+
+/* ---------- Guests screen and babysitter page ---------- */
+.guest-col { display: flex; flex-direction: column; gap: 1rem; }
+.sitter-btn { width: 100%; justify-content: center; box-shadow: var(--soft-shadow); }
+.sitter-avatar { --member-color: #8b6f47; }
+.sitter-page .emergency { margin-bottom: 1rem; }
+.tonight-note { background: #fff1d6; border-radius: var(--radius); padding: 0.9rem 1.1rem; margin-bottom: 1rem; }
+.tonight-note h2 { margin: 0 0 0.3rem; font-size: 1.1rem; }
+.tonight-note p { margin: 0; font-weight: 700; white-space: pre-line; }
+.sitter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.sitter-grid .card { margin: 0; }
+.sitter-grid h2 { font-size: 1.15rem; margin: 0 0 0.4rem; }
+.sitter-grid h2.spaced { margin-top: 1.2rem; }
+.kid-care-block { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+.kid-care-block:last-child { border-bottom: 0; }
+.kid-care-head { display: flex; align-items: center; gap: 0.7rem; }
+.kid-care-block .care-notes { margin: 0.4rem 0 0; }
+.kid-care-block .routine { margin-top: 0.5rem; }
+.muted { color: var(--muted); font-weight: 600; white-space: nowrap; }
+@media (max-width: 760px) { .sitter-grid { grid-template-columns: 1fr; } }
+.hint-line a { color: var(--accent); font-weight: 700; }
+/* Short landscape screens (like a 7" 800x480 touchscreen) scroll the whole page: keep the
+   Wi-Fi block pinned beside the rest, with a smaller QR code so all of it fits. */
+@media (max-height: 500px) and (min-width: 701px) {
+  .guests { grid-row: auto; align-items: start; }
+  .guests > .guest-col, .guests > .guest-col:first-child { overflow: visible; }
+  .guests > .guest-col:first-child { position: sticky; top: 0.75rem; }
+  .wifi-card { padding: 0.8rem 1rem; }
+  .wifi-card h2 { margin-bottom: 0.4rem; }
+  .wifi-card .qr-wrap { flex: none; height: 7rem; max-height: none; }
+  .wifi-how { margin: 0.4rem 0; font-size: 0.9rem; }
+}

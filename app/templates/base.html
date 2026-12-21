@@ -5,7 +5,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Family Calendar{% endblock %}</title>
-  <link rel="stylesheet" href="{{ static_url('css/app.css') }}">
+  {#- The styles, in parts by screen; the order matters (later parts build on earlier ones). #}
+  {%- for part in ["base", "portal", "chores-lists", "wall-device", "today-board", "setup", "pets-kid-page",
+                   "parents-pages", "today", "events-school", "alarms", "app-and-popups"] %}
+  <link rel="stylesheet" href="{{ static_url('css/' ~ part ~ '.css') }}">
+  {%- endfor %}
   <link rel="icon" href="{{ static_url('icons/icon.svg') }}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{{ static_url('icons/icon-180.png') }}">
   <link rel="manifest" href="{{ static_url('manifest.webmanifest') }}">

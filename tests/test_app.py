@@ -22,7 +22,13 @@ def test_wall_page_shows_household_and_week(client):
 
 
 def test_static_assets_served(client):
-    assert client.get("/static/css/app.css").status_code == 200
+    import re
+
+    html = client.get("/").text
+    parts = re.findall(r'href="(/static/css/[\w-]+\.css)\?v=\d+"', html)
+    assert len(parts) == 12 and parts[0] == "/static/css/base.css"
+    for part in parts:
+        assert client.get(part).status_code == 200, part
     assert client.get("/static/js/clock.js").status_code == 200
 
 

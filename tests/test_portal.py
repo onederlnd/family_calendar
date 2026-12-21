@@ -66,7 +66,7 @@ def test_setup_only_works_once(client, settings):
 @pytest.mark.parametrize(
     "code,confirm,message",
     [("12", "12", "4 to 8 digits"), ("12ab56", "12ab56", "4 to 8 digits"),
-     ("123456789", "123456789", "4 to 8 digits"), ("123456", "654321", "didn&#39;t match")],
+     ("123456789", "123456789", "4 to 8 digits"), ("246810", "135790", "didn&#39;t match"), ("123456", "123456", "too easy to guess")],
 )
 def test_setup_rejects_bad_passcodes(client, code, confirm, message):
     resp = client.post("/setup", data={"household_name": "X", "name": "Alex", "color": GREEN,

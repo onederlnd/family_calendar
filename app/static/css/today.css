@@ -1,0 +1,275 @@
+/* Family Calendar styles, part 9 of 12: Today: Now & Next, one tile per person, the family column.
+   base.html links every part in order; later parts build on earlier ones. */
+
+/* ---------- Today: Now & Next ----------
+   A family column on the left (pluggable panels, today_panels/*.html), one card per person on
+   the right. Each card and the Later Today list scroll on their own, with fades, no bars. */
+.today-layout {
+  display: grid; grid-template-columns: minmax(14rem, 0.8fr) minmax(0, 2.15fr); grid-template-rows: minmax(0, 1fr);
+  gap: 0.9rem; min-height: 0;
+}
+/* When the panels are more than fits, the whole column scrolls (Later Today keeps a few rows). */
+.family-col {
+  display: flex; flex-direction: column; gap: 0.75rem; min-height: 0;
+  overflow-y: auto; scrollbar-width: none; padding-bottom: 0.2rem;
+}
+.family-col::-webkit-scrollbar, .fam-scroll::-webkit-scrollbar, .today-layout .sticker::-webkit-scrollbar { display: none; }
+.fam-scroll, .today-layout .sticker { scrollbar-width: none; }
+.fam-panel {
+  flex: none; display: flex; flex-direction: column; gap: 0.2rem; min-height: 0;
+  background: var(--surface); border-radius: 22px; padding: 0.8rem 1.05rem; box-shadow: var(--soft-shadow);
+  color: var(--ink); text-decoration: none;
+}
+.fam-panel.grows { flex: 1 0 9rem; }
+.fam-tag { margin: 0; font-size: 0.9rem; font-weight: 900; color: var(--accent); }
+.fam-big { margin: 0; font-size: 1.45rem; font-weight: 900; line-height: 1.2; overflow-wrap: anywhere; }
+.fam-sub { margin: 0; font-weight: 700; color: var(--muted); font-size: 0.95rem; }
+.fam-kids { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-weight: 700; }
+.fam-kids li { display: flex; align-items: center; gap: 0.35rem; }
+.fam-kids strong { color: color-mix(in srgb, var(--member-color) 70%, #3a3329); }
+.fam-next { background: #fff8e6; }
+.fam-next .fam-tag { color: #8a5a10; }
+.fam-dots { display: inline-flex; flex: none; }
+.fam-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--member-color, var(--accent)); flex: none; }
+.fam-dots .fam-dot + .fam-dot { margin-left: -0.2rem; box-shadow: 0 0 0 2px var(--surface); }
+.fam-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; margin-top: 0.2rem; }
+.fam-row {
+  display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.2rem 0;
+  border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 700;
+}
+.fam-row:first-child { border-top: 0; }
+.fam-time { flex: none; width: 4.6rem; font-weight: 900; color: var(--muted); font-size: 0.92rem; white-space: nowrap; }
+.fam-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fam-empty { margin: 0.3rem 0; color: var(--muted); font-weight: 700; }
+
+/* The person cards: white, with a band of the person's color on top. */
+.today-layout .sticker {
+  background: var(--surface); border: 0; border-top: 0.45rem solid var(--member-color);
+  border-radius: 22px; box-shadow: var(--soft-shadow); overflow-y: auto; overflow-x: hidden;
+}
+.today-layout .sticker-body { flex: none; min-height: 0; overflow: visible; }
+.today-layout .sticker-ev { background: color-mix(in srgb, var(--member-color) 8%, #fff); }
+.today-layout .job { background: color-mix(in srgb, var(--member-color) 7%, #fff); }
+.today-layout .day-sec { background: color-mix(in srgb, var(--member-color) 7%, #fff); }
+.today-layout .day-sec.is-open { background: #fff; }
+.card-sec-head { font-size: 0.85rem; font-weight: 800; color: var(--muted); padding: 0 0.3rem; }
+.ring {
+  --p: 0; flex: none; width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--member-color) calc(var(--p) * 1%), #f1ebe1 0);
+}
+.ring i { font-style: normal; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 0.75rem; font-weight: 900; }
+@container (max-width: 14rem) {
+  .ring { width: 2.5rem; height: 2.5rem; }
+  .ring i { width: 1.85rem; height: 1.85rem; font-size: 0.68rem; }
+}
+@media (min-width: 701px) and (min-height: 501px) {
+  .today-layout .sticker-board { grid-auto-rows: minmax(0, 1fr); overflow-y: hidden; }
+  .today-layout .sticker-board.swipe { grid-auto-columns: calc((100% - 2.5 * 0.9rem) / 3.3); }
+}
+/* An upright tablet: the family column across the top, the cards two by two below. */
+@media (min-width: 701px) and (min-height: 501px) and (orientation: portrait) {
+  .today-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 0.8fr) minmax(0, 2fr); }
+  .family-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; }
+  .family-col .fam-panel.grows { grid-column: 2; grid-row: 1 / span 3; min-height: 0; }
+  .today-layout .sticker-board.swipe { grid-auto-columns: calc((100% - 1.5 * 0.9rem) / 2.3); }
+}
+/* Phones: everything stacks and the page scrolls. */
+@media (max-width: 700px), (max-height: 500px) {
+  .today-layout { display: flex; flex-direction: column; }
+  .fam-panel.grows { flex: none; min-height: 0; }
+  .fam-scroll { overflow: visible; }
+  .today-layout .sticker { overflow: visible; }
+}
+/* The card scrolls as a whole, so nothing inside it squashes to fit. */
+.today-layout .sticker > *, .today-layout .sticker .day-sec .chore-pills { flex-shrink: 0; max-height: none; overflow: visible; }
+.sticker-sub .stars-today { background: none; padding: 0; margin: 0; font-size: inherit; color: #854f0b; }
+
+/* Weather heads-ups: a dot on the circle (red for an official warning, amber for a tip),
+   and the heads-ups and full warning text at the top of the forecast. */
+.weather[data-badge]::after {
+  content: ""; position: absolute; top: 0.1rem; right: 0.1rem; width: 1rem; height: 1rem; border-radius: 50%;
+  background: #e0a400; box-shadow: 0 0 0 3px var(--surface);
+}
+.weather[data-badge="alert"]::after { background: #d23b3b; }
+.wx-alerts { display: flex; flex-direction: column; gap: 0.4rem; max-height: 30vh; overflow-y: auto; scrollbar-width: none; }
+.wx-alerts[hidden], .wx-heads[hidden] { display: none; }
+.wx-alert { background: #fde8e8; color: #5c1414; border-radius: 16px; padding: 0.5rem 0.9rem; }
+.wx-alert summary { display: flex; gap: 0.6rem; align-items: baseline; cursor: pointer; font-size: 1.05rem; min-height: 32px; }
+.wx-sev { font-size: 0.85rem; font-weight: 700; color: #8a1f1f; }
+.wx-alert-head { margin: 0.3rem 0 0; font-weight: 700; }
+.wx-alert-text { margin: 0.3rem 0 0; white-space: pre-line; font-size: 0.92rem; line-height: 1.4; }
+.wx-heads { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.wx-head-chip { background: #eef5fb; border-radius: 999px; padding: 0.3rem 0.85rem; font-weight: 800; }
+
+/* Today person card: a big face with today's count on it, the whole name under it, then the
+   routine that's on, chores, events, the folded routines, and the pet pinned at the bottom. */
+.today-layout .sticker-head {
+  flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; text-align: center;
+  color: var(--ink); text-decoration: none; padding-top: 0.2rem;
+}
+.today-layout .face { position: relative; flex: none; }
+.today-layout .face .avatar.lg { --size: 4.5rem; font-size: 2rem; }
+.face-count {
+  position: absolute; right: -0.55rem; bottom: -0.2rem; min-width: 2.3rem; padding: 0.05rem 0.4rem;
+  background: #fff; border: 2.5px solid var(--member-color); border-radius: 999px;
+  font-size: 0.8rem; font-weight: 900; line-height: 1.3; text-align: center; color: var(--ink);
+}
+.today-layout .sticker-name {
+  font-size: 1.45rem; line-height: 1.15; margin-top: 0.25rem;
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
+.today-layout .sticker-sub { white-space: normal; text-align: center; }
+/* The open routine: a heading row and the round steps, no box. */
+.today-layout .day-sec.is-open { background: none; border: 0; padding: 0.1rem 0.2rem; }
+.today-layout .day-sec.is-open .day-sec-head { padding: 0 0.1rem; }
+.today-layout .day-sec.is-open .chore-pills { gap: 0.45rem; }
+.today-layout .day-sec:not(.is-open) { background: #f5f1ea; }
+.today-layout .sticker-body { gap: 0.35rem; }
+/* The pet strip stays at the bottom of the card, even while the card scrolls. */
+.pet-strip {
+  flex: none; margin-top: auto; position: sticky; bottom: 0; z-index: 1;
+  background: #f5ede0; border-radius: 18px; color: var(--ink); text-decoration: none;
+  box-shadow: 0 -6px 10px -6px rgb(90 70 40 / 0.12);
+}
+.pet-panel.pet-strip { padding: 0.35rem 0.7rem 0.35rem 0.35rem; }
+.pet-egg-btn.pet-strip {
+  width: auto; height: auto; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  border: 0; border-radius: 18px; font-size: 1rem; font-weight: 800; padding: 0.3rem 0.7rem;
+}
+.pet-egg-btn.pet-strip > span[aria-hidden] { font-size: 1.3rem; }
+.pet-egg-btn.pet-strip .stars-today { margin-left: 0.2rem; font-size: 0.8rem; }
+.pet-strip .pet-pic { width: 3.2rem; height: auto; }
+@container (max-height: 26rem) {
+  .today-layout .face .avatar.lg { --size: 3.4rem; font-size: 1.5rem; }
+  .today-layout .sticker-name { font-size: 1.2rem; }
+}
+.pet-strip .pet-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+
+/* ---------- Today: one tile per person, a short look at their day ----------
+   Never sideways: up to 4 people in one row, 5-6 three across in two rows, then 4 across with
+   more rows (the template sets --cols and --rows). The whole tile opens the person's page, where
+   they check things off; nothing inside it is a button. It scrolls (with the edge fades) only if
+   its highlights don't fit.
+   The look ("Two Rows"): a band of the person's color down the left, the face, name and where
+   they are in a narrow column, the highlights beside it and the pet as one line at the bottom. */
+.today-layout a.sticker { color: var(--ink); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.today-layout a.sticker:active { transform: scale(0.99); }
+.today-layout a.sticker:focus-visible { outline: 3px solid var(--member-color); outline-offset: 2px; }
+.today-layout .tiles > .sticker {
+  border-top: 0; border-left: 7px solid var(--member-color); border-radius: 16px;
+  display: grid; grid-template-columns: max(76px, 4.4rem) minmax(0, 1fr); grid-template-rows: auto 1fr auto;
+  column-gap: max(12px, 0.6rem); row-gap: max(10px, 0.5rem); padding: max(12px, 0.6rem) max(14px, 0.7rem) max(12px, 0.6rem) max(10px, 0.5rem); align-content: start;
+}
+.today-layout .tiles > .sticker > .sticker-head {
+  grid-column: 1; grid-row: 1 / -1; align-self: start; display: flex; flex-direction: column;
+  align-items: center; text-align: center; gap: 0.2rem; padding: 0.15rem 0 0; min-width: 0;
+}
+.today-layout .tiles > .sticker > .tile-body {
+  grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; gap: max(10px, 0.5rem); min-width: 0;
+}
+.today-layout .tiles > .sticker > .pet-strip { grid-column: 2; grid-row: 3; }
+.today-layout .tiles .face .avatar.lg { --size: max(48px, 2.9rem); font-size: max(22px, 1.35rem); }
+.today-layout .tiles .face-count { font-size: max(10px, 0.5rem); min-width: 1.7rem; right: -0.4rem; }
+.today-layout .tiles .sticker-name {
+  font-size: max(15px, 0.85rem); font-weight: 900; line-height: 1.15; margin-top: 0.15rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.today-layout .tiles .sticker-head .sticker-sub { font-size: max(11px, 0.55rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* "Next up": the one thing to do next, on a tint of their color. Sizes are fixed (with a floor
+   for small screens) so a tile reads like the mockup at any size; long titles end in "…". */
+.next-up {
+  background: color-mix(in srgb, var(--member-color) 12%, #fff); border-radius: 12px;
+  padding: 0.4rem 0.6rem; display: flex; flex-direction: column; gap: 0.05rem; min-width: 0;
+}
+.next-up.is-done { background: #f0f6ec; }
+.next-up.is-quiet { background: none; padding: 0.2rem 0; }
+.next-up.is-quiet .next-up-tag { display: none; }
+.next-up-tag { font-size: max(11px, 0.55rem); font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.next-up-title {
+  font-size: max(15px, 0.85rem); font-weight: 900; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.next-up.is-done .next-up-title { color: #3b6d11; }
+.next-up.is-quiet .next-up-title { font-size: max(14px, 0.75rem); color: var(--muted); }
+.next-up-sub { font-size: max(11px, 0.58rem); font-weight: 800; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A little line of their day, 7 AM to 9 PM: filled up to now, a red Now mark, and an icon for
+   each routine and event. Only for someone with something on today. The marks sit inside a
+   little inset so icons at 7 AM or 9 PM stay clear of the ends. */
+.day-line { display: flex; flex-direction: column; gap: 0.1rem; }
+.day-line-track { position: relative; height: max(24px, 1.3rem); margin: 0 0.55rem; }
+.day-line-track::before {
+  content: ""; position: absolute; left: -0.55rem; right: -0.55rem; top: 50%; height: 6px; margin-top: -3px; border-radius: 6px; background: #eee4d4;
+}
+.day-line-done { position: absolute; left: -0.55rem; top: 50%; height: 6px; margin-top: -3px; border-radius: 6px; background: var(--member-color); }
+.day-line-now { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; border-radius: 3px; background: #d1495b; z-index: 1; }
+.day-line-mark {
+  position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: max(13px, 0.7rem);
+  width: 1.6em; line-height: 1.6em; text-align: center; background: #fff; border-radius: 50%;
+}
+.day-line-mark.is-past { opacity: 0.45; }
+.day-line-ticks { display: flex; justify-content: space-between; font-size: max(10px, 0.5rem); font-weight: 900; color: var(--muted); }
+.tile-note { margin: 0; font-size: max(12px, 0.64rem); font-weight: 800; line-height: 1.35; }
+.tile-go { position: absolute; right: 0.6rem; bottom: 0.3rem; font-size: max(16px, 0.9rem); font-weight: 800; color: var(--muted); line-height: 1; }
+/* The pet: one small pill at the bottom, as wide as its words. */
+.pet-line {
+  display: inline-flex; align-items: center; gap: 0.3rem; background: #f6f1e9; border-radius: 10px;
+  padding: 0.15rem 0.5rem 0.15rem 0.3rem; font-size: max(12px, 0.6rem); font-weight: 800; align-self: end; white-space: nowrap;
+}
+.pet-line .pet-pic { width: 20px; flex: none; }
+.pet-line .pet-level { color: var(--muted); font-weight: 700; font-size: inherit; }
+.pet-line.is-egg { padding: 0.2rem 0.55rem; color: var(--muted); }
+.today-layout .tiles > .sticker > .pet-line { justify-self: start; position: static; box-shadow: none; }
+@media (min-width: 701px) and (min-height: 501px) {
+  .today-layout .sticker-board.tiles {
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+    grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); overflow: hidden;
+  }
+}
+/* An upright tablet: up to four people two by two. */
+@media (min-width: 701px) and (min-height: 501px) and (orientation: portrait) {
+  .today-layout .sticker-board.tiles[data-count="3"], .today-layout .sticker-board.tiles[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Too narrow for the face column beside the highlights (tablets, 1024 wide; or three or four tiles
+   in one row, each tall and thin): the face and name go in a row across the top and the highlights
+   get the full width under it. Phones too. */
+@media (max-width: 1279px) {
+  .today-layout .tiles > .sticker { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+  .today-layout .tiles > .sticker > .sticker-head {
+    grid-column: 1; grid-row: 1; display: grid; grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.6rem; align-items: center; justify-items: start; text-align: left; padding: 0;
+  }
+  .today-layout .tiles > .sticker > .sticker-head > .face { grid-row: 1 / span 2; }
+  .today-layout .tiles .face .avatar.lg { --size: 2.9rem; font-size: 1.35rem; }
+  .today-layout .tiles > .sticker > .tile-body { grid-column: 1; grid-row: 2; }
+  .today-layout .tiles > .sticker > .pet-strip { grid-column: 1; grid-row: 3; }
+}
+@media (min-width: 1280px) and (min-height: 501px) and (orientation: landscape) {
+  .tiles:is([data-count="3"], [data-count="4"]) > .sticker {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; padding: 0.9rem 1rem;
+  }
+  .tiles:is([data-count="3"], [data-count="4"]) > .sticker > .sticker-head {
+    grid-column: 1; grid-row: 1; display: grid; grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.8rem; align-items: center; justify-items: start; text-align: left; padding: 0 0 0.3rem;
+  }
+  .tiles:is([data-count="3"], [data-count="4"]) > .sticker > .sticker-head > .face { grid-row: 1 / span 2; }
+  .tiles:is([data-count="3"], [data-count="4"]) > .sticker > .tile-body { grid-column: 1; grid-row: 2; }
+  .tiles:is([data-count="3"], [data-count="4"]) > .sticker > .pet-strip { grid-column: 1; grid-row: 3; }
+}
+
+/* ---------- Today's family column: Right Now as a short path, and the weather card ---------- */
+.now-path { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.now-step { position: relative; display: flex; gap: 0.7rem; padding-bottom: 0.7rem; }
+.now-step:last-child { padding-bottom: 0; }
+.now-step::before { content: ""; position: absolute; left: 0.8rem; top: 1.75rem; bottom: 0.1rem; width: 3px; margin-left: -1.5px; border-radius: 3px; background: var(--line); }
+.now-step:last-child::before { display: none; }
+.now-dot { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #eee4d4; margin-top: 0.1rem; }
+.now-step.is-now .now-dot { background: var(--accent); box-shadow: inset 0 0 0 0.4rem var(--accent), inset 0 0 0 0.55rem #fff; }
+.now-text { min-width: 0; display: flex; flex-direction: column; gap: 0.05rem; color: var(--ink); text-decoration: none; }
+.now-until { color: var(--muted); font-weight: 800; }
+.now-title { margin: 0; font-size: 1.15rem; font-weight: 900; line-height: 1.2; overflow-wrap: anywhere; }
+.now-title .fam-dots { vertical-align: middle; margin-left: 0.2rem; }
+.is-now .now-title { font-size: 1.45rem; }
+.now-sub { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--muted); }
+.now-when { font-size: 0.88rem; font-weight: 900; color: var(--muted); }

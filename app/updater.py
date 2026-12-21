@@ -61,6 +61,9 @@ TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 VERSION_RE = re.compile(r'^VERSION\s*=\s*"([^"]+)"', re.MULTILINE)
 NOTES_FILE = "app/release_notes.json"
 GENERIC_NOTE = "Improvements and fixes."
+# Why a calendar that was edited on its computer won't update (the files go to the log).
+CHANGED_HERE = ("This calendar has been changed on its computer, so it won't update on its own. "
+                "Ask whoever set it up to update it.")
 
 
 def version_key(version: str) -> tuple[int, int, int] | None:
@@ -93,7 +96,8 @@ class Release:
 class CheckResult:
     current: Release
     newer: list[Release] = field(default_factory=list)  # newest first
-    problem: str | None = None  # why it can't update, if it can't
+    problem: str | None = None  # why it can't update, if it can't (plain words for the family)
+    details: str | None = None  # the technical why, for the log and whoever looks after the app
     set_aside: list[str] = field(default_factory=list)  # edited files the update will save and undo
     target: str | None = None  # what to move to: a tag, or origin/main
 
@@ -151,6 +155,7 @@ class Updater:
         self._lock = threading.Lock()
         self.state = "idle"  # idle | running | done | failed
         self.message = ""
+        self.saved_to: str | None = None
         self.last_check: CheckResult | None = None
         self.last_checked: datetime | None = None  # when it last asked (this computer's time)
 
@@ -200,8 +205,8 @@ class Updater:
     def current(self) -> Release | None:
         try:
             if self.channel == MAIN:
-                code, date, subject = self._git("log", "-1", "--format=%h%x09%cs%x09%s", "HEAD").split("\t", 2)
-                return Release(code, date, [subject])
+                code, date, _ = self._git("log", "-1", "--format=%h%x09%cs%x09%s", "HEAD").split("\t", 2)
+                return Release(code, date, [GENERIC_NOTE])
             return self._release_at("HEAD")
         except UpdateError:
             return None
@@ -209,8 +214,8 @@ class Updater:
     def check(self) -> CheckResult:
         """Ask what's new. Never changes this copy."""
         if not (self.repo / ".git").exists():
-            raise UpdateError("This copy wasn't installed in a way that can update itself. "
-                              "Install it again from the setup guide to get updates.")
+            raise UpdateError("This calendar wasn't installed in a way that can update itself. "
+                              "Ask whoever set it up to install it again from the setup guide.")
         try:
             if self.channel == MAIN:
                 self._git("fetch", "--quiet", "origin", BRANCH, timeout=90)
@@ -226,21 +231,24 @@ class Updater:
         code = [p for p in changed if not set_aside_ok(p)]
         result.set_aside = [p for p in changed if set_aside_ok(p)]
         if branch != BRANCH:
-            result.problem = "This copy is set up for testing, so it won't update itself. Update it by hand."
+            result.problem = "This calendar is set up for testing, so it won't update on its own."
+            result.details = f"On branch {branch}, not {BRANCH}."
         elif code:
-            shown = ", ".join(code[:5]) + (f" and {len(code) - 5} more" if len(code) > 5 else "")
-            result.problem = (f"This copy has changes of its own ({shown}), so updating could lose them. "
-                              "Update it by hand.")
+            result.problem = CHANGED_HERE
+            result.details = "Edited files: " + ", ".join(code[:10]) + (f" and {len(code) - 10} more" if len(code) > 10 else "")
         elif result.target and not self._ok("merge-base", "--is-ancestor", "HEAD", result.target):
-            result.problem = ("This copy has changes of its own that the new version doesn't, "
-                              "so it won't update itself. Update it by hand.")
+            result.problem = CHANGED_HERE
+            result.details = f"Local commits that {result.target} doesn't have."
+        if result.details:
+            log.warning("Can't update by itself: %s", result.details)
         self.last_check = result
         return result
 
     def _check_main(self) -> CheckResult:
         current = self.current() or Release("?", "")
         lines = self._git("log", "--format=%h%x09%cs%x09%s", f"HEAD..origin/{BRANCH}")
-        newer = [Release(c, d, [s]) for c, d, s in (line.split("\t", 2) for line in lines.splitlines() if line)]
+        # The family sees "Improvements and fixes.", not what each change was called.
+        newer = [Release(c, d, [GENERIC_NOTE]) for c, d, _ in (line.split("\t", 2) for line in lines.splitlines() if line)]
         return CheckResult(current, newer, target=f"origin/{BRANCH}" if newer else None)
 
     def _check_releases(self) -> CheckResult:
@@ -282,18 +290,18 @@ class Updater:
                     self.install_packages, cwd=self.repo, capture_output=True, text=True, timeout=900, check=False
                 )
                 if done.returncode != 0:
-                    log.error("Package install failed: %s", done.stderr)
-                    raise UpdateError("The new version downloaded, but installing its packages failed. "
-                                      + FINISH_BY_HAND)
+                    log.error("Package install failed: %s. To finish: %s", done.stderr, FINISH_BY_HAND)
+                    raise UpdateError("The new version downloaded but couldn't finish installing. Restart the "
+                                      "computer, and if this keeps happening, ask whoever set it up.")
             new = self.current() or Release("?", "")
             self.last_check = CheckResult(new)
-            note = f" Your edits to {', '.join(check.set_aside)} were saved in {saved}." if saved else ""
+            self.saved_to = saved  # edited sample files, kept here (also in the log)
             if starts_again_by_itself():
                 # "restarting" keeps the Updates page waiting until the new version answers.
-                self.state, self.message = "restarting", f"Updated to version {new.version}. Restarting…{note}"
+                self.state, self.message = "restarting", f"Updated to version {new.version}. Restarting…"
                 self.restart()
             else:
-                self.state, self.message = "done", f"Updated to version {new.version}. Restart the app to use it.{note}"
+                self.state, self.message = "done", f"Updated to version {new.version}. Restart the calendar to use it."
         except UpdateError as e:
             self.state, self.message = "failed", str(e)
         except Exception:

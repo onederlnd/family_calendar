@@ -22,7 +22,7 @@ COLORS: list[tuple[str, str]] = [
     ("#db2777", "Pink"),
     ("#dc2626", "Red"),
     ("#ea580c", "Orange"),
-    ("#eab308", "Yellow"),  # light: shown with dark lettering (see app.css)
+    ("#eab308", "Yellow"),  # light: shown with dark lettering (see css/wall-device.css)
     ("#a16207", "Gold"),
     ("#0e7490", "Teal"),
     ("#4b5563", "Gray"),

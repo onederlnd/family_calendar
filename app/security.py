@@ -32,10 +32,23 @@ class PasscodeError(ValueError):
     pass
 
 
+# Passcodes people try first. With 5 tries before a wait, these would open Parents for anyone.
+COMMON_PASSCODES = {"1212", "1004", "2000", "2580", "0852", "6969", "1122", "1313", "4444", "7777",
+                    "121212", "112233", "123123", "654321", "696969", "102030", "159753", "147258"}
+
+
+def easy_to_guess(code: str) -> bool:
+    """The same digit over and over (1111), a straight run (1234, 9876), or a common pick."""
+    steps = {int(b) - int(a) for a, b in zip(code, code[1:])}
+    return len(set(code)) == 1 or steps in ({1}, {-1}) or code in COMMON_PASSCODES
+
+
 def validate_passcode(code: str, confirm: str | None = None) -> str:
     code = code.strip()
     if not PASSCODE_RE.fullmatch(code):
         raise PasscodeError("Passcodes must be 4 to 8 digits.")
+    if easy_to_guess(code):
+        raise PasscodeError("That one's too easy to guess. Try digits that aren't in a row or all the same.")
     if confirm is not None and confirm.strip() != code:
         raise PasscodeError("The two passcodes didn't match.")
     return code

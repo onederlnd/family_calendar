@@ -64,7 +64,7 @@ def wait_for(updater: Updater, seconds: float = 10) -> None:
 def test_up_to_date(repos):
     _, app = repos
     check = Updater(app, channel="main", install_packages=[]).check()
-    assert check.current.notes == ["First version"]
+    assert check.current.notes == ["Improvements and fixes."]  # not what each change was called
     assert check.new_changes == [] and not check.can_update
 
 
@@ -79,13 +79,13 @@ def test_finds_and_installs_new_versions(repos, monkeypatch):
     restarts = []
     updater = Updater(app, channel="main", install_packages=["true"], restart=lambda: restarts.append(1))
     check = updater.check()
-    assert [c.notes[0] for c in check.new_changes] == ["Third version", "Second version"]
+    assert len(check.new_changes) == 2 and {c.notes[0] for c in check.new_changes} == {"Improvements and fixes."}
     assert check.can_update
     assert (app / "app.txt").read_text() == "v1"  # checking never changes anything
 
     assert updater.start_install()
     wait_for(updater)
-    assert updater.state == "done" and "Restart the app" in updater.message
+    assert updater.state == "done" and "Restart the calendar" in updater.message
     assert (app / "app.txt").read_text() == "v3"
     assert restarts == []  # not run by systemd: asks for a restart instead
 
@@ -112,7 +112,8 @@ def test_refuses_when_this_copy_has_its_own_changes(repos):
     (app / "app.txt").write_text("edited by hand")
     updater = Updater(app, channel="main", install_packages=[], restart=lambda: None)
     check = updater.check()
-    assert check.new_changes and not check.can_update and "changes of its own (app.txt)" in check.problem
+    assert check.new_changes and not check.can_update and "changed on its computer" in check.problem
+    assert "app.txt" not in check.problem and "app.txt" in check.details
     updater.start_install()
     wait_for(updater)
     assert updater.state == "failed"
@@ -143,7 +144,7 @@ def test_edits_to_the_sample_env_lock_and_docs_are_saved_and_undone(repos, monke
     assert updater.start_install()
     wait_for(updater)
     assert updater.state == "done", updater.message
-    assert "were saved in data/update-backups/" in updater.message
+    assert updater.saved_to.startswith("data/update-backups/") and "data/" not in updater.message
     assert (app / "app.txt").read_text() == "v2" and (app / "uv.lock").read_text() == "lock v2"
     assert (app / ".env.example").read_text() == "FC_X=\n" and git(app, "status", "--porcelain", "--untracked-files=no") == ""
     [backup] = (app / "data" / "update-backups").iterdir()
@@ -163,7 +164,7 @@ def test_a_code_edit_still_stops_it_and_nothing_is_set_aside(repos):
     (app / "uv.lock").write_text("lock edited")
     updater = Updater(app, channel="main", install_packages=[], restart=lambda: None)
     check = updater.check()
-    assert "(app.txt)" in check.problem and "uv.lock" not in check.problem
+    assert "app.txt" in check.details and "uv.lock" not in check.details
     updater.start_install()
     wait_for(updater)
     assert updater.state == "failed" and (app / "uv.lock").read_text() == "lock edited"
@@ -185,7 +186,7 @@ def test_refuses_when_this_copy_has_its_own_commits(repos):
     commit(dev, "app.txt", "v2", "Second version")
     git(dev, "push", "-q", "origin", "main")
     check = Updater(app, channel="main", install_packages=[]).check()
-    assert not check.can_update and "the new version doesn't" in check.problem
+    assert not check.can_update and "changed on its computer" in check.problem
 
 
 def test_refuses_on_another_branch(repos):
@@ -205,7 +206,7 @@ def test_package_install_failure_is_reported(repos, monkeypatch):
     updater = Updater(app, channel="main", install_packages=["false"], restart=lambda: None)
     updater.start_install()
     wait_for(updater)
-    assert updater.state == "failed" and FINISH_BY_HAND in updater.message
+    assert updater.state == "failed" and "couldn't finish installing" in updater.message and "uv " not in updater.message
 
 
 def test_github_unreachable(repos):
@@ -289,7 +290,7 @@ def test_a_release_this_copy_cant_reach_by_moving_forward_is_refused(repos):
     commit(app, "local.txt", "x", "Local change")
     release(dev, "1.1.0", ["Second."])
     check = Updater(app, install_packages=[]).check()
-    assert check.newer and not check.can_update and "changes of its own" in check.problem
+    assert check.newer and not check.can_update and "changed on its computer" in check.problem
 
 
 def test_update_messages_never_mention_the_machinery():
@@ -297,10 +298,10 @@ def test_update_messages_never_mention_the_machinery():
 
     text = Path(updater_module.__file__).read_text()
     shown = re.findall(r'UpdateError\(\s*((?:f?"[^"]*"\s*)+)', text) + re.findall(r'problem = \(?\s*((?:f?"[^"]*"\s*)+)', text)
-    shown += [updater_module.FINISH_BY_HAND]
+    shown += [updater_module.CHANGED_HERE, updater_module.GENERIC_NOTE]
     assert len(shown) >= 8
     for line in shown:
-        for word in ("git", "GitHub", "commit", "branch"):
+        for word in ("git", "GitHub", "commit", "branch", "by hand", "copy", "uv ", ".py", "folder"):
             assert word not in line, line
 
 
@@ -355,9 +356,9 @@ def test_updates_page(app_client):
     assert resp.headers["location"] == "/portal/app#updates"
     wait_for(updater)
     assert client.get("/portal/updates/status").json() == {
-        "state": "done", "message": "Updated to version 1.1.0. Restart the app to use it.", "version": "1.1.0"}
+        "state": "done", "message": "Updated to version 1.1.0. Restart the calendar to use it.", "version": "1.1.0"}
     assert (app / "app.txt").read_text() == "v2"
-    assert "Restart the app" in client.get("/portal/app").text
+    assert "Restart the calendar" in client.get("/portal/app").text
 
 
 def test_updates_need_the_portal(app_client):

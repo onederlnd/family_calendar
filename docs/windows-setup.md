@@ -90,6 +90,28 @@ The calendar is built for your home network, not the open internet.
   name.local, number addresses like 192.168.1.50, and Tailscale names). If you reach it by
   another name, add it to `.env`: `FC_ALLOWED_HOSTS=calendar.example.home`, then restart.
 
+## Before it goes in its spot
+
+A short checklist for the PC that runs the calendar, once it works:
+
+- **Windows Update restarts:** Settings → Windows Update → Advanced options → **Active hours**:
+  set them to the family's day, such as 6 AM to 11 PM, so a restart for an update happens at
+  night. The calendar starts again by itself after a restart if Windows signs in by itself.
+- **Signing in by itself** (above) means anyone at the PC's keyboard is signed in too. Keep the
+  PC somewhere out of the way, and give that Windows account no other use: no email, no browser
+  passwords, no files of your own.
+- **Encrypt the disk:** if the PC has it, turn on **Device encryption** or **BitLocker**
+  (Settings → Privacy & security → Device encryption). If the PC is ever stolen, the
+  calendar's data and the key beside its backups can't be read off the disk.
+- **Backups and USB sticks** hold everything, with the key to read the saved Google sign-ins.
+  Keep the USB stick in the house.
+- **Sleep and power:** Settings → System → Power → Screen and sleep: **Never** when plugged in.
+  If the PC's settings (the BIOS) have "Restore on AC power loss" or "Power on after power
+  failure", turn it on so the calendar comes back after a power cut.
+- **The feedback address** (Parents → App → About → Send Feedback): add a line to `.env`, such
+  as `FC_FEEDBACK_EMAIL=you@example.com`, then `scripts\windows-autostart.cmd restart`.
+  Without it, the Send Feedback button is hidden.
+
 ## 4. The wall tablet
 
 13. On the wall tablet, open the https link with `?kiosk=1` at the end once, such as

@@ -58,6 +58,18 @@ def test_passcodes_must_match(client, settings):
     assert rows(settings, "SELECT COUNT(*) FROM member") == [(0,)]
 
 
+def test_easy_to_guess_passcodes_are_refused(client, settings):
+    from app.security import easy_to_guess
+
+    for code in ("1111", "1234", "9876", "012345", "1212", "2580", "00000000"):
+        assert easy_to_guess(code), code
+    for code in ("246810", "1357", "8642", "4071", "9753"):
+        assert not easy_to_guess(code), code
+    resp = through_you(client, code="123456")
+    assert resp.status_code == 400 and "too easy to guess" in resp.text
+    assert rows(settings, "SELECT COUNT(*) FROM member") == [(0,)]
+
+
 def test_the_parent_is_made_and_the_kids_step_is_next(client, settings):
     resp = through_you(client)
     assert resp.headers["location"] == "/setup/kids"
