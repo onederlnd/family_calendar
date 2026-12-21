@@ -111,7 +111,7 @@ def test_starter_routines_for_every_kid(client, settings):
 
 def test_no_kids_skips_routines(client):
     through_you(client)
-    assert client.get("/setup/routines", follow_redirects=False).headers["location"] == "/setup/weather"
+    assert client.get("/setup/routines", follow_redirects=False).headers["location"] == "/setup/google"
 
 
 def test_finishing_locks_up_and_shows_the_wall(client, settings):
@@ -137,7 +137,8 @@ def test_setup_picks_up_where_it_stopped(client):
 
 
 def test_later_steps_need_the_parent(client):
-    for path in ("/setup/kids", "/setup/routines", "/setup/weather", "/setup/done"):
+    for path in ("/setup/kids", "/setup/routines", "/setup/google", "/setup/school", "/setup/backups",
+                 "/setup/weather", "/setup/done"):
         assert client.get(path).url.path in ("/setup", "/portal/unlock")
 
 

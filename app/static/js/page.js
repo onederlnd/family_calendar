@@ -65,60 +65,98 @@
     syncSchedule();
   }
 
-  // --- New event: the calendar follows who's ticked. One person: their own Google calendar if
-  // they have one. Nobody or several: the family calendar. Stops once someone picks by hand.
-  const saveTo = document.querySelector("[data-auto-calendar]");
-  if (saveTo) {
-    let pickedByHand = false;
-    const options = [...saveTo.querySelectorAll('input[name="calendar_id"]')];
-    options.forEach((o) => o.addEventListener("change", () => (pickedByHand = true)));
-    document.querySelectorAll('input[name="member_ids"]').forEach((box) =>
-      box.addEventListener("change", () => {
-        if (pickedByHand) return;
-        const ticked = [...document.querySelectorAll('input[name="member_ids"]:checked')].map((b) => b.value);
-        const own = ticked.length === 1 && options.find((o) => o.dataset.owner === ticked[0]);
-        const family = options.find((o) => "family" in o.dataset);
-        const choice = own || family;
-        if (choice) choice.checked = true;
-      })
-    );
-  }
+  // --- The event forms (Add, Edit, Copy), on their own page or in a pop-up: set up the parts
+  // inside root. pop.js calls FCEventForm(dialog) for a form it opens as a pop-up.
+  window.FCEventForm = function (root) {
+    // The pop-up's "More Options" opens place, notes and all day (and closes them again).
+    const moreBtn = root.querySelector("[data-qe-more]");
+    const more = root.querySelector(".qe-more");
+    if (moreBtn && more) {
+      const label = () => { moreBtn.textContent = more.open ? "Fewer Options" : "More Options"; };
+      moreBtn.addEventListener("click", () => { more.open = !more.open; label(); });
+      label();
+    }
+    // --- New event: the calendar follows who's ticked. One person: their own Google calendar if
+    // they have one. Nobody or several: the family calendar. Stops once someone picks by hand.
+    const saveTo = root.querySelector("[data-auto-calendar]");
+    if (saveTo) {
+      let pickedByHand = false;
+      const options = [...saveTo.querySelectorAll('input[name="calendar_id"]')];
+      options.forEach((o) => o.addEventListener("change", () => (pickedByHand = true)));
+      root.querySelectorAll('input[name="member_ids"]').forEach((box) =>
+        box.addEventListener("change", () => {
+          if (pickedByHand) return;
+          const ticked = [...root.querySelectorAll('input[name="member_ids"]:checked')].map((b) => b.value);
+          const own = ticked.length === 1 && options.find((o) => o.dataset.owner === ticked[0]);
+          const family = options.find((o) => "family" in o.dataset);
+          const choice = own || family;
+          if (choice) choice.checked = true;
+        })
+      );
+    }
 
-  // --- Event form: show the day chips and "Ends" only for the repeat picked.
-  const repeat = document.querySelector("[data-repeat]");
-  if (repeat) {
-    const show = () => {
-      const how = repeat.querySelector('input[name="repeat"]:checked')?.value || "none";
-      const ends = repeat.querySelector('input[name="ends"]:checked')?.value || "never";
-      repeat.querySelectorAll(".repeat-part").forEach((el) => { el.hidden = !el.dataset.for.split(" ").includes(how); });
-      repeat.querySelectorAll(".ends-part").forEach((el) => { el.hidden = el.dataset.for !== ends; });
-    };
-    repeat.addEventListener("change", show);
-    show();
-  }
+    // --- Event form: show the day chips and "Ends" only for the repeat picked.
+    const repeat = root.querySelector("[data-repeat]");
+    if (repeat) {
+      const show = () => {
+        const how = repeat.querySelector('input[name="repeat"]:checked')?.value || "none";
+        const ends = repeat.querySelector('input[name="ends"]:checked')?.value || "never";
+        repeat.querySelectorAll(".repeat-part").forEach((el) => { el.hidden = !el.dataset.for.split(" ").includes(how); });
+        repeat.querySelectorAll(".ends-part").forEach((el) => { el.hidden = el.dataset.for !== ends; });
+      };
+      repeat.addEventListener("change", show);
+      show();
+    }
 
-  // --- Event form: "Auto" shows the picture the name picks (same words as event_icon in
-  // app/kid_day.py).
-  const eventPic = document.querySelector("[data-event-icon]");
-  if (eventPic) {
-    const title = eventPic.closest("form").querySelector('input[name="title"]');
-    const autoDot = eventPic.querySelector("[data-auto-icon]");
-    const now = eventPic.querySelector("[data-pic-now]");
-    const radios = [...eventPic.querySelectorAll('input[name="icon"]')];
-    const guess = () => {
-      const text = title.value.toLowerCase();
-      const hit = radios.find((r) => (r.dataset.words || "").split("|").some((w) => w && text.includes(w)));
-      return hit ? hit.value : "📅";
-    };
-    const update = () => {
-      autoDot.textContent = guess();
-      const picked = radios.find((r) => r.checked);
-      now.textContent = picked && picked.value ? picked.value : autoDot.textContent;
-    };
-    title.addEventListener("input", update);
-    eventPic.addEventListener("change", update);
-    update();
-  }
+    // --- Event form: "Auto" shows the picture the name picks (same words as event_icon in
+    // app/kid_day.py).
+    const eventPic = root.querySelector("[data-event-icon]");
+    if (eventPic) {
+      const title = eventPic.closest("form").querySelector('input[name="title"]');
+      const autoDot = eventPic.querySelector("[data-auto-icon]");
+      const now = eventPic.querySelector("[data-pic-now]");
+      const radios = [...eventPic.querySelectorAll('input[name="icon"]')];
+      const guess = () => {
+        const text = title.value.toLowerCase();
+        const hit = radios.find((r) => (r.dataset.words || "").split("|").some((w) => w && text.includes(w)));
+        return hit ? hit.value : "📅";
+      };
+      const update = () => {
+        autoDot.textContent = guess();
+        const picked = radios.find((r) => r.checked);
+        now.textContent = picked && picked.value ? picked.value : autoDot.textContent;
+      };
+      title.addEventListener("input", update);
+      eventPic.addEventListener("change", update);
+      update();
+    }
+
+    // --- Copy an event: count the days picked; nothing to copy until one is.
+    const copyForm = root.querySelector("[data-copy-form]");
+    if (copyForm) {
+      const count = copyForm.querySelector("[data-copy-count]");
+      const submit = copyForm.querySelector("[data-copy-submit]");
+      const update = () => {
+        const n = copyForm.querySelectorAll('input[name="dates"]:checked').length;
+        count.textContent = n ? `· ${n} picked` : "";
+        submit.disabled = !n;
+        submit.textContent = n > 1 ? `Make ${n} Copies` : "Make Copy";
+      };
+      copyForm.addEventListener("change", update);
+      update();
+    }
+
+    // --- Event form: hide the time fields for all-day events.
+    const allDay = root.querySelector('input[name="all_day"]');
+    if (allDay) {
+      const sync = () => root.querySelectorAll(".time-input").forEach((el) => {
+        el.hidden = allDay.checked;
+      });
+      allDay.addEventListener("change", sync);
+      sync();
+    }
+  };
+  window.FCEventForm(document);
 
   // --- Saving one time of a repeating event: ask which times the change is for.
   const repeating = document.querySelector("form[data-repeating]");
@@ -132,21 +170,6 @@
       const go = () => { if (btn.dataset.scope) { scope.value = btn.dataset.scope; repeating.requestSubmit(); } };
       window.FCPop ? FCPop.close(sheet, go) : (sheet.close(), go());
     }));
-  }
-
-  // --- Copy an event: count the days picked; nothing to copy until one is.
-  const copyForm = document.querySelector("[data-copy-form]");
-  if (copyForm) {
-    const count = copyForm.querySelector("[data-copy-count]");
-    const submit = copyForm.querySelector("[data-copy-submit]");
-    const update = () => {
-      const n = copyForm.querySelectorAll('input[name="dates"]:checked').length;
-      count.textContent = n ? `· ${n} picked` : "";
-      submit.disabled = !n;
-      submit.textContent = n > 1 ? `Make ${n} Copies` : "Make Copy";
-    };
-    copyForm.addEventListener("change", update);
-    update();
   }
 
   // --- Routine step form: the picture follows the step's name ("Brush teeth" picks the
@@ -330,15 +353,6 @@
     el.form.requestSubmit();
   });
 
-  // --- Event form: hide the time fields for all-day events.
-  const allDay = document.getElementById("all-day");
-  if (allDay) {
-    const sync = () => document.querySelectorAll(".time-input").forEach((el) => {
-      el.hidden = allDay.checked;
-    });
-    allDay.addEventListener("change", sync);
-    sync();
-  }
 })();
 
 // --- Member Basics: the chosen picture's ring follows the color picked.

@@ -1,0 +1,42 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<form method="post" action="/setup/school" class="setup-card">
+  <h1>Do the Kids Go to School?</h1>
+  <p class="setup-lede">School days show on Today and the Week, and school-day routine steps hide on days off.</p>
+  <div class="setup-rows">
+    <div class="setup-row">
+      <span class="setup-row-name">School Hours</span>
+      <div class="setup-row-body">
+        <input class="time-input" type="time" name="day_from" value="{{ values.day_from }}" aria-label="School starts">
+        <span aria-hidden="true">to</span>
+        <input class="time-input" type="time" name="day_until" value="{{ values.day_until }}" aria-label="School ends">
+        {% if errors.hours %}<p class="field-error">{{ errors.hours }}</p>{% endif %}
+      </div>
+    </div>
+    <fieldset class="setup-row">
+      <legend class="setup-row-name">Who Goes</legend>
+      <div class="setup-row-body who-picker">
+        {% for k in kids %}
+        <label class="who-chip" style="--member-color: {{ k.color }}"><input type="checkbox" name="member_ids" value="{{ k.id }}" {% if k.id|string in values.member_ids %}checked{% endif %}>
+          <span class="who-inner pad">{{ k.name }}</span></label>
+        {% endfor %}
+        {% if errors.member_ids %}<p class="field-error">{{ errors.member_ids }}</p>{% endif %}
+      </div>
+    </fieldset>
+    <div class="setup-row">
+      <span class="setup-row-name">Days Off</span>
+      <div class="setup-row-body">
+        <input type="url" name="url" value="{{ values.url }}" maxlength="500" placeholder="School calendar link (optional)" autocomplete="off" aria-label="School calendar link">
+        {% if errors.url %}<p class="field-error">{{ errors.url }}</p>
+        {% else %}<p class="hint">Paste the school's calendar link (look for "Subscribe" or "iCal"), or tap the days off later in Parents → School.</p>{% endif %}
+      </div>
+    </div>
+    <input type="hidden" name="name" value="{{ values.name }}">
+  </div>
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/google">Back</a>
+    <a class="btn ghost big" href="/setup/backups">No School / Skip</a>
+    <button class="btn primary big" type="submit">Next</button>
+  </div>
+</form>
+{% endblock %}

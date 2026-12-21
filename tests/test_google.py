@@ -180,7 +180,7 @@ def test_connect_flow(gclient, gsettings, google):
     assert 'class="more-options cal-help"' in settings_page.text
     assert 'data-tab="Calendars"' in settings_page.text and 'data-tab="Accounts"' in settings_page.text
     assert 'class="save-bar"' in settings_page.text and ">Sync Now</button>" in settings_page.text
-    assert 'data-label="Whose"' in settings_page.text
+    assert 'class="who-picker gcal-who"' in settings_page.text and "Everyone" in settings_page.text
 
 
 def test_authorization_request_asks_for_offline_access_with_pkce(gclient):
@@ -629,3 +629,68 @@ def test_own_client_in_env_keeps_the_old_way(gclient):
     resp = gclient.post("/portal/google/connect", data={"member_id": "1"}, follow_redirects=False)
     assert parse_qs(urlparse(resp.headers["location"]).query)["redirect_uri"] == [
         "http://localhost:8000/portal/google/callback"]
+
+
+# ---------- Who each calendar is for, and making one for a person ----------
+
+def test_who_picker_sets_a_person_everyone_or_dont_show(gclient, gsettings, google):
+    google.add_calendar("kids@group.calendar.google.com", "Kids", color="#ff0000")
+    google.put_event("kids@group.calendar.google.com", summary="Field trip", **timed(SOON, "09:00", "12:00"))
+    connect(gclient)
+    gclient.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    cals = dict(rows(gsettings, "SELECT google_id, id FROM google_calendar"))
+    primary_id, kids_id = cals[PRIMARY], cals["kids@group.calendar.google.com"]
+    sam_id = rows(gsettings, "SELECT id FROM member WHERE name='Sam'")[0][0]
+
+    page = gclient.get("/portal/google").text
+    assert f'name="who_{kids_id}" value="hide" checked' in page  # not shown until picked
+    assert f'name="who_{primary_id}" value="all" checked' in page or f'name="who_{primary_id}" value="1" checked' in page
+    assert "Don&#39;t Show" in page or "Don't Show" in page
+
+    resp = gclient.post("/portal/google/calendars", data={f"who_{primary_id}": "all", f"who_{kids_id}": str(sam_id)},
+                        follow_redirects=False)
+    assert resp.headers["location"] == "/portal/google?notice=saved"
+    assert rows(gsettings, "SELECT enabled, member_id FROM google_calendar WHERE id = ?", kids_id) == [(1, sam_id)]
+    sync(gclient)
+    html = week_html(gclient)
+    assert "Field trip" in html and f"--ev-color: {BLUE}" in html
+    # New events made for Sam go to Sam's calendar.
+    add_wall_event(gclient, title="Piano", member_ids=str(sam_id))
+    sync(gclient)
+    assert any(e["summary"] == "Piano" for e in google.live_events("kids@group.calendar.google.com"))
+
+    gclient.post("/portal/google/calendars", data={f"who_{primary_id}": "all", f"who_{kids_id}": "hide"})
+    assert rows(gsettings, "SELECT enabled FROM google_calendar WHERE id = ?", kids_id) == [(0,)]
+    assert "Field trip" not in week_html(gclient)
+
+
+def test_make_a_calendar_for_someone_without_one(gclient, gsettings, google):
+    connect(gclient)
+    gclient.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    sam_id = rows(gsettings, "SELECT id FROM member WHERE name='Sam'")[0][0]
+    primary_id = rows(gsettings, "SELECT id FROM google_calendar WHERE google_id = ?", PRIMARY)[0][0]
+    page = gclient.get("/portal/google").text
+    assert "+ Make a Calendar for Sam" in page and f'formaction="/portal/google/calendars/for/{sam_id}"' in page
+
+    resp = gclient.post(f"/portal/google/calendars/for/{sam_id}", data={f"who_{primary_id}": "all"},
+                        follow_redirects=False)
+    assert resp.headers["location"] == "/portal/google?notice=cal_made"
+    made = [c for c in google.calendars.values() if c["summary"] == "Sam · Family Calendar"]
+    assert len(made) == 1 and made[0].get("timeZone") in (None, "America/New_York")
+    assert rows(gsettings, "SELECT enabled, writable, is_owner, member_id FROM google_calendar WHERE google_id = ?",
+                made[0]["id"]) == [(1, 1, 1, sam_id)]
+    assert "+ Make a Calendar for Sam" not in gclient.get("/portal/google").text
+    add_wall_event(gclient, title="Swim", member_ids=str(sam_id))
+    sync(gclient)
+    assert any(e["summary"] == "Swim" for e in google.live_events(made[0]["id"]))
+
+
+def test_making_a_calendar_says_plainly_when_it_cant(gclient, gsettings, google):
+    google.granted.remove("https://www.googleapis.com/auth/calendar.calendars")
+    connect(gclient)
+    gclient.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    sam_id = rows(gsettings, "SELECT id FROM member WHERE name='Sam'")[0][0]
+    assert "+ Make a Calendar for" not in gclient.get("/portal/google").text  # can't, so no button
+    resp = gclient.post(f"/portal/google/calendars/for/{sam_id}", data={})
+    assert "reconnect your Google account" in resp.text
+    assert gclient.post("/portal/google/calendars/for/999", data={}).status_code == 404

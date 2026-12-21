@@ -308,9 +308,11 @@ class BackupRunner:
     was off then, makes one soon after starting instead. after_nightly(path) runs next
     (the USB copy and overnight updates)."""
 
-    def __init__(self, settings: Settings, after_nightly: Callable[[Path], None] | None = None):
+    def __init__(self, settings: Settings, after_nightly: Callable[[Path], None] | None = None,
+                 wanted: Callable[[], bool] | None = None):
         self.settings = settings
         self.after_nightly = after_nightly
+        self.wanted = wanted or (lambda: True)
         self._task: asyncio.Task | None = None
 
     def start(self) -> None:
@@ -345,7 +347,7 @@ class BackupRunner:
         await asyncio.sleep(60)  # let startup (and any upgrade) settle
         while True:
             try:
-                if self.due(datetime.now()):
+                if self.wanted() and self.due(datetime.now()):
                     path = await asyncio.to_thread(self.backup_now)
                     if self.after_nightly:
                         await asyncio.to_thread(self.after_nightly, path)

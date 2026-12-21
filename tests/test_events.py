@@ -208,3 +208,59 @@ def test_parse_form_converts_to_utc():
     assert not errors
     assert fields["starts_at"].astimezone(timezone.utc).hour == 22
     assert fields["ends_at"] - fields["starts_at"] == timedelta(minutes=90)
+
+
+# ---------- Add Event and Copy Event as the pop-up ----------
+
+def test_quick_add_pop_up_has_the_short_form(client):
+    setup_family(client)
+    html = client.get("/events/quick?day=2027-03-10&who=2&next=/").text
+    assert "data-pop-sheet" in html and ">Add Event</h1>" in html
+    for word in ("Day", "Time", "Who", "Repeats", "More Options", "Where", "Notes", "All Day"):
+        assert word in html
+    assert 'name="start_date" value="2027-03-10"' in html
+    assert 'name="member_ids" value="2" checked' in html  # opened from Sam's page
+    assert 'name="quick" value="1"' in html
+
+
+def test_quick_add_saves_and_errors_stay_in_the_pop_up(client, settings):
+    setup_family(client)
+    bad = add_event(client, quick="1", title="")
+    assert bad.status_code == 400 and "data-pop-sheet" in bad.text and "Give the event a name." in bad.text
+    ok = add_event(client, quick="1", title="Piano", member_ids="2", repeat="weekly", repeat_days="WE", ends="never")
+    assert ok.status_code == 303
+    [(title, rule)] = db_rows(settings, "SELECT title, rrule FROM event")
+    assert title == "Piano" and "WEEKLY" in rule
+
+
+def test_quick_copy_makes_one_event_per_day_picked(client, settings):
+    setup_family(client)
+    add_event(client, title="Swim", start_time="16:00", end_time="17:00", member_ids="2")
+    [(event_id,)] = db_rows(settings, "SELECT id FROM event")
+    html = client.get(f"/events/quick?copy={event_id}&next=/").text
+    assert ">Copy Event</h1>" in html and "Which Days?" in html
+    assert 'value="Swim"' in html and 'name="copy_of"' in html
+    assert 'value="2027-03-10" disabled' in html  # the event's own day
+
+    none = client.post("/events/new", data={"copy_of": event_id, "quick": "1", "title": "Swim",
+                                            "start_date": "2027-03-10", "start_time": "16:00",
+                                            "end_time": "17:00", "next": "/"})
+    assert none.status_code == 400 and "Tap the days it should happen." in none.text
+
+    resp = client.post("/events/new", data={
+        "copy_of": event_id, "quick": "1", "title": "Swim Lesson", "start_date": "2027-03-10",
+        "start_time": "16:30", "end_time": "17:30", "dates": ["2027-03-12", "2027-03-17"],
+        "member_ids": ["1", "2"], "next": "/"}, follow_redirects=False)
+    assert resp.status_code == 303
+    rows = db_rows(settings, "SELECT title, starts_at FROM event ORDER BY starts_at")
+    assert [r[0] for r in rows] == ["Swim", "Swim Lesson", "Swim Lesson"]
+    assert rows[1][1].startswith("2027-03-12 21:30")  # before the clocks change
+    assert rows[2][1].startswith("2027-03-17 20:30")
+    assert db_rows(settings, "SELECT COUNT(*) FROM event_member")[0][0] == 5
+
+
+def test_add_and_copy_links_open_as_the_pop_up(client):
+    js = client.get("/static/js/pop.js").text
+    assert "/events/quick" in js and "QUICK_PAGE" in js and "FCEventForm" in js
+    page = client.get("/static/js/page.js").text
+    assert "window.FCEventForm = function (root)" in page and "Fewer Options" in page

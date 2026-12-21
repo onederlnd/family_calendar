@@ -924,6 +924,15 @@ html.kiosk body { -webkit-touch-callout: none; }
   border-radius: 999px; box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
 }
 .offline-banner[hidden] { display: none; }
+.offline-banner .offline-dot { display: none; }
+/* Offline wall: the last page stays, a little dimmer, with a small yellow note by the date. */
+body.is-offline main, body.is-offline .wall-nav, body.is-offline .member-chips, body.is-offline .header-right { filter: saturate(0.6) brightness(0.93); opacity: 0.85; transition: filter 0.4s, opacity 0.4s; }
+.offline-pill { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: 0.6rem; padding: 0.15rem 0.7rem; border-radius: 999px; background: #fef3c7; color: #854d0e; font-size: 0.85rem; font-weight: 700; vertical-align: middle; white-space: nowrap; transition: opacity 0.4s; }
+.offline-pill[hidden] { display: none; }
+.offline-pill.is-fading { opacity: 0; }
+.offline-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #eab308; flex: none; }
+.offline-toast { position: fixed; left: 50%; bottom: 7rem; transform: translateX(-50%); z-index: 90; max-width: min(34rem, calc(100vw - 2rem)); padding: 0.8rem 1.2rem; border-radius: 16px; background: rgb(30 27 22 / 0.92); color: #fff; font-weight: 600; font-size: 0.95rem; text-align: center; box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); }
+.offline-toast[hidden] { display: none; }
 .change-list { margin: 0.5rem 0 1rem; padding-left: 1.2rem; } .change-list li { margin: 0.3rem 0; }
 
 /* ---------- Light member colors ----------
@@ -3241,3 +3250,110 @@ a.appx-row.appx-link { color: inherit; text-decoration: none; }
   .appx-status { flex-wrap: wrap; }
   .appx-status form, .appx-status form .btn { width: 100%; }
 }
+
+/* ---------- Google calendars: Who each one is for ---------- */
+.gcal-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.gcal-row { padding: 0.75rem 0; border-top: 1px solid var(--line); }
+.gcal-row:first-child { border-top: 0; }
+.gcal-name { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; margin-bottom: 0.45rem; }
+.gcal-name .cal-dot { width: 0.85rem; height: 0.85rem; border-radius: 50%; flex: none; }
+.gcal-title { min-width: 0; }
+.gcal-who { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.gcal-who .who-inner { min-height: 44px; }
+.gcal-hide .who-inner { color: var(--muted); }
+.gcal-make { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--line); }
+.gcal-make-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.gcal-make-btn { border-color: var(--member-color); color: var(--ink); min-height: 48px; }
+.gcal-default { margin-top: 0.75rem; }
+.gcal-who .who-chip:not([style]) { --member-color: var(--accent); }
+.gcal-who .who-chip:not([style]) .who-inner { padding-left: 0.9rem; }
+.gcal-hide { --member-color: #9a8f80 !important; }
+
+/* ---------- Setup: Google, School and Backups steps ---------- */
+.setup-tip { margin: 0; padding: 0.7rem 1rem; border-radius: 14px; background: #fef3c7; color: #854d0e; max-width: 40rem; }
+.setup-connect .btn { min-width: 14rem; }
+.setup-more-link { margin-top: 0.5rem; }
+.setup-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 18px; background: #fff; }
+.setup-row { display: flex; align-items: center; gap: 1rem; min-height: 64px; padding: 0.6rem 1rem; border: 0; border-top: 1px solid var(--line); margin: 0; }
+.setup-row:first-child { border-top: 0; }
+fieldset.setup-row > legend { float: left; }
+.setup-row-name { flex: 0 0 9rem; font-weight: 700; padding: 0; }
+.setup-row-body { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+.setup-row-body input[type=url] { flex: 1 1 100%; min-height: 48px; }
+.setup-row-body .hint, .setup-row-body .field-error { flex: 1 1 100%; margin: 0; }
+.setup-switch { justify-content: space-between; cursor: pointer; }
+.setup-switch .setup-row-name { flex: 1 1 auto; }
+@media (max-width: 600px) { .setup-row:not(.setup-switch) { flex-direction: column; align-items: stretch; } .setup-row-name { flex-basis: auto; } }
+
+/* Add Event and Copy Event as the shared pop-up (events/quick.html): label on the left, the
+   choices on the right, one line each; More Options opens place, notes and all day. */
+.qe-sheet { gap: 0.6rem; }
+dialog.ev-pop .qe-sheet { width: 100%; box-shadow: none; padding: 0; border-radius: 0; background: none; }
+.qe-title { margin: 0 3.6rem 0.2rem 0; font-size: 1.5rem; font-weight: 900; }
+.qe-form { display: flex; flex-direction: column; gap: 0.55rem; }
+.qe-name { display: flex; align-items: center; gap: 0.6rem; }
+.qe-name-field { flex: 1; }
+.qe-name-field input { width: 100%; min-height: 56px; font-size: 1.2rem; font-weight: 800; }
+.qe-pic { position: relative; }
+.qe-pic summary {
+  list-style: none; cursor: pointer; width: 56px; height: 56px; border-radius: 16px;
+  display: grid; place-items: center; font-size: 1.8rem; background: var(--accent-soft);
+  border: 2px dashed var(--accent);
+}
+.qe-pic summary::-webkit-details-marker { display: none; }
+.qe-pic[open] summary { border-style: solid; }
+.qe-pics {
+  position: absolute; z-index: 5; top: calc(100% + 0.4rem); left: 0; width: min(26rem, 80vw);
+  padding: 0.7rem; background: var(--surface); border-radius: 18px; box-shadow: 0 8px 30px rgb(60 45 25 / 0.22);
+}
+.qe-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.6rem;
+  margin: 0; padding: 0.45rem 0 0; border: 0; border-top: 1px solid var(--line);
+}
+.qe-row > legend { float: left; }
+.qe-k { width: 6.5rem; flex: none; padding: 0; font-size: 0.95rem; font-weight: 800; color: var(--muted); }
+.qe-row .who-picker { flex: 1; min-width: 0; }
+.qe-row input[type="date"], .qe-row input[type="time"] { min-height: 48px; font-size: 1rem; }
+.qe-time span.time-input { border: 0; background: none; box-shadow: none; padding: 0; min-height: 0; width: auto; color: var(--muted); }
+.qe-row .repeat-part { flex-basis: 100%; padding-left: 7.1rem; }
+.qe-row .field-error { flex-basis: 100%; margin: 0; }
+.qe-days .qe-months { flex-basis: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 1.2rem; }
+.qe-days > legend.qe-k { width: 100%; }
+.qe-days .copy-grid { gap: 3px; }
+.qe-days .copy-day span { min-height: 32px; max-height: 34px; aspect-ratio: auto; height: 34px; border-radius: 10px; font-size: 0.95rem; }
+.qe-days .copy-month h3 { margin-bottom: 0.2rem; font-size: 0.95rem; }
+.qe-more { border-top: 1px solid var(--line); padding-top: 0.45rem; }
+.qe-more:not([open]) { display: none; }
+.qe-more-row { display: grid; grid-template-columns: auto 1fr 1fr; align-items: end; gap: 0.6rem; }
+.qe-more .check { min-height: 48px; margin: 0; white-space: nowrap; }
+.qe-more .field { margin: 0; }
+.qe-more .field input, .qe-more .field textarea { min-height: 48px; height: 48px; resize: none; width: 100%; box-sizing: border-box; }
+.qe-buttons { display: flex; justify-content: flex-end; gap: 0.6rem; padding-top: 0.3rem; }
+.qe-buttons .btn { min-height: 56px; min-width: 9rem; font-size: 1.05rem; font-weight: 900; }
+.qe-buttons .btn:disabled { opacity: 0.45; cursor: default; }
+@media (max-width: 560px) {
+  .qe-k { width: 100%; }
+  .qe-row .repeat-part { padding-left: 0; }
+  .qe-days .qe-months { grid-template-columns: 1fr; }
+  .qe-more-row { grid-template-columns: 1fr; }
+}
+
+/* Send Feedback (Parents -> App -> About). */
+.appx-button { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.fb-form { display: flex; flex-direction: column; gap: 0.7rem; }
+.fb-title { margin: 0 3.6rem 0 0; font-size: 1.4rem; font-weight: 900; }
+.fb-faces { display: flex; justify-content: space-between; gap: 0.4rem; }
+.fb-face { position: relative; cursor: pointer; }
+.fb-face input { position: absolute; opacity: 0; }
+.fb-face span[aria-hidden] {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  font-size: 1.8rem; border: 2px solid transparent; background: var(--bg, #f6f1e9); transition: transform 0.15s;
+}
+.fb-face input:checked + span { border-color: var(--accent); background: var(--accent-soft); transform: scale(1.12); }
+.fb-face input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.fb-form textarea { width: 100%; box-sizing: border-box; min-height: 5.5rem; resize: none; font-size: 1rem; }
+.fb-about { margin: 0; }
+.fb-qr { display: flex; align-items: center; gap: 0.8rem; }
+.fb-qr[hidden], .fb-form .btn[hidden] { display: none; }
+.fb-qr-code svg { width: 9rem; height: 9rem; display: block; }
+.fb-qr p { margin: 0; font-weight: 700; }

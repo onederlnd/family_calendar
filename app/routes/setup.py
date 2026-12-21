@@ -1,6 +1,7 @@
 """First-run setup: a few big, touch-friendly steps that walk a parent through setting up the family.
 
-Welcome -> Family name -> You (name, color, passcode) -> Kids -> Routines -> Weather -> All set.
+Welcome -> Family name -> You (name, color, passcode) -> Kids -> Routines -> Google -> School ->
+Backups -> Weather -> All set. Google, School and Backups (app/routes/setup_steps.py) can be skipped.
 
 Before the first parent exists anyone at the screen may run the first steps (it's a brand-new
 box). Creating the parent unlocks the portal, and the later steps need that unlock. Every step
@@ -24,7 +25,7 @@ from app.weather import WeatherError
 
 router = APIRouter()
 
-STEPS = ["welcome", "family", "you", "kids", "routines", "weather", "done"]
+STEPS = ["welcome", "family", "you", "kids", "routines", "google", "school", "backups", "weather", "done"]
 SETUP_IDLE_MINUTES = 20  # long enough to fetch the kids' birthdays from the other room
 
 # Ready-made routine steps: (period, picture, name, ticked to start with, school days only)
@@ -250,7 +251,7 @@ def kid_remove(member_id: int, parent: Member = Depends(require_parent), db: Ses
 def routines_page(request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
     kids = _kids(db)
     if not kids:
-        return redirect("/setup/weather")
+        return redirect("/setup/google")
     existing = {(s.period, s.title) for s in all_steps(db)}
     starters = [
         {"key": f"{i}", "period": p, "icon": icon, "title": title,
@@ -277,7 +278,7 @@ async def routines_save(request: Request, parent: Member = Depends(require_paren
                                school_days_only=school, sort_order=order, members=kids))
     bump_version(db)
     db.commit()
-    return redirect("/setup/weather")
+    return redirect("/setup/google")
 
 
 # ---------- Weather ----------

@@ -141,27 +141,42 @@
   }
 
   // On the wall (and any wide screen), an event opens as a pop-up over the page you're on.
+  // Add Event (/events/new) and Copy (/events/7/copy) open as the same pop-up, from /events/quick;
+  // the full pages stay for phones and if the pop-up can't load.
   const EVENT_PAGE = /^\/events\/\d+$/;
+  const QUICK_PAGE = /^\/events\/(new|(\d+)\/copy)$/;
+  const popUrl = (url) => {
+    if (EVENT_PAGE.test(url.pathname)) return url;
+    const m = url.pathname.match(QUICK_PAGE);
+    if (!m) return null;
+    const quick = new URL("/events/quick" + url.search, url.origin);
+    if (m[2]) quick.searchParams.set("copy", m[2]);
+    return quick;
+  };
   document.addEventListener("click", async (e) => {
     const a = e.target.closest("a[href]");
     if (!a || !wide.matches || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const url = new URL(a.href, location.href);
-    if (url.origin !== location.origin || !EVENT_PAGE.test(url.pathname) || document.body.classList.contains("event-view-page")) return;
+    const fetchUrl = url.origin === location.origin && popUrl(url);
+    if (!fetchUrl) return;
+    // From an event's own pop-up, Copy swaps in; on an event's own page, links go as usual.
+    const fromPop = a.closest("dialog.ev-pop");
+    if (document.body.classList.contains("event-view-page") && !fromPop) return;
     e.preventDefault();
     e.stopPropagation();
     try {
-      const resp = await fetch(url);
+      const resp = await fetch(fetchUrl);
       if (!resp.ok) throw new Error(resp.status);
       const page = new DOMParser().parseFromString(await resp.text(), "text/html");
-      const sheet = page.querySelector(".ev-sheet");
+      const sheet = page.querySelector(".ev-sheet, [data-pop-sheet]");
       if (!sheet) throw new Error("no sheet");
       document.querySelectorAll("dialog.ev-pop, dialog.ev-pop-extra").forEach((d) => d.remove());
       const d = document.createElement("dialog");
       d.className = "pop ev-pop";
       d.dataset.popTemp = "1";
-      d.setAttribute("aria-labelledby", "ev-title");
+      d.setAttribute("aria-labelledby", sheet.getAttribute("aria-labelledby") || "ev-title");
       sheet.removeAttribute("role");
-      const x = sheet.querySelector(".ev-close");
+      const x = sheet.querySelector(".ev-close, .pop-close");
       if (x) {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -182,6 +197,7 @@
         document.body.appendChild(document.adoptNode(extra));
       });
       document.body.appendChild(d);
+      if (window.FCEventForm) window.FCEventForm(d);
       open(d, a);
       confetti(d);
     } catch (err) {

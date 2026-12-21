@@ -35,7 +35,7 @@
   </form>
   {% else %}
   <div class="setup-actions">
-    <a class="btn ghost big" href="/setup/routines">Back</a>
+    <a class="btn ghost big" href="/setup/backups">Back</a>
     <a class="btn {{ 'primary' if household.weather_place else 'ghost' }} big" href="/setup/done">{{ "Next" if household.weather_place else "Skip" }}</a>
   </div>
   {% endif %}

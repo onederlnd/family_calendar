@@ -110,9 +110,10 @@
   <div class="appx-pair">
     <div class="appx-card">
       <h3>Where Backups Go</h3>
-      <div class="appx-row">
-        <span class="appx-row-text"><strong>On This Calendar</strong><span class="hint-line">{% if keep > 0 %}Keeps the last {{ keep }} nights{% else %}Nightly backups are off{% endif %}</span></span>
-      </div>
+      <form method="post" action="/portal/backups/nightly" class="appx-row">
+        <span class="appx-row-text"><strong>On This Calendar</strong><span class="hint-line">{% if keep > 0 and household.nightly_backups %}Every night, keeps the last {{ keep }}{% else %}Nightly backups are off{% endif %}</span></span>
+        {{ switch("on", household.nightly_backups and keep > 0, "Nightly backups") }}
+      </form>
       <form method="post" action="/portal/backups/usb" class="appx-row">
         <span class="appx-row-text"><strong>USB Stick</strong><span class="hint-line">{% if status.usb_drive %}{{ status.usb_drive }}{% if usb_last_words %} · saved {{ usb_last_words }}{% endif %}{% else %}Plug in a USB stick any time{% endif %}</span></span>
         {{ switch("on", status.usb_on, "Copy backups to a USB stick") }}
@@ -194,13 +195,49 @@
     <span class="appx-row-text"><strong>Privacy Policy</strong><span class="hint-line">Your family's information stays on this calendar</span></span>
     <span class="chev" aria-hidden="true">&rsaquo;</span>
   </a>
-  {% block about_extra %}{% endblock %}
+  {% if feedback_to %}
+  <button class="appx-row appx-link appx-button" type="button" data-feedback-open>
+    <span class="appx-row-text"><strong>Send Feedback</strong><span class="hint-line">Tell us what you love, or what's not working</span></span>
+    <span class="chev" aria-hidden="true">&rsaquo;</span>
+  </button>
+  {% endif %}
 </section>
 
 </div>
+
+{% if feedback_to %}
+<dialog class="pop pop-small fb-pop" id="feedback-pop" aria-labelledby="fb-title"
+        data-to="{{ feedback_to }}" data-version="{{ current.version if current else '' }}"
+        data-screen="Parents → App"{% if on_wall %} data-wall{% endif %}>
+  <button class="pop-close" type="button" data-pop-close aria-label="Close">&times;</button>
+  <form class="fb-form" data-feedback-form>
+    <h2 class="fb-title" id="fb-title">How's It Going?</h2>
+    <div class="fb-faces" role="radiogroup" aria-label="How's it going?">
+      {% for face, words in feedback_faces %}
+      <label class="fb-face"><input type="radio" name="face" value="{{ face }}"{% if loop.index == 2 %} checked{% endif %}>
+        <span aria-hidden="true">{{ face }}</span><span class="visually-hidden">{{ words }}</span></label>
+      {% endfor %}
+    </div>
+    <label class="field">
+      <span class="visually-hidden">What's on your mind?</span>
+      <textarea name="text" rows="3" maxlength="600" placeholder="What's on your mind?"></textarea>
+    </label>
+    <p class="hint-line fb-about">Version {{ current.version if current else "Unknown" }} · Parents → App</p>
+    <div class="fb-qr" data-feedback-qr hidden>
+      <div class="fb-qr-code" data-feedback-qr-code></div>
+      <p>Scan with your phone's camera to send it from your email.</p>
+    </div>
+    <div class="pop-choices">
+      <button class="btn ghost" type="button" data-pop-close>Cancel</button>
+      <button class="btn primary" type="submit" data-feedback-send>Send</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 {{ super() }}
 <script src="{{ static_url('js/updates.js') }}"></script>
+<script src="{{ static_url('js/feedback.js') }}"></script>
 {% endblock %}

@@ -124,7 +124,7 @@ def test_nightly_schedule(tmp_path):
 def test_backups_page(client, settings, parent):
     assert client.get("/portal/backups", follow_redirects=False).headers["location"] == "/portal/app#backups"
     html = client.get("/portal/app").text
-    assert "No Backup Yet" in html and "Keeps the last 14 nights" in html
+    assert "No Backup Yet" in html and "Every night, keeps the last 14" in html
     resp = client.post("/portal/backups/now", follow_redirects=False)
     assert resp.headers["location"] == "/portal/app?notice=backed_up#backups"
     (b,) = list_backups(backup_dir(settings))
@@ -251,3 +251,33 @@ def test_parents_home_flags_an_old_backup(client, settings, parent):
     html = client.get("/portal").text
     assert "No backup for 2 days" in html
     assert "No Backup for 2 Days" in client.get("/portal/app").text
+
+
+# ---------- Send Feedback ----------
+
+def test_send_feedback_is_hidden_without_an_address(client, parent):
+    html = client.get("/portal/app").text
+    assert "Send Feedback" not in html and "feedback-pop" not in html
+    assert client.post("/portal/feedback/qr", data={"face": "🙂"}).status_code == 404
+
+
+def test_send_feedback_pop_up_and_wall_qr_code(client, settings, parent):
+    settings.feedback_email = "help@example.com"
+    html = client.get("/portal/app").text
+    assert "Send Feedback" in html and "How's It Going?" in html
+    for face in ("😍", "🙂", "😐", "😟", "🐞"):
+        assert f'value="{face}"' in html
+    assert 'data-to="help@example.com"' in html and "Parents → App" in html
+    assert "data-wall" not in html  # a phone or computer opens the mail app instead
+    resp = client.post("/portal/feedback/qr", data={"face": "🐞", "text": "The alarm is quiet"})
+    assert resp.status_code == 200 and resp.headers["content-type"].startswith("image/svg+xml")
+    assert "<svg" in resp.text
+
+
+def test_feedback_email_reads_well():
+    from app import feedback
+    link = feedback.mailto("help@example.com", "🐞", "The alarm is quiet", "0.9.0", "Parents → App")
+    assert link.startswith("mailto:help@example.com?subject=Family%20Calendar%20feedback%200.9.0&body=")
+    text = feedback.body("🐞", "The alarm is quiet", "0.9.0", "Parents → App")
+    assert text.startswith("🐞 Something's Broken\n\nThe alarm is quiet\n")
+    assert "Version: 0.9.0" in text and "Screen: Parents → App" in text

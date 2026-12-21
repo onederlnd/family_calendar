@@ -18,6 +18,7 @@ from app.models import (
 )
 from app.routes.portal import _clean_member_fields, _next_sort_order
 from app.routes.school import _clean as clean_school, _load as load_school
+from app.routes.setup import STEPS
 from app.security import PasscodeError, set_passcode, validate_passcode
 from app.services import active_members, bump_version, get_household
 
@@ -80,7 +81,7 @@ def _page(request, template: str, db: Session, status_code: int = 200, **context
     return render(
         request,
         f"setup/{template}.html",
-        {"step": "done", "step_no": 6, "steps": ["welcome", "family", "you", "kids", "routines", "weather", "done"],
+        {"step": "done", "step_no": len(STEPS) - 1, "steps": STEPS,
          "household": household, "more": True, **context},
         status_code=status_code,
     )

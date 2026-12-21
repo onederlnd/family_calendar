@@ -40,44 +40,26 @@
       </button>
     </div>
 
-    <table class="cal-table">
-      <thead><tr><th>Show</th><th>Calendar</th><th>Whose</th><th>Family events</th></tr></thead>
-      <tbody>
-      {% for cal in account.calendars %}
-      <tr>
-        <td data-label="Show"><input type="checkbox" class="big-check" name="enabled_{{ cal.id }}" value="1" {% if cal.enabled %}checked{% endif %}
-                   aria-label="Show {{ cal.name }}"></td>
-        <td class="cal-name">
-          <span class="cal-dot" style="background: {{ cal.color }}"></span>{{ cal.name }}
-          {% if not cal.writable %}<span class="tag">read-only</span>{% endif %}
-          {% if cal.is_owner and can_manage(account.scopes) %}<a class="cal-edit" href="/portal/google/calendars/{{ cal.id }}">Edit</a>{% endif %}
-        </td>
-        <td data-label="Whose">
-          <select name="member_{{ cal.id }}" aria-label="Whose calendar is {{ cal.name }}">
-            <option value="">Everyone</option>
-            {% for m in members %}<option value="{{ m.id }}" {% if cal.member_id == m.id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
-          </select>
-        </td>
-        <td data-label="Family events">
-          {% if cal.writable %}
-          <input type="radio" class="big-check" name="default_calendar" value="{{ cal.id }}" {% if cal.is_default %}checked{% endif %}
-                 aria-label="Save whole-family events to {{ cal.name }}">
-          {% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
   </section>
   {% endfor %}
+  {% set next_url = "/portal/google" %}{% set edit_links = True %}
+  {% include "portal/_google_calendars.html" %}
+  {% set writable = [] %}{% for a in accounts %}{% for c in a.calendars %}{% if c.writable %}{% set _ = writable.append(c) %}{% endif %}{% endfor %}{% endfor %}
+  {% if writable %}
+  <label class="field inline gcal-default">
+    <span>New family events go to</span>
+    <select name="default_calendar">
+      {% for c in writable %}<option value="{{ c.id }}" {% if c.is_default %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
   <details class="more-options cal-help">
-    <summary>What “Whose” and “Family Events” Mean</summary>
-    <p class="hint">“Whose” colors that calendar's events with the person's color and puts them on
-       that person's profile. Choose <strong>Everyone</strong> for a shared calendar: its events
-       show on everyone's profile.</p>
-    <p class="hint">“Family events” is where events for the whole family (nobody ticked) are saved when added
-       on the wall. Events for one person go to that person's own calendar if they have one.
-       Pick a shared calendar, such as one called Family, set to Everyone.</p>
+    <summary>What “Who” Means</summary>
+    <p class="hint">Pick a person and that calendar's events land on their card in their color, and
+       new events made for them go to it. Choose <strong>Everyone</strong> for a shared calendar,
+       or <strong>Don't Show</strong> to leave it off the wall.</p>
+    <p class="hint">Events for the whole family (nobody picked) are saved to the calendar chosen
+       under “New family events go to”.</p>
   </details>
   <div class="save-bar">
     <button class="btn" type="submit" formaction="/portal/google/sync">Sync Now</button>

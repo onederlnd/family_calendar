@@ -1,0 +1,38 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<section class="setup-card wide">
+  <h1>Bring In Your Google Calendars</h1>
+  <p class="setup-lede">One Google account is enough. If each person has their own calendar in it, you can show each one on their own card.</p>
+  {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+  {% if not accounts %}
+  {% if configured %}
+  <form method="post" action="/portal/google/connect" class="setup-connect">
+    <input type="hidden" name="member_id" value="{{ parent.id }}">
+    <input type="hidden" name="next" value="/setup/google">
+    <button class="btn primary big" type="submit">Connect Google</button>
+  </form>
+  {% if one_tap %}<p class="setup-tip">Google may say the app isn't verified yet. Tap <b>Advanced</b>, then <b>Go to Family Calendar</b>.</p>{% endif %}
+  {% else %}
+  <p class="setup-note">Google sign-in isn't set up on this calendar yet. You can connect later in Parents → Calendars.</p>
+  {% endif %}
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/routines">Back</a>
+    <a class="btn ghost big" href="/setup/school">Skip for Now</a>
+  </div>
+
+  {% else %}
+  <form method="post" action="/setup/google" class="setup-gcal">
+    {% include "portal/_google_calendars.html" %}
+    <div class="setup-more-link">
+      <button class="link-btn" type="submit" formaction="/portal/google/connect" formnovalidate>Add Another Google Account</button>
+      <input type="hidden" name="member_id" value="{{ parent.id }}">
+    </div>
+    <div class="setup-actions">
+      <a class="btn ghost big" href="/setup/routines">Back</a>
+      <button class="btn primary big" type="submit">Next</button>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

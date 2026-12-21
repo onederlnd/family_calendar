@@ -1,0 +1,26 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<form method="post" action="/setup/backups" class="setup-card">
+  <h1>Keep Everything Safe</h1>
+  <p class="setup-lede">The calendar saves a copy of everything each night, so nothing is lost if something goes wrong.</p>
+  <div class="setup-rows">
+    <label class="setup-row setup-switch">
+      <span class="setup-row-name">Nightly Backups<span class="hint-line block">Around {{ hour }} AM, keeps the last two weeks</span></span>
+      <input class="switch-input" type="checkbox" name="nightly" value="1" role="switch" {% if household.nightly_backups %}checked{% endif %}><span class="switch-track" aria-hidden="true"></span>
+    </label>
+    <label class="setup-row setup-switch">
+      <span class="setup-row-name">Copy to USB Stick<span class="hint-line block">{{ usb_drive if usb_drive else "Plug one in any time" }}</span></span>
+      <input class="switch-input" type="checkbox" name="usb" value="1" role="switch" {% if household.backup_to_usb %}checked{% endif %}><span class="switch-track" aria-hidden="true"></span>
+    </label>
+    <label class="setup-row setup-switch">
+      <span class="setup-row-name">Install Updates Overnight<span class="hint-line block">New versions install after the nightly backup</span></span>
+      <input class="switch-input" type="checkbox" name="overnight" value="1" role="switch" {% if household.auto_update %}checked{% endif %}><span class="switch-track" aria-hidden="true"></span>
+    </label>
+  </div>
+  <div class="setup-actions">
+    <a class="btn ghost big" href="/setup/school">Back</a>
+    <a class="btn ghost big" href="/setup/weather">Skip for Now</a>
+    <button class="btn primary big" type="submit">Next</button>
+  </div>
+</form>
+{% endblock %}

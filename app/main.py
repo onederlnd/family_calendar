@@ -1,6 +1,7 @@
 """FastAPI application: the wall display, phone pages and the parent portal."""
 
 import logging
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from datetime import datetime
@@ -29,7 +30,8 @@ from app.google.runner import SyncRunner
 from app.lists import summary as lists_summary
 from app.migrate import upgrade_database
 from app.routes import (
-    alarms, chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, setup, setup_more, sitter, system, wall,
+    alarms, chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, setup, setup_more,
+    setup_steps, sitter, system, wall,
 )
 from app.school import SchoolRunner
 from app.services import ensure_household, get_household
@@ -92,7 +94,8 @@ def create_app(
     school_http = httpx2.Client(transport=school_transport) if school_transport else httpx2.Client()
     school_runner = SchoolRunner(session_factory, school_http)
     sync_runner = SyncRunner(settings, session_factory, google_http)
-    backup_runner = BackupRunner(settings, after_nightly=lambda path: after_nightly(path))
+    backup_runner = BackupRunner(settings, after_nightly=lambda path: after_nightly(path),
+                                 wanted=lambda: nightly_wanted())
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -122,6 +125,12 @@ def create_app(
     app.state.engine = engine
     app.state.after_nightly = lambda path: after_nightly(path)
 
+    def nightly_wanted() -> bool:
+        """Nightly backups are on unless a parent turned them off."""
+        with session_factory() as db:
+            h = get_household(db)
+            return h is None or h.nightly_backups
+
     def after_nightly(path: Path) -> None:
         """After the nightly backup: copy it to a USB stick, and install a new version if the
         family turned on overnight updates (only at night, not when the app just started)."""
@@ -141,6 +150,8 @@ def create_app(
     templates = Jinja2Templates(directory=APP_DIR / "templates")
     templates.env.filters["localtime"] = make_localtime_filter(settings.timezone)
     templates.env.globals["static_url"] = static_url
+    # When a wall page was made (ms since 1970): offline, the wall says "Showing 9:42 AM".
+    templates.env.globals["rendered_ms"] = lambda: int(time.time() * 1000)
     templates.env.globals["add_query"] = add_query
     templates.env.globals["icon_of"] = icon_of
     templates.env.globals["hours_text"] = hours_text
@@ -215,6 +226,7 @@ def create_app(
     app.include_router(portal.router)
     app.include_router(setup.router)
     app.include_router(setup_more.router)
+    app.include_router(setup_steps.router)
     app.include_router(events.router)
     app.include_router(google.router)
     app.include_router(chores.router)

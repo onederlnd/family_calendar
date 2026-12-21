@@ -11,6 +11,6 @@
   <h1>Connected</h1>
   <p class="lede">Taking you back…</p>
   {% endif %}
-  <a class="btn primary" href="{{ next }}">Back to Google Calendar Settings</a>
+  <a class="btn primary" href="{{ next }}">{% if next.startswith("/setup") %}Back to Setup{% else %}Back to Google Calendar Settings{% endif %}</a>
 </main>
 {% endblock %}

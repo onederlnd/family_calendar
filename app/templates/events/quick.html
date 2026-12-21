@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{#- Add Event, and Copy Event, as the shared pop-up (pop.js shows [data-pop-sheet] over the page
+    that was tapped; opened on its own it's a page). Copy is the same form, filled in from the
+    event, with "Which Days?" in place of the day. -#}
+{% set copying = source is not none %}
+{% block title %}{{ "Copy Event" if copying else "Add Event" }}{% endblock %}
+{% block body_class %}portal event-view-page{% endblock %}
+{% block body_attrs %}{% if idle_seconds %}data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
+
+{% block content %}
+<a class="ev-scrim" href="{{ next }}" aria-label="Close" tabindex="-1"></a>
+<main class="pop-card qe-sheet" data-pop-sheet role="dialog" aria-labelledby="qe-title">
+  <a class="pop-close" href="{{ next }}" aria-label="Close">&times;</a>
+  <h1 class="qe-title" id="qe-title">{{ "Copy Event" if copying else "Add Event" }}</h1>
+
+  <form method="post" action="/events/new" class="qe-form" novalidate{% if copying %} data-copy-form{% endif %}>
+    <input type="hidden" name="next" value="{{ next }}">
+    <input type="hidden" name="quick" value="1">
+    {% if copying %}<input type="hidden" name="copy_of" value="{{ source.id }}">{% endif %}
+
+    <div class="qe-name" data-event-icon>
+      <details class="qe-pic">
+        <summary aria-label="Change the picture"><span class="qe-pic-now" data-pic-now>{{ values.icon or auto_icon }}</span></summary>
+        <div class="pics qe-pics">
+          <label class="pic-choice">
+            <input type="radio" name="icon" value="" {% if not values.icon %}checked{% endif %}>
+            <span class="pic-dot auto-dot"><span data-auto-icon>{{ auto_icon }}</span><small>Auto</small></span>
+            <span class="visually-hidden">Picked from the name</span>
+          </label>
+          {% for icon, words in icons %}
+          <label class="pic-choice">
+            <input type="radio" name="icon" value="{{ icon }}" data-words="{{ words | join('|') }}" {% if icon == values.icon %}checked{% endif %}>
+            <span class="pic-dot">{{ icon }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </details>
+      <label class="qe-name-field">
+        <span class="visually-hidden">Name</span>
+        <input type="text" name="title" value="{{ values.title }}" maxlength="200" required placeholder="Name (like Soccer Practice)">
+      </label>
+    </div>
+    {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
+
+    {% if copying %}
+    <fieldset class="qe-row qe-days">
+      <legend class="qe-k">Which Days? <span class="copy-count" data-copy-count></span></legend>
+      <div class="copy-months qe-months">
+        {% for m in months %}
+        <div class="copy-month">
+          <h3>{{ m.title }}</h3>
+          <div class="copy-grid" role="group" aria-label="{{ m.title }}">
+            {% for wd in ["S", "M", "T", "W", "T", "F", "S"] %}<span class="copy-wd" aria-hidden="true">{{ wd }}</span>{% endfor %}
+            {% for week in m.weeks %}{% for d in week %}
+            {% if d.month != m.month %}<span class="copy-blank"></span>
+            {% else %}
+            <label class="copy-day{% if d == source_day %} is-source{% endif %}{% if d == today %} is-today{% endif %}{% if d < today %} is-past{% endif %}">
+              <input type="checkbox" name="dates" value="{{ d.isoformat() }}" {% if d == source_day %}disabled{% endif %}
+                     aria-label="{{ d.strftime('%A, %B') }} {{ d.day }}{{ ' (the event)' if d == source_day }}">
+              <span>{{ d.day }}</span>
+            </label>
+            {% endif %}
+            {% endfor %}{% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% if errors.dates %}<p class="field-error">{{ errors.dates }}</p>{% endif %}
+    </fieldset>
+    <input type="hidden" name="start_date" value="{{ values.start_date }}">
+    <input type="hidden" name="end_date" value="{{ values.end_date }}">
+    {% else %}
+    <div class="qe-row">
+      <span class="qe-k">Day</span>
+      <input type="date" name="start_date" value="{{ values.start_date }}" aria-label="Day" required>
+      {% if errors.start %}<p class="field-error">{{ errors.start }}</p>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="qe-row qe-time">
+      <span class="qe-k">Time</span>
+      <input type="time" name="start_time" value="{{ values.start_time }}" aria-label="Starts" class="time-input">
+      <span class="time-input" aria-hidden="true">to</span>
+      <input type="time" name="end_time" value="{{ values.end_time }}" aria-label="Ends" class="time-input">
+      {% if errors.end %}<p class="field-error">{{ errors.end }}</p>{% endif %}
+    </div>
+
+    {% if members %}
+    <fieldset class="qe-row">
+      <legend class="qe-k">Who</legend>
+      <div class="who-picker">
+        {% for m in members %}
+        <label class="who-chip" style="--member-color: {{ m.color }}">
+          <input type="checkbox" name="member_ids" value="{{ m.id }}" {% if m.id in values.member_ids %}checked{% endif %}>
+          <span class="who-inner">{{ avatar(m, "sm") }}{{ m.name }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endif %}
+
+    {% if not copying %}
+    <fieldset class="qe-row" data-repeat>
+      <legend class="qe-k">Repeats</legend>
+      <div class="who-picker repeat-choices" role="radiogroup" aria-label="Repeats">
+        {% for value, text in repeat_choices %}
+        <label class="who-chip"><input type="radio" name="repeat" value="{{ value }}" {% if values.repeat == value %}checked{% endif %}>
+          <span class="who-inner pad">{{ text }}</span></label>
+        {% endfor %}
+      </div>
+      <div class="repeat-part" data-for="weekly biweekly">
+        <div class="who-picker day-pills">
+          {% for code, name in repeat_days %}
+          <label class="who-chip"><input type="checkbox" name="repeat_days" value="{{ code }}" {% if code in values.repeat_days %}checked{% endif %}>
+            <span class="who-inner pad">{{ name }}</span></label>
+          {% endfor %}
+        </div>
+      </div>
+      <input type="hidden" name="ends" value="never">
+      {% if errors.repeat %}<p class="field-error">{{ errors.repeat }}</p>{% endif %}
+    </fieldset>
+    {% endif %}
+
+    {% if calendars %}
+    <fieldset class="qe-row">
+      <legend class="qe-k">Calendar</legend>
+      <div class="who-picker cal-picker" data-auto-calendar>
+        {% for c in calendars %}
+        <label class="who-chip"><input type="radio" name="calendar_id" value="{{ c.id }}"
+               data-owner="{{ c.member_id or '' }}"{% if c.is_default %} data-family{% endif %}
+               {% if values.calendar_id == c.id|string %}checked{% endif %}>
+          <span class="who-inner pad" style="--member-color: {{ c.color }}"><span class="dot" aria-hidden="true"></span>{{ c.name }}</span></label>
+        {% endfor %}
+        <label class="who-chip"><input type="radio" name="calendar_id" value="" {% if not values.calendar_id %}checked{% endif %}>
+          <span class="who-inner pad">Only on This Wall</span></label>
+      </div>
+    </fieldset>
+    {% endif %}
+
+    <details class="qe-more"{% if not copying and (values.location or values.notes or values.all_day) %} open{% endif %}>
+      <summary class="visually-hidden">More Options</summary>
+      <div class="qe-more-row">
+      <label class="check"><input type="checkbox" name="all_day" value="1" {% if values.all_day %}checked{% endif %}> <span>All Day</span></label>
+      <label class="field">
+        <span>Where <span class="optional">(optional)</span></span>
+        <input type="text" name="location" value="{{ values.location }}" maxlength="200">
+      </label>
+      <label class="field">
+        <span>Notes <span class="optional">(optional)</span></span>
+        <textarea name="notes" rows="1" maxlength="2000">{{ values.notes }}</textarea>
+      </label>
+      </div>
+    </details>
+
+    <div class="qe-buttons">
+      <button class="btn big" type="button" data-qe-more>More Options</button>
+      <button class="btn primary big" type="submit"{% if copying %} data-copy-submit{% endif %}>{{ "Make Copy" if copying else "Add Event" }}</button>
+    </div>
+  </form>
+</main>
+{% endblock %}
+{% block scripts %}{{ super() }}<script src="{{ static_url('js/osk.js') }}"></script>{% endblock %}

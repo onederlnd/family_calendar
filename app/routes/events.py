@@ -57,6 +57,17 @@ def _chosen_calendar(db: Session, value: str | None) -> GoogleCalendar | None:
     return None
 
 
+def _auto_calendar(db: Session, member_ids: list[int]) -> GoogleCalendar | None:
+    """Where a new event goes when nobody picked: one person's own calendar if they have one,
+    else the calendar for new family events."""
+    calendars = _writable_calendars(db)
+    if len(member_ids) == 1:
+        own = [c for c in calendars if c.member_id == member_ids[0]]
+        if own:
+            return own[0]
+    return next((c for c in calendars if c.is_default), None)
+
+
 def _read_only(event: Event | None) -> bool:
     return bool(event and event.calendar and not event.calendar.writable)
 
@@ -137,21 +148,113 @@ def event_new(
     return _form_page(request, db, None, values, {}, safe_next(next))
 
 
+def _new_values(db: Session, d: date, who: int | None) -> dict:
+    """A blank new event on day d; adding from someone's page ticks them, on their own calendar."""
+    tz = _tz(db)
+    values = blank_form_values(d, tz)
+    person = get_active_member(db, who) if who else None
+    values["member_ids"] = [person.id] if person is not None else []
+    calendar = _auto_calendar(db, values["member_ids"])
+    values["calendar_id"] = str(calendar.id) if calendar else ""
+    return values
+
+
+def _quick_page(request: Request, db: Session, values: dict, errors: dict, next_url: str,
+                source: Event | None = None, source_day: date | None = None, status_code: int = 200):
+    """Add Event (or Copy Event) as the shared pop-up: events/quick.html."""
+    tz = _tz(db)
+    today = datetime.now(tz).date()
+    return render(
+        request,
+        "events/quick.html",
+        {
+            "values": values,
+            "errors": errors,
+            "source": source,
+            "source_day": source_day,
+            "today": today,
+            "months": _months(max(source_day, today), 2) if source_day else [],
+            "members": active_members(db),
+            "calendars": _writable_calendars(db),
+            "repeat_choices": CHOICES,
+            "repeat_days": [(d, DAY_NAMES[d]) for d in ("SU", "MO", "TU", "WE", "TH", "FR", "SA")],
+            "icons": [(i, ICON_WORDS.get(i, ())) for i in ICON_CHOICES],
+            "auto_icon": event_icon(values.get("title", "")),
+            "next": next_url,
+            "idle_seconds": WALL_IDLE_SECONDS if is_wall(request) else 0,
+        },
+        status_code=status_code,
+    )
+
+
+@router.get("/events/quick")
+def event_quick(
+    request: Request,
+    day: str | None = None,
+    who: int | None = None,
+    copy: int | None = None,
+    occ: str | None = None,
+    next: str | None = None,
+    db: Session = Depends(get_db),
+):
+    """The pop-up for adding an event, or copying one (copy=id) to other days and people.
+    On a wide screen pop.js opens it over the page; /events/new and /events/{id}/copy stay
+    as the full pages."""
+    tz = _tz(db)
+    next_url = safe_next(next)
+    if copy is not None:
+        event = _event_or_404(db, copy)
+        one = occurrence_of(event, occ, tz) or event
+        values = form_values_for(one, tz)
+        values.update(repeat="none", member_ids=[m.id for m in event.members])
+        calendar = event.calendar if event.calendar and event.calendar.writable and event.calendar.enabled else None
+        values["calendar_id"] = str(calendar.id) if calendar else ""
+        first = one.start_date if one.all_day else one.starts_at.astimezone(tz).date()
+        return _quick_page(request, db, values, {}, next_url, source=event, source_day=first)
+    try:
+        d = date.fromisoformat(day) if day else datetime.now(tz).date()
+    except ValueError:
+        d = datetime.now(tz).date()
+    return _quick_page(request, db, _new_values(db, d, who), {}, next_url)
+
+
 @router.post("/events/new")
 async def event_create(request: Request, db: Session = Depends(get_db)):
     raw = await _raw_form(request)
     next_url = safe_next(raw.get("next"))
     members = active_members(db)
     values, errors, fields = parse_event_form(raw, _tz(db), members)
-    calendar = _chosen_calendar(db, raw.get("calendar_id"))
+    if "calendar_id" in raw:
+        calendar = _chosen_calendar(db, raw.get("calendar_id"))
+    else:  # not asked (a quick add): the person's own calendar, or the family one
+        calendar = _auto_calendar(db, values["member_ids"])
     values["calendar_id"] = str(calendar.id) if calendar else ""
+    source = _event_or_404(db, int(raw["copy_of"])) if str(raw.get("copy_of", "")).isdigit() else None
+    source_day = _date_or_none(values["start_date"])
+    days = [source_day]
+    if source is not None:
+        days = sorted({d for d in (_date_or_none(v) for v in raw.get("dates", [])) if d})[:60]
+        if not days:
+            errors["dates"] = "Tap the days it should happen."
+        fields["rrule"] = None
     if errors:
+        if raw.get("quick") or source is not None:
+            return _quick_page(request, db, values, errors, next_url, source=source,
+                               source_day=source_day if source is not None else None, status_code=400)
         return _form_page(request, db, None, values, errors, next_url, status_code=400)
 
-    event = Event(household_id=get_household(db).id, calendar_id=calendar.id if calendar else None, **fields)
-    event.members = [m for m in members if m.id in values["member_ids"]]
-    _mark_changed(event)
-    db.add(event)
+    household_id = get_household(db).id
+    chosen = [m for m in members if m.id in values["member_ids"]]
+    for d in days:
+        shift = d - source_day
+        moved = dict(fields)
+        for key in ("start_date", "end_date", "starts_at", "ends_at"):
+            if moved.get(key) is not None:
+                moved[key] = moved[key] + shift
+        event = Event(household_id=household_id, calendar_id=calendar.id if calendar else None, **moved)
+        event.members = list(chosen)
+        _mark_changed(event)
+        db.add(event)
     bump_version(db)
     db.commit()
     _after_change(request, event.calendar_id)

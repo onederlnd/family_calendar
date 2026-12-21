@@ -2,6 +2,7 @@
 delete calendars in Google."""
 
 import json
+import logging
 import secrets
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -12,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.crypto import InvalidToken, fernet_for
-from app.deps import get_db, redirect, render, require_parent
+from app.deps import get_db, redirect, render, require_parent, safe_next
 from app import google_client as built_in_client
 from app.google import client_setup, oauth
 from app.google.errors import GoogleError
@@ -22,6 +23,7 @@ from app.services import active_members, bump_version, get_active_member, get_ho
 from app.timeutil import utcnow
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 OAUTH_COOKIE = "fc_oauth"
 OAUTH_TTL_SECONDS = 600
@@ -40,6 +42,9 @@ NOTICES = {
     "cal_added": ("Calendar added in Google. It's on the wall now.", "ok"),
     "cal_renamed": ("Calendar renamed.", "ok"),
     "cal_deleted": ("Calendar deleted from Google.", "ok"),
+    "cal_made": ("Made a new calendar in Google. Their events will go there.", "ok"),
+    "make_failed": ("Google didn't make the calendar. Check the internet connection and try again.", "error"),
+    "cant_make": ("To make calendars from here, reconnect your Google account and allow it.", "error"),
 }
 MAX_CALENDAR_NAME = 100
 
@@ -131,10 +136,11 @@ def google_client(
 
 @router.post("/portal/google/connect")
 def google_connect(
-    request: Request, member_id: str = Form(""), parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+    request: Request, member_id: str = Form(""), next: str = Form(""), parent: Member = Depends(require_parent),
+    db: Session = Depends(get_db),
 ):
-    member = get_active_member(db, int(member_id)) if member_id.isdigit() else None
-    return _sign_in(request, member)
+    member = get_active_member(db, int(member_id)) if member_id.isdigit() else parent
+    return _sign_in(request, member, back_to=next)
 
 
 @router.post("/portal/google/accounts/{account_id}/reconnect")
@@ -146,10 +152,20 @@ def google_reconnect(
     return _sign_in(request, account.member if account else None, account.email if account else None)
 
 
-def _sign_in(request: Request, member: Member | None, login_hint: str | None = None):
+# Where people land after Google sends them back: Parents -> Calendars, or the setup wizard's
+# Google step (so the wizard carries on where it was).
+RETURN_PAGES = ("/portal/google", "/setup/google")
+
+
+def _return_page(value: str | None) -> str:
+    return value if value in RETURN_PAGES else "/portal/google"
+
+
+def _sign_in(request: Request, member: Member | None, login_hint: str | None = None, back_to: str | None = None):
     settings = request.app.state.settings
+    page = _return_page(back_to)
     if not settings.google_configured:
-        return redirect("/portal/google?notice=not_configured")
+        return redirect(f"{page}?notice=not_configured")
 
     state = secrets.token_urlsafe(24)
     verifier, challenge = oauth.new_pkce()
@@ -157,7 +173,7 @@ def _sign_in(request: Request, member: Member | None, login_hint: str | None = N
         # One-tap Connect: Google returns to the fixed page, which forwards to this address.
         home = client_setup.here(str(request.url))
         if not client_setup.return_ok(home):
-            return redirect("/portal/google?notice=relay_address")
+            return redirect(f"{page}?notice=relay_address")
         state = client_setup.relay_state(state, home)
         back = built_in_client.RELAY_URL
     else:
@@ -165,7 +181,7 @@ def _sign_in(request: Request, member: Member | None, login_hint: str | None = N
         # works on phones and tablets too), as long as it's in the client's redirect URIs.
         back = oauth.redirect_uri(settings, client_setup.base_url(settings, str(request.url)))
     payload = json.dumps({"state": state, "verifier": verifier, "member_id": member.id if member else None,
-                          "redirect": back})
+                          "redirect": back, "page": page})
     response = RedirectResponse(oauth.authorization_url(settings, state, challenge, login_hint, back), status_code=303)
     # Lax (not Strict) so the browser sends it when Google sends the person back.
     # It's encrypted, so it can't be forged, and only an unlocked parent can get one.
@@ -180,7 +196,7 @@ def _sign_in(request: Request, member: Member | None, login_hint: str | None = N
     return response
 
 
-def _finish(request: Request, notice: str | None = None, error: str | None = None):
+def _finish(request: Request, notice: str | None = None, error: str | None = None, page: str | None = None):
     """Page shown after Google sends the person back.
 
     Google's redirect arrives from another site, so the browser withholds the parent
@@ -190,7 +206,7 @@ def _finish(request: Request, notice: str | None = None, error: str | None = Non
     response = render(
         request,
         "portal/google_return.html",
-        {"error": error, "next": f"/portal/google?notice={notice}" if notice else "/portal/google"},
+        {"error": error, "next": f"{_return_page(page)}?notice={notice}" if notice else _return_page(page)},
         status_code=400 if error else 200,
     )
     response.delete_cookie(OAUTH_COOKIE, path="/portal/google")
@@ -212,21 +228,22 @@ def google_callback(
         payload = json.loads(fernet_for(settings).decrypt(cookie.encode(), ttl=OAUTH_TTL_SECONDS)) if cookie else None
     except (InvalidToken, ValueError):
         payload = None
+    page = payload.get("page") if isinstance(payload, dict) else None
     if not payload or not state or not secrets.compare_digest(payload["state"], state):
-        return _finish(request, error="That sign-in link expired or didn't match. Please try connecting again.")
+        return _finish(request, error="That sign-in link expired or didn't match. Please try connecting again.", page=page)
     if error:
-        return _finish(request, error="Google sign-in was cancelled.")
+        return _finish(request, error="Google sign-in was cancelled.", page=page)
     if not code:
-        return _finish(request, error="Google didn't send a sign-in code. Please try again.")
+        return _finish(request, error="Google didn't send a sign-in code. Please try again.", page=page)
 
     try:
         tokens = oauth.exchange_code(http, settings, code, payload["verifier"], payload.get("redirect"))
         refresh_token = tokens.get("refresh_token")
         if not refresh_token:
-            return _finish(request, error="Google didn't grant ongoing access. Please try connecting again.")
+            return _finish(request, error="Google didn't grant ongoing access. Please try connecting again.", page=page)
         email = oauth.fetch_email(http, tokens["access_token"])
     except GoogleError as e:
-        return _finish(request, error=str(e))
+        return _finish(request, error=str(e), page=page)
 
     f = fernet_for(settings)
     household = get_household(db)
@@ -251,7 +268,7 @@ def google_callback(
     _ensure_default_calendar(db)
     db.commit()
     request.app.state.sync.trigger()
-    return _finish(request, notice="connected")
+    return _finish(request, notice="connected", page=page)
 
 
 def _ensure_default_calendar(db: Session) -> None:
@@ -268,31 +285,52 @@ def _ensure_default_calendar(db: Session) -> None:
         choice.is_default = True
 
 
-@router.post("/portal/google/calendars")
-async def google_save_calendars(
-    request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
-):
-    form = await request.form()
+def _apply_who(db: Session, form) -> None:
+    """Who each calendar is for: who_<id> is a person's id, "all" (Everyone) or "hide" (Don't
+    Show). Older forms send enabled_<id> and member_<id> instead."""
     members = {m.id: m for m in active_members(db)}
     default_id = str(form.get("default_calendar", ""))
-
     for cal in _all_calendars(db):
-        enabled = form.get(f"enabled_{cal.id}") == "1"
+        who = form.get(f"who_{cal.id}")
+        if who is not None:
+            who = str(who)
+            enabled = who != "hide"
+            owner = int(who) if who.isdigit() and int(who) in members else None
+        else:
+            enabled = form.get(f"enabled_{cal.id}") == "1"
+            raw = str(form.get(f"member_{cal.id}", ""))
+            owner = int(raw) if raw.isdigit() and int(raw) in members else None
         if cal.enabled and not enabled:
             remove_calendar_events(db, cal)
         elif enabled and not cal.enabled:
             cal.sync_token = None  # first sync downloads everything
         cal.enabled = enabled
-
-        owner = str(form.get(f"member_{cal.id}", ""))
-        cal.member_id = int(owner) if owner.isdigit() and int(owner) in members else None
-        cal.is_default = enabled and cal.writable and default_id == str(cal.id)
-
+        cal.member_id = owner if enabled else cal.member_id
+        if default_id:
+            cal.is_default = enabled and cal.writable and default_id == str(cal.id)
+        elif not enabled:
+            cal.is_default = False
     _ensure_default_calendar(db)
+
+
+def _back(form, notice: str):
+    nxt = safe_next(str(form.get("next", "")), "/portal/google")
+    if not (nxt.startswith("/portal/google") or nxt.startswith("/setup")):
+        nxt = "/portal/google"
+    sep = "&" if "?" in nxt else "?"
+    return redirect(f"{nxt}{sep}notice={notice}")
+
+
+@router.post("/portal/google/calendars")
+async def google_save_calendars(
+    request: Request, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    form = await request.form()
+    _apply_who(db, form)
     bump_version(db)
     db.commit()
     request.app.state.sync.trigger()
-    return redirect("/portal/google?notice=saved")
+    return _back(form, "saved")
 
 
 @router.post("/portal/google/accounts/{account_id}/remove")
@@ -367,6 +405,38 @@ def google_calendar_new(
     db.commit()
     request.app.state.sync.trigger()
     return redirect("/portal/google?notice=cal_added")
+
+
+@router.post("/portal/google/calendars/for/{member_id}")
+async def google_calendar_for(
+    request: Request, member_id: int, parent: Member = Depends(require_parent), db: Session = Depends(get_db)
+):
+    """+ Make a Calendar for [Name]: a new Google calendar "[Name] · Family Calendar", set to them."""
+    form = await request.form()
+    _apply_who(db, form)  # keep the choices made on the page so far
+    member = get_active_member(db, member_id)
+    if member is None:
+        raise HTTPException(404, "Not found")
+    account = next((a for a in db.scalars(select(GoogleAccount).order_by(GoogleAccount.id))
+                    if oauth.can_manage(a.scopes) and a.status != "reconnect"), None)
+    if account is None:
+        db.commit()
+        return _back(form, "cant_make")
+    name = f"{member.name} · Family Calendar"[:MAX_CALENDAR_NAME]
+    try:
+        created = _api(request, db, account).create_calendar(name, get_household(db).timezone)
+    except GoogleError as e:
+        db.commit()
+        log.warning("Couldn't make a calendar for a family member: %s", e)
+        return _back(form, "make_failed")
+    cal = GoogleCalendar(google_id=created["id"], name=name[:200], is_primary=False, writable=True, is_owner=True,
+                         enabled=True, member_id=member.id, color=member.color)
+    account.calendars.append(cal)
+    _ensure_default_calendar(db)
+    bump_version(db)
+    db.commit()
+    request.app.state.sync.trigger()
+    return _back(form, "cal_made")
 
 
 def _managed_calendar_or_404(db: Session, calendar_id: int) -> GoogleCalendar:

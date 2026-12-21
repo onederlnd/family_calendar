@@ -112,6 +112,8 @@ class Settings(BaseSettings):
 
     # Updates: "release" (the newest version) for families; "main" follows every change (developers).
     update_channel: str = "release"
+    # Send Feedback (Parents -> App -> About) goes here; empty uses FEEDBACK_EMAIL in app/feedback.py.
+    feedback_email: str = ""
 
     # Backups (see app/backup.py). Empty backup_dir means data/backups next to the database.
     backup_dir: str = ""

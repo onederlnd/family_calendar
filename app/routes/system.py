@@ -22,7 +22,8 @@ from app.backup import (
     list_backups,
     make_backup,
 )
-from app.deps import get_db, redirect, render, require_parent
+from app import feedback
+from app.deps import get_db, is_wall, redirect, render, require_parent
 from app.models import Member
 from app.services import bump_version, get_household
 from app.updater import UpdateError
@@ -99,7 +100,22 @@ def _app_page(request: Request, parent: Member, db: Session, notice=None, screen
         keep=settings.backup_keep, hour=settings.backup_hour, restore_error=restore_error,
         screen_values=screen_values or {"enabled": h.night_enabled, "start": h.night_start, "end": h.night_end},
         screen_errors=screen_errors or {}, privacy_url=PRIVACY_URL,
+        feedback_to=feedback.feedback_email(settings), feedback_faces=feedback.FACES,
+        on_wall=is_wall(request),
     ), status_code)
+
+
+@router.post("/portal/feedback/qr")
+def feedback_qr(request: Request, face: str = Form(""), text: str = Form(""), screen: str = Form(""),
+                parent: Member = Depends(require_parent)):
+    """On the wall: a QR code for the feedback email, to send it from a phone."""
+    to = feedback.feedback_email(request.app.state.settings)
+    if not to:
+        raise HTTPException(404)
+    current = request.app.state.updater.current()
+    version = current.version if current else ""
+    link = feedback.mailto(to, face, text, version, screen[:60] or "Parents → App")
+    return Response(str(feedback.qr_svg(link)), media_type="image/svg+xml")
 
 
 @router.get("/portal/app")
@@ -175,6 +191,13 @@ def backups_status(request: Request, parent: Member = Depends(require_parent), d
     data["recent"] = [{"name": b.name, "kind": b.kind, "created": b.created.isoformat(timespec="minutes")}
                       for b in list_backups(backup_dir(request.app.state.settings))[:14]]
     return data
+
+
+@router.post("/portal/backups/nightly")
+def backups_nightly(on: str = Form(""), parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
+    get_household(db).nightly_backups = on in ("1", "on", "true")
+    db.commit()
+    return _to_app("backups")
 
 
 @router.post("/portal/backups/usb")

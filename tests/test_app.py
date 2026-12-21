@@ -166,3 +166,36 @@ def test_cookies_are_https_only_when_reached_over_https(client):
     assert "fc_device=wall" in plain and "secure" not in plain.lower()
     secure = client.get("https://testserver/?kiosk=1", follow_redirects=False).headers["set-cookie"]
     assert "fc_device=wall" in secure and "secure" in secure.lower()
+
+
+def test_the_wall_keeps_its_last_page_for_offline_but_never_parents_pages(client):
+    import re
+    import shutil
+    import subprocess
+
+    import pytest
+
+    sw = client.get("/sw.js").text
+    keep = re.search(r"const KEEP = (/.*/);", sw).group(1)
+    if not shutil.which("node"):
+        pytest.skip("node isn't installed")
+    paths = ["/", "/week", "/chores", "/lists", "/lists/3", "/guests", "/people/2", "/pets/2", "/day/2027-01-04",
+             "/portal", "/portal/app", "/setup", "/sitter", "/api/version", "/events/4", "/portal/google/callback"]
+    out = subprocess.run(["node", "-e", f"const K={keep}; console.log(JSON.stringify({paths!r}.map(p => K.test(p))))"],
+                         capture_output=True, text=True, check=True).stdout
+    kept = dict(zip(paths, __import__("json").loads(out)))
+    assert all(kept[p] for p in paths[:9]), kept
+    assert not any(kept[p] for p in paths[9:]), kept
+
+
+def test_the_wall_says_when_it_was_made_for_the_offline_note(client):
+    import time
+
+    client.post("/setup", data={"household_name": "T", "name": "Alex", "color": "#2f6f5e",
+                                "passcode": "246810", "passcode_confirm": "246810"})
+    page = client.get("/").text
+    made = int(__import__("re").search(r'data-rendered="(\d+)"', page).group(1))
+    assert abs(made / 1000 - time.time()) < 60
+    assert 'id="offline-pill"' in page
+    js = client.get("/static/js/refresh.js").text
+    assert "Offline · Showing" in js and "Check the Wi-Fi" in js and "Checking off is paused." in js
