@@ -1,41 +1,58 @@
-{#- The Google calendars list: each calendar with its color, name and Who (a person, Everyone or
-    Don't Show), and "+ Make a Calendar for [Name]" for anyone without one. Used by Parents ->
+{#- The Google calendars table: Show, the calendar, Whose (a face button that opens a small picker:
+    a person, Everyone or Don't Show) and where family events go, and "+ Make a Calendar for [Name]" for anyone without one. Used by Parents ->
     Calendars and by the setup wizard. Needs: accounts, members, can_manage, next_url. -#}
 {% from "_macros.html" import avatar %}
 {% set manageable = [] %}{% for a in accounts %}{% if can_manage(a.scopes) and a.status != "reconnect" %}{% set _ = manageable.append(a) %}{% endif %}{% endfor %}
 {% set has_own = [] %}{% for a in accounts %}{% for c in a.calendars %}{% if c.enabled and c.member_id %}{% set _ = has_own.append(c.member_id) %}{% endif %}{% endfor %}{% endfor %}
 <input type="hidden" name="next" value="{{ next_url }}">
-<ul class="gcal-list">
+<input type="hidden" name="show_boxes" value="1">
+{% set by_id = {} %}{% for m in members %}{% set _ = by_id.update({m.id: m}) %}{% endfor %}
+<table class="cal-table gcal-table" data-whose-table>
+  <thead><tr><th>Show</th><th>Calendar</th><th>Whose</th><th>Family Events</th></tr></thead>
+  <tbody>
   {% for account in accounts %}
   {% for cal in account.calendars %}
-  {% set who = "hide" if not cal.enabled else (cal.member_id | string if cal.member_id else "all") %}
-  <li class="gcal-row">
-    <div class="gcal-name">
+  {% set owner = by_id.get(cal.member_id) %}
+  <tr class="gcal-tr{% if not cal.enabled %} is-off{% endif %}">
+    <td data-label="Show">
+      <label class="gcal-switch"><input class="switch-input" type="checkbox" role="switch" name="show_{{ cal.id }}" value="1"
+             {% if cal.enabled %}checked{% endif %} aria-label="Show {{ cal.name }} on the wall"><span class="switch-track" aria-hidden="true"></span></label>
+    </td>
+    <td class="cal-name">
       <span class="cal-dot" style="background: {{ cal.color }}" aria-hidden="true"></span>
       <span class="gcal-title">{{ cal.name }}{% if accounts | length > 1 %}<span class="hint-line block">{{ account.email }}</span>{% endif %}</span>
       {% if not cal.writable %}<span class="tag">Read-Only</span>{% endif %}
       {% if edit_links and cal.is_owner and can_manage(account.scopes) %}<a class="cal-edit" href="/portal/google/calendars/{{ cal.id }}">Edit</a>{% endif %}
-    </div>
-    <div class="who-picker gcal-who" role="radiogroup" aria-label="Who is {{ cal.name }} for">
-      {% for m in members %}
-      <label class="who-chip" style="--member-color: {{ m.color }}">
-        <input type="radio" name="who_{{ cal.id }}" value="{{ m.id }}" {% if who == m.id | string %}checked{% endif %}>
-        <span class="who-inner">{{ avatar(m, "sm") }}{{ m.name }}</span>
-      </label>
-      {% endfor %}
-      <label class="who-chip">
-        <input type="radio" name="who_{{ cal.id }}" value="all" {% if who == "all" %}checked{% endif %}>
-        <span class="who-inner">👨‍👩‍👧 Everyone</span>
-      </label>
-      <label class="who-chip gcal-hide">
-        <input type="radio" name="who_{{ cal.id }}" value="hide" {% if who == "hide" %}checked{% endif %}>
-        <span class="who-inner">Don't Show</span>
-      </label>
-    </div>
-  </li>
+    </td>
+    <td data-label="Whose">
+      <input type="hidden" name="who_{{ cal.id }}" value="{{ owner.id if owner else 'all' }}">
+      <button class="whose-btn" type="button" data-whose-open aria-haspopup="dialog" aria-label="Whose is {{ cal.name }}?">
+        <span class="whose-face">{% if owner %}{{ avatar(owner, "sm") }}{{ owner.name }}{% else %}<span class="whose-emoji" aria-hidden="true">👨‍👩‍👧</span>Everyone{% endif %}</span>
+        <span class="whose-caret" aria-hidden="true">▾</span>
+      </button>
+    </td>
+    <td data-label="Family Events">
+      {% if cal.writable %}
+      <input type="radio" class="fam-radio" name="default_calendar" value="{{ cal.id }}" {% if cal.is_default %}checked{% endif %}
+             aria-label="Save whole-family events to {{ cal.name }}">
+      {% endif %}
+    </td>
+  </tr>
   {% endfor %}
   {% endfor %}
-</ul>
+  </tbody>
+</table>
+
+{# The small face picker the Whose buttons open (js/whose.js). #}
+<div class="whose-pop" data-whose-pop role="dialog" aria-label="Whose calendar" hidden>
+  <div class="whose-grid">
+    {% for m in members %}
+    <button type="button" class="whose-tile" data-whose-pick="{{ m.id }}">{{ avatar(m) }}<span>{{ m.name }}</span></button>
+    {% endfor %}
+    <button type="button" class="whose-tile" data-whose-pick="all"><span class="whose-round" aria-hidden="true">👨‍👩‍👧</span><span>Everyone</span></button>
+    <button type="button" class="whose-tile whose-hide" data-whose-pick="hide"><span class="whose-round" aria-hidden="true">🚫</span><span>Don't Show</span></button>
+  </div>
+</div>
 
 {% set missing = [] %}{% for m in members %}{% if m.id not in has_own %}{% set _ = missing.append(m) %}{% endif %}{% endfor %}
 {% if missing and manageable %}

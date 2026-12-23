@@ -44,22 +44,13 @@
   {% endfor %}
   {% set next_url = "/portal/google" %}{% set edit_links = True %}
   {% include "portal/_google_calendars.html" %}
-  {% set writable = [] %}{% for a in accounts %}{% for c in a.calendars %}{% if c.writable %}{% set _ = writable.append(c) %}{% endif %}{% endfor %}{% endfor %}
-  {% if writable %}
-  <label class="field inline gcal-default">
-    <span>New family events go to</span>
-    <select name="default_calendar">
-      {% for c in writable %}<option value="{{ c.id }}" {% if c.is_default %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
-    </select>
-  </label>
-  {% endif %}
   <details class="more-options cal-help">
-    <summary>What “Who” Means</summary>
+    <summary>What “Whose” and “Family Events” Mean</summary>
     <p class="hint">Pick a person and that calendar's events land on their card in their color, and
        new events made for them go to it. Choose <strong>Everyone</strong> for a shared calendar,
        or <strong>Don't Show</strong> to leave it off the wall.</p>
     <p class="hint">Events for the whole family (nobody picked) are saved to the calendar chosen
-       under “New family events go to”.</p>
+       under <strong>Family Events</strong>.</p>
   </details>
   <div class="save-bar">
     <button class="btn" type="submit" formaction="/portal/google/sync">Sync Now</button>

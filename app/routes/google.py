@@ -288,7 +288,8 @@ def _ensure_default_calendar(db: Session) -> None:
 
 def _apply_who(db: Session, form) -> None:
     """Who each calendar is for: who_<id> is a person's id, "all" (Everyone) or "hide" (Don't
-    Show). Older forms send enabled_<id> and member_<id> instead."""
+    Show); with show_boxes, show_<id> is its Show switch. Older forms send enabled_<id> and
+    member_<id> instead."""
     members = {m.id: m for m in active_members(db)}
     default_id = str(form.get("default_calendar", ""))
     for cal in _all_calendars(db):
@@ -296,6 +297,8 @@ def _apply_who(db: Session, form) -> None:
         if who is not None:
             who = str(who)
             enabled = who != "hide"
+            if form.get("show_boxes"):  # the table: its Show switch says whether it's on the wall
+                enabled = enabled and form.get(f"show_{cal.id}") == "1"
             owner = int(who) if who.isdigit() and int(who) in members else None
         else:
             enabled = form.get(f"enabled_{cal.id}") == "1"

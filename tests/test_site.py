@@ -11,8 +11,11 @@ def test_home_and_privacy_pages():
     privacy = (DOCS / "privacy" / "index.html").read_text()
     assert "<title>Family Calendar</title>" in home and 'href="privacy/"' in home
     assert 'href="../site.css"' in privacy and "Google API Services User Data Policy" in privacy
-    assert "Limited Use" in privacy and "[contact email]" in privacy  # for Randy to fill in
+    assert "Limited Use" in privacy and "[contact email]" not in privacy and "mailto:" in privacy
+    from app.feedback import FEEDBACK_EMAIL
+
     for page in (home, privacy):
-        assert not re.search(r"@[a-z0-9-]+\.(com|net|org)", page)  # no personal addresses
+        found = set(re.findall(r"[\w.+-]+@[a-z0-9-]+\.(?:com|net|org)", page))
+        assert found <= {FEEDBACK_EMAIL}  # only the maintainer's contact address
         assert "<script" not in page
     assert (DOCS / "site.css").is_file() and (DOCS / "oauth" / "index.html").is_file()

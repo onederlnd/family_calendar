@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
@@ -180,7 +181,7 @@ def test_connect_flow(gclient, gsettings, google):
     assert 'class="more-options cal-help"' in settings_page.text
     assert 'data-tab="Calendars"' in settings_page.text and 'data-tab="Accounts"' in settings_page.text
     assert 'class="save-bar"' in settings_page.text and ">Sync Now</button>" in settings_page.text
-    assert 'class="who-picker gcal-who"' in settings_page.text and "Everyone" in settings_page.text
+    assert "data-whose-open" in settings_page.text and "Everyone" in settings_page.text
 
 
 def test_authorization_request_asks_for_offline_access_with_pkce(gclient):
@@ -228,7 +229,9 @@ def test_first_sync_pulls_events(gclient, google):
 
     html = week_html(gclient)
     assert "Swim practice" in html and "4 PM" in html
-    assert html.count(">Vacation<") == 2  # two days; Google's end date is exclusive like ours
+    # Two days; Google's end date is exclusive like ours. (By day: SOON + 1 can be in the next week.)
+    days = [gclient.get(f"/day/{SOON + timedelta(days=n)}").text for n in range(3)]
+    assert [">Vacation<" in d for d in days] == [True, True, False]
     assert f"--ev-color: {GREEN}" in html  # primary calendar belongs to Alex
 
 
@@ -643,9 +646,11 @@ def test_who_picker_sets_a_person_everyone_or_dont_show(gclient, gsettings, goog
     sam_id = rows(gsettings, "SELECT id FROM member WHERE name='Sam'")[0][0]
 
     page = gclient.get("/portal/google").text
-    assert f'name="who_{kids_id}" value="hide" checked' in page  # not shown until picked
-    assert f'name="who_{primary_id}" value="all" checked' in page or f'name="who_{primary_id}" value="1" checked' in page
-    assert "Don&#39;t Show" in page or "Don't Show" in page
+    assert not re.search(f'name="show_{kids_id}" value="1"\\s+checked', page)  # not shown until picked
+    assert re.search(f'name="show_{primary_id}" value="1"\\s+checked', page)
+    assert f'name="who_{kids_id}" value="all"' in page and "data-whose-open" in page
+    assert 'data-whose-pick="hide"' in page and "Don't Show" in page
+    assert "who-chip" not in page  # no rows of person buttons any more
 
     resp = gclient.post("/portal/google/calendars", data={f"who_{primary_id}": "all", f"who_{kids_id}": str(sam_id)},
                         follow_redirects=False)
@@ -662,6 +667,25 @@ def test_who_picker_sets_a_person_everyone_or_dont_show(gclient, gsettings, goog
     gclient.post("/portal/google/calendars", data={f"who_{primary_id}": "all", f"who_{kids_id}": "hide"})
     assert rows(gsettings, "SELECT enabled FROM google_calendar WHERE id = ?", kids_id) == [(0,)]
     assert "Field trip" not in week_html(gclient)
+
+
+def test_the_show_switch_takes_a_calendar_off_the_wall_and_keeps_whose(gclient, gsettings, google):
+    google.add_calendar("kids@group.calendar.google.com", "Kids", color="#ff0000")
+    connect(gclient)
+    gclient.post("/portal/members/new", data={"name": "Sam", "role": "kid", "color": BLUE})
+    cals = dict(rows(gsettings, "SELECT google_id, id FROM google_calendar"))
+    primary_id, kids_id = cals[PRIMARY], cals["kids@group.calendar.google.com"]
+    sam_id = rows(gsettings, "SELECT id FROM member WHERE name='Sam'")[0][0]
+    table = {"show_boxes": "1", f"who_{primary_id}": "all", f"show_{primary_id}": "1", f"who_{kids_id}": str(sam_id),
+             "default_calendar": str(primary_id)}
+    gclient.post("/portal/google/calendars", data={**table, f"show_{kids_id}": "1"})
+    assert rows(gsettings, "SELECT enabled, member_id FROM google_calendar WHERE id = ?", kids_id) == [(1, sam_id)]
+    gclient.post("/portal/google/calendars", data=table)  # switch off
+    assert rows(gsettings, "SELECT enabled, member_id FROM google_calendar WHERE id = ?", kids_id) == [(0, sam_id)]
+    page = gclient.get("/portal/google").text
+    assert f'name="who_{kids_id}" value="{sam_id}"' in page and 'class="gcal-tr is-off"' in page
+    gclient.post("/portal/google/calendars", data={**table, f"show_{kids_id}": "1", f"who_{kids_id}": "hide"})
+    assert rows(gsettings, "SELECT enabled FROM google_calendar WHERE id = ?", kids_id) == [(0,)]  # Don't Show
 
 
 def test_make_a_calendar_for_someone_without_one(gclient, gsettings, google):
