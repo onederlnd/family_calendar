@@ -69,10 +69,14 @@ def _started(db: Session):
 
 
 @router.get("/setup")
-def welcome(request: Request, db: Session = Depends(get_db)):
+def welcome(request: Request, wifi: str = "", db: Session = Depends(get_db)):
     if active_parents(db):
         return _started(db)
-    return _page(request, "welcome", "welcome")
+    from app.routes import wifi as wifi_step  # (it builds on this module's _page)
+
+    if not wifi and wifi_step.needs_wifi(request):
+        return redirect("/setup/wifi")
+    return _page(request, "welcome", "welcome", wifi_page=wifi_step.enabled(request))
 
 
 @router.get("/setup/family")

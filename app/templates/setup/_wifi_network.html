@@ -1,0 +1,5 @@
+<li><a class="wifi-net{% if n.in_use %} is-on{% endif %}" href="/setup/wifi?pick={{ n.ssid|urlencode }}">
+  <span class="wifi-bars" aria-label="Signal {{ n.bars }} of 4">{% for i in range(4) %}<i class="{% if i < n.bars %}lit{% endif %}"></i>{% endfor %}</span>
+  <span class="wifi-name">{{ n.ssid }}</span>
+  {% if n.in_use %}<span class="wifi-tag">Connected</span>{% elif n.secure %}<span class="wifi-lock" aria-label="Needs a password">🔒</span>{% endif %}
+</a></li>

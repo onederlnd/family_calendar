@@ -31,7 +31,7 @@ from app.lists import summary as lists_summary
 from app.migrate import upgrade_database
 from app.routes import (
     alarms, chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, setup, setup_more,
-    setup_steps, sitter, system, wall,
+    setup_steps, sitter, system, wall, wifi,
 )
 from app.school import SchoolRunner
 from app.services import ensure_household, get_household
@@ -227,6 +227,7 @@ def create_app(
     app.include_router(setup.router)
     app.include_router(setup_more.router)
     app.include_router(setup_steps.router)
+    app.include_router(wifi.router)
     app.include_router(events.router)
     app.include_router(google.router)
     app.include_router(chores.router)

@@ -100,6 +100,7 @@ def _app_page(request: Request, parent: Member, db: Session, notice=None, screen
         keep=settings.backup_keep, hour=settings.backup_hour, restore_error=restore_error,
         screen_values=screen_values or {"enabled": h.night_enabled, "start": h.night_start, "end": h.night_end},
         screen_errors=screen_errors or {}, privacy_url=PRIVACY_URL,
+        wifi_page=bool(request.app.state.settings.wifi_setup),
         feedback_to=feedback.feedback_email(settings), feedback_faces=feedback.FACES,
         on_wall=is_wall(request),
     ), status_code)

@@ -147,6 +147,12 @@
 {# ---------- Wall Screen ---------- #}
 <section class="card appx" id="screen" data-tab="Wall Screen" data-icon="🖼️">
   <h2>Wall Screen</h2>
+  {% if wifi_page %}
+  <a class="appx-row appx-link" href="/setup/wifi">
+    <span class="appx-row-text"><strong>Wi-Fi</strong><span class="hint-line">Join another network, like after a move or a new router</span></span>
+    <span class="chev" aria-hidden="true">&rsaquo;</span>
+  </a>
+  {% endif %}
   <a class="appx-row appx-link" href="/portal/weather">
     <span class="appx-row-text"><strong>Weather</strong><span class="hint-line">{% if household.weather_place %}Showing {{ household.weather_place }}{% else %}Off. Pick your town to show the weather on the wall.{% endif %}</span></span>
     <span class="chev" aria-hidden="true">&rsaquo;</span>
