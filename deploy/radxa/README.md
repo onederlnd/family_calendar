@@ -20,6 +20,8 @@ There's no terminal, no install script and no keyboard needed.
   password shown on the screen. A phone joins it and does the same page. A polkit rule lets
   the app's user scan, join and run that network, and nothing else. Parents can change the
   Wi-Fi later in Parents → App → Wall Screen → Wi-Fi.
+- **The time zone** comes from the town picked for the weather (the device starts on UTC);
+  parents can change it in Parents → App → Wall Screen.
 - **On the network as `familycalendar.local`** (mDNS), so phones open
   `http://familycalendar.local` (port 80 goes to the app on 8000).
 - **Firewall** (ufw): the calendar only from home networks and Tailscale, as on the Pi.

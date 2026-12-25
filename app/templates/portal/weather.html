@@ -29,7 +29,7 @@
   <h2>Which one?</h2>
   <ul class="place-list">
     {% for p in places %}
-    <li><label><input type="radio" name="place" value="{{ p.label }}|{{ p.lat }}|{{ p.lon }}" {% if loop.first %}checked{% endif %}> {{ p.label }}</label></li>
+    <li><label><input type="radio" name="place" value="{{ p.label }}|{{ p.lat }}|{{ p.lon }}|{{ p.tz }}" {% if loop.first %}checked{% endif %}> {{ p.label }}</label></li>
     {% endfor %}
   </ul>
   {% endif %}

@@ -17,7 +17,7 @@
       <legend>Which one?</legend>
       <div class="place-grid">
       {% for p in places %}
-      <label class="place-pick"><input type="radio" name="place" value="{{ p.label }}|{{ p.lat }}|{{ p.lon }}" {% if loop.first %}checked{% endif %}><span>{{ p.label }}</span></label>
+      <label class="place-pick"><input type="radio" name="place" value="{{ p.label }}|{{ p.lat }}|{{ p.lon }}|{{ p.tz }}" {% if loop.first %}checked{% endif %}><span>{{ p.label }}</span></label>
       {% endfor %}
       </div>
     </fieldset>

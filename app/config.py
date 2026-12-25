@@ -117,6 +117,8 @@ class Settings(BaseSettings):
     # The wall device (deploy/radxa) joins Wi-Fi from its touchscreen: a new box opens on a Wi-Fi
     # step when it isn't online, and Parents -> App gets a Wi-Fi page. Leave off on a computer.
     wifi_setup: bool = False
+    # The wall device also sets its own clock's time zone from the weather town (app/clock_zone.py).
+    set_clock_zone: bool = False
 
     # Updates: "release" (the newest version) for families; "main" follows every change (developers).
     update_channel: str = "release"

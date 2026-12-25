@@ -9,7 +9,7 @@
            placeholder="The Smith Family" autocomplete="off" data-caps="words" required autofocus>
     {% if errors.household_name %}<p class="field-error">{{ errors.household_name }}</p>{% endif %}
   </label>
-  <p class="setup-note">🕑 It's <strong>{{ clock.strftime("%I:%M %p").lstrip("0") }}</strong> here ({{ clock.strftime("%Z") }}, {{ household.timezone.replace("_", " ") }}). If that's wrong, it can be fixed later in the settings file.</p>
+  <p class="setup-note">🕑 It's <strong>{{ clock.strftime("%I:%M %p").lstrip("0") }}</strong> here ({{ clock.strftime("%Z") }}, {{ household.timezone.replace("_", " ") }}). If that's wrong, picking your town for the weather fixes it, or change it in Parents → App → Wall Screen.</p>
   <div class="setup-actions">
     <a class="btn ghost big" href="/setup">Back</a>
     <button class="btn primary big" type="submit">Next</button>

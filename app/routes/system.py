@@ -22,7 +22,7 @@ from app.backup import (
     list_backups,
     make_backup,
 )
-from app import feedback
+from app import clock_zone, feedback
 from app.deps import get_db, is_wall, redirect, render, require_parent
 from app.models import Member
 from app.services import bump_version, get_household
@@ -100,7 +100,7 @@ def _app_page(request: Request, parent: Member, db: Session, notice=None, screen
         keep=settings.backup_keep, hour=settings.backup_hour, restore_error=restore_error,
         screen_values=screen_values or {"enabled": h.night_enabled, "start": h.night_start, "end": h.night_end},
         screen_errors=screen_errors or {}, privacy_url=PRIVACY_URL,
-        wifi_page=bool(request.app.state.settings.wifi_setup),
+        wifi_page=bool(request.app.state.settings.wifi_setup), zones=clock_zone.grouped(),
         feedback_to=feedback.feedback_email(settings), feedback_faces=feedback.FACES,
         on_wall=is_wall(request),
     ), status_code)
@@ -168,6 +168,17 @@ def screen_save(
     h.night_enabled, h.night_start, h.night_end = values["enabled"], values["start"], values["end"]
     bump_version(db)
     db.commit()
+    return _to_app("screen", "saved")
+
+
+@router.post("/portal/timezone")
+def timezone_save(request: Request, zone: str = Form(""), parent: Member = Depends(require_parent),
+                  db: Session = Depends(get_db)):
+    if not clock_zone.valid(zone):
+        return _to_app("screen")
+    if clock_zone.apply(request.app.state.settings, get_household(db), zone):
+        bump_version(db)  # the wall reloads with the new clock
+        db.commit()
     return _to_app("screen", "saved")
 
 
@@ -396,13 +407,13 @@ def weather_save(
     h = get_household(db)
     if place:  # "label|lat|lon" from the search results
         try:
-            label, lat, lon = place.rsplit("|", 2)
-            lat, lon = float(lat), float(lon)
+            label, lat, lon, zone = clock_zone.parse_place(place)
         except ValueError:
-            lat = lon = None
+            lat = lon = zone = None
         if lat is None or not (-90 <= lat <= 90 and -180 <= lon <= 180) or not label.strip():
             return _weather_page(request, db, parent, error="Pick a place from the list.", status_code=400)
         h.weather_place, h.weather_lat, h.weather_lon = label.strip()[:120], lat, lon
+        clock_zone.from_town(request.app.state.settings, h, zone)
     h.weather_units = "C" if units == "C" else "F"
     bump_version(db)
     db.commit()

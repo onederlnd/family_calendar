@@ -263,7 +263,8 @@ class FakeWeather:
             return httpx2.Response(503)
         if request.url.host == "geocoding-api.open-meteo.com":
             return httpx2.Response(200, json={"results": [
-                {"name": "Springfield", "admin1": "Illinois", "country": "United States", "latitude": 39.8, "longitude": -89.65},
+                {"name": "Springfield", "admin1": "Illinois", "country": "United States", "latitude": 39.8, "longitude": -89.65,
+                 "timezone": "America/Chicago"},
                 {"name": "Springfield", "admin1": "Missouri", "country": "United States", "latitude": 37.2, "longitude": -93.3},
             ]})
         return httpx2.Response(200, json={

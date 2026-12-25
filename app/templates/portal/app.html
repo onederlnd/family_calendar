@@ -157,6 +157,21 @@
     <span class="appx-row-text"><strong>Weather</strong><span class="hint-line">{% if household.weather_place %}Showing {{ household.weather_place }}{% else %}Off. Pick your town to show the weather on the wall.{% endif %}</span></span>
     <span class="chev" aria-hidden="true">&rsaquo;</span>
   </a>
+  <form method="post" action="/portal/timezone" class="form section-gap tz-form">
+    <h3>Time Zone</h3>
+    <p class="hint-line">For the clock and what counts as today. Picking your town for the weather sets it too.</p>
+    <div class="field-row">
+      <label class="field"><span class="visually-hidden">Time zone</span>
+        <select name="zone">
+          {% if household.timezone == "UTC" %}<option value="UTC" selected>UTC (not set yet)</option>{% endif %}
+          {% for region, places in zones %}<optgroup label="{{ region }}">
+            {% for zone, place in places %}<option value="{{ zone }}"{% if zone == household.timezone %} selected{% endif %}>{{ place }}</option>{% endfor %}
+          </optgroup>{% endfor %}
+        </select>
+      </label>
+      <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+    </div>
+  </form>
   <form method="post" action="/portal/screen" class="form section-gap">
     <h3>Night Mode</h3>
     <p class="hint-line">The wall goes dark overnight, showing only a dim clock. Tap it to wake it for a couple of minutes. Phones aren't affected.</p>

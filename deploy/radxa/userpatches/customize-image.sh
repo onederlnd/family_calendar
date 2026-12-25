@@ -56,6 +56,7 @@ cat >> .env <<'EOF'
 
 # The wall device (deploy/radxa)
 FC_WIFI_SETUP=1
+FC_SET_CLOCK_ZONE=1
 FC_PUBLIC_URL=http://familycalendar.local:8000
 EOF
 mkdir -p data
@@ -69,9 +70,10 @@ sed -e "s|@USER@|$APP_USER|g" -e "s|@APP_DIR@|$APP_DIR|g" deploy/pi/family-calen
   > /etc/systemd/system/family-calendar.service
 systemctl enable family-calendar
 
-# The app may scan and join Wi-Fi and run the setup hotspot (app/wifi.py), and nothing more.
+# The app may scan and join Wi-Fi, run the setup hotspot (app/wifi.py) and set the clock's time
+# zone from the weather town (app/clock_zone.py), and nothing more. The device starts on UTC.
 mkdir -p /etc/polkit-1/rules.d
-cat > /etc/polkit-1/rules.d/50-family-calendar-wifi.rules <<EOF
+cat > /etc/polkit-1/rules.d/50-family-calendar.rules <<EOF
 // Family Calendar (deploy/radxa): the app's own user may join Wi-Fi from the touchscreen.
 polkit.addRule(function (action, subject) {
   var allowed = [
@@ -80,7 +82,8 @@ polkit.addRule(function (action, subject) {
     "org.freedesktop.NetworkManager.enable-disable-wifi",
     "org.freedesktop.NetworkManager.settings.modify.system",
     "org.freedesktop.NetworkManager.wifi.share.protected",
-    "org.freedesktop.NetworkManager.wifi.share.open"
+    "org.freedesktop.NetworkManager.wifi.share.open",
+    "org.freedesktop.timedate1.set-timezone"
   ];
   if (subject.user == "$APP_USER" && allowed.indexOf(action.id) >= 0) {
     return polkit.Result.YES;
