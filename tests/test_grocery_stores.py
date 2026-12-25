@@ -89,39 +89,84 @@ def test_anyone_can_add_staples_but_only_parents_pick_them(client, settings, par
 
 # ---------- Stores and aisles ----------
 
-def make_kroger(client):
+def set_aisle(client, settings, aisle, section, *names, scope=None, store="1"):
+    """Tap an aisle in the pop-up: for a section, or for items on the list."""
+    ids = [str(rows(settings, "SELECT id FROM list_item WHERE text = ?", n)[0][0]) for n in names]
+    return client.post(f"/lists/{gid(settings)}/aisle", follow_redirects=False, data={
+        "store_id": store, "section": section, "item_ids": ",".join(ids),
+        "scope": scope or ("items" if names else "section"), "aisle": aisle})
+
+
+def aisles(settings):
+    return rows(settings, "SELECT kind, key, aisle FROM store_aisle ORDER BY kind, key")
+
+
+def make_kroger(client, settings):
     client.post("/portal/stores/new", data={"name": "Kroger"})
-    client.post("/portal/stores/1", data={
-        "name": "Kroger", "aisle_dairy": "12", "aisle_bakery": "3", "aisle_pantry": "5-7", "aisle_frozen": "Back",
-        "item_text": ["Peanut butter", "Coffee", ""], "item_aisle": ["6", "", "4"],
-    })
+    for section, aisle in [("dairy", "12"), ("bakery", "3"), ("pantry", "7"), ("frozen", "Back")]:
+        set_aisle(client, settings, aisle, section)
 
 
 def test_aisle_order():
-    assert sorted(["12", "Deli", None, "3", "5-7", "Back"], key=aisle_order) == ["3", "5-7", "12", "Back", "Deli", None]
+    assert sorted(["12", "Deli", None, "3", "5-7", "Back", "Front"], key=aisle_order) == ["Front", "3", "5-7", "12", "Back", "Deli", None]
 
 
 def test_a_store_sorts_the_list_in_walking_order(client, settings, parent):
-    make_kroger(client)
-    assert rows(settings, "SELECT kind, key, aisle FROM store_aisle ORDER BY kind, key") == [
-        ("item", "peanut butter", "6"), ("section", "bakery", "3"), ("section", "dairy", "12"),
-        ("section", "frozen", "Back"), ("section", "pantry", "5-7")]  # blank rows are skipped
+    make_kroger(client, settings)
     for t in ["Milk", "Bananas", "Ice cream", "Bread", "Rice", "Peanut butter", "Batteries"]:
         add(client, settings, t)
+    set_aisle(client, settings, "5", "pantry", "Peanut butter")
+    assert aisles(settings) == [("item", "peanut butter", "5"), ("section", "bakery", "3"), ("section", "dairy", "12"),
+                                ("section", "frozen", "Back"), ("section", "pantry", "7")]
     g = gid(settings)
-    before = client.get(f"/lists/{g}").text
-    assert "Aisle" not in before.split('class="list-items"', 1)[1]  # no store picked: plain sections
+    assert "Aisle" not in client.get(f"/lists/{g}").text.split('class="list-items"', 1)[1]  # no store picked: plain sections
     client.post(f"/lists/{g}/store", data={"store_id": "1"})
     html = client.get(f"/lists/{g}").text
     flat = [html_lib.unescape(a or b).strip() for a, b in list_order(html)]
-    assert flat == ["Produce", "Bananas", "Bakery", "Bread", "Pantry", "Rice", "Peanut butter", "Dairy & eggs", "Milk",
-                    "Frozen", "Ice cream", "Household", "Batteries"]
-    assert "Aisle 5-7" in html and "Aisle 6" in html  # peanut butter isn't with the rest of the pantry
-    assert html.count("Aisle 3") == 1  # bread shows its aisle on the section only
+    # peanut butter isn't with the rest of the pantry: it comes when you walk past it
+    assert flat == ["Produce", "Bananas", "Bakery", "Bread", "Pantry", "Peanut butter", "Pantry", "Rice", "Dairy & eggs",
+                    "Milk", "Frozen", "Ice cream", "Household", "Batteries"]
+    assert "<span>Aisle 5</span>" in html and "<span>Back</span>" in html and "<span>+ Aisle</span>" in html
 
 
-def test_anyone_can_switch_stores_but_not_change_aisles(client, settings, parent):
-    make_kroger(client)
+def test_a_new_store_has_an_aisle_button_on_every_section(client, settings, parent):
+    client.post("/portal/stores/new", data={"name": "Kroger"})
+    add(client, settings, "Milk")
+    g = gid(settings)
+    assert 'id="aisle-pop"' not in client.get(f"/lists/{g}").text  # no store picked
+    client.post(f"/lists/{g}/store", data={"store_id": "1"})
+    html = client.get(f"/lists/{g}").text
+    assert 'id="aisle-pop"' in html and "<span>+ Aisle</span>" in html and "aisles.js" in html
+
+
+def test_changing_and_forgetting_an_aisle(client, settings, parent):
+    client.post("/portal/stores/new", data={"name": "Kroger"})
+    add(client, settings, "Rice")
+    set_aisle(client, settings, "7", "pantry")
+    set_aisle(client, settings, "8", "pantry")
+    assert aisles(settings) == [("section", "pantry", "8")]
+    resp = set_aisle(client, settings, "4", "pantry", "Rice")
+    assert "#item-" in resp.headers["location"]  # back to the item, wherever it moved
+    assert aisles(settings) == [("item", "rice", "4"), ("section", "pantry", "8")]
+    # "All Pantry" from an item moves the item along
+    set_aisle(client, settings, "9", "pantry", "Rice", scope="section")
+    assert aisles(settings) == [("section", "pantry", "9")]
+    set_aisle(client, settings, "", "pantry")  # Not Sure
+    assert aisles(settings) == []
+
+
+def test_aisle_taps_that_make_no_sense_change_nothing(client, settings, parent):
+    client.post("/portal/stores/new", data={"name": "Kroger"})
+    assert set_aisle(client, settings, "3", "nonsense").status_code == 303
+    assert set_aisle(client, settings, "3", "dairy", store="99").status_code == 404
+    assert set_aisle(client, settings, "3", "dairy", store="").status_code == 404
+    assert aisles(settings) == []
+    set_aisle(client, settings, "x" * 50, "dairy")
+    assert aisles(settings) == [("section", "dairy", "x" * 12)]
+
+
+def test_anyone_can_switch_stores_and_tap_aisles_but_not_change_stores(client, settings, parent):
+    make_kroger(client, settings)
     client.post("/portal/stores/new", data={"name": "Costco"})
     client.post("/portal/lock")
     g = gid(settings)
@@ -129,17 +174,30 @@ def test_anyone_can_switch_stores_but_not_change_aisles(client, settings, parent
     assert rows(settings, "SELECT store_id FROM family_list WHERE id = ?", g) == [(2,)]
     html = client.get(f"/lists/{g}").text
     assert "Any Store" in html and "Kroger" in html and 'aria-pressed="true">Costco' in html
-    for url, data in [("/portal/stores/new", {"name": "X"}), ("/portal/stores/1", {"name": "X", "aisle_dairy": "1"}),
-                      ("/portal/stores/1/remove", {})]:
+    aisle_id = rows(settings, "SELECT id FROM store_aisle WHERE key = 'dairy'")[0][0]
+    for url, data in [("/portal/stores/new", {"name": "X"}), ("/portal/stores/1", {"name": "X"}),
+                      ("/portal/stores/1/remove", {}), (f"/portal/stores/1/aisles/{aisle_id}/remove", {})]:
         assert client.post(url, data=data, follow_redirects=False).headers["location"].startswith("/portal/unlock")
     assert rows(settings, "SELECT name FROM store ORDER BY id") == [("Kroger",), ("Costco",)]
-    assert ("section", "dairy", "12") in rows(settings, "SELECT kind, key, aisle FROM store_aisle")
+    set_aisle(client, settings, "14", "dairy")  # saved for the store on the page, not the one picked since
+    assert rows(settings, "SELECT store_id, aisle FROM store_aisle WHERE key = 'dairy'") == [(1, "14")]
     client.post(f"/lists/{g}/store", data={"store_id": ""})
     assert rows(settings, "SELECT store_id FROM family_list WHERE id = ?", g) == [(None,)]
 
 
+def test_parents_see_the_aisles_so_far_and_can_remove_one(client, settings, parent):
+    make_kroger(client, settings)
+    html = client.get("/portal/stores/1").text
+    assert "Aisle 12" in html and "Dairy &amp; eggs" in html and html.index("Aisle 3<") < html.index("Aisle 12<")
+    client.post("/portal/stores/1", data={"name": "Kroger West"})
+    assert len(aisles(settings)) == 4  # renaming keeps the aisles
+    aisle_id = rows(settings, "SELECT id FROM store_aisle WHERE key = 'dairy'")[0][0]
+    assert "Aisle removed" in client.post(f"/portal/stores/1/aisles/{aisle_id}/remove", follow_redirects=True).text
+    assert ("section", "dairy", "12") not in aisles(settings)
+
+
 def test_deleting_a_store(client, settings, parent):
-    make_kroger(client)
+    make_kroger(client, settings)
     g = gid(settings)
     client.post(f"/lists/{g}/store", data={"store_id": "1"})
     assert "Store deleted" in client.post("/portal/stores/1/remove", follow_redirects=True).text

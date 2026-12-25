@@ -5,13 +5,21 @@
 {% block body_class %}wall no-today-bar{% endblock %}
 {% block body_attrs %}data-version="{{ household.data_version }}"{% if idle_seconds %} data-idle-seconds="{{ idle_seconds }}" data-idle-href="/"{% endif %}{% endblock %}
 
-{# One thing on the list: tap to check off; ⋯ to say who it's for or move it to another section. #}
-{% macro item_row(item, aisle=None) -%}
-<li class="list-item">
+{# Where a section, or only some of its items, is in the store. Tap to change it (js/aisles.js). #}
+{% macro aisle_button(group, items=[], name="") -%}
+<button class="aisle-btn{% if not group.aisle %} is-unset{% endif %}" type="button" data-opens="aisle-pop"
+        data-section="{{ group.key }}" data-section-name="{{ group.name }}" data-items="{{ items | map(attribute='id') | join(',') }}"
+        data-name="{{ name or group.name }}" data-aisle="{{ group.aisle or '' }}"
+        aria-label="{{ name or group.name }}: {{ aisle_label(group.aisle) ~ ', change' if group.aisle else 'set the aisle' }}">
+  <span>{{ aisle_label(group.aisle) if group.aisle else "+ Aisle" }}</span></button>
+{%- endmacro %}
+
+{# One thing on the list: tap to check off; ⋯ to say who it's for or move it to another section or aisle. #}
+{% macro item_row(item, group=None) -%}
+<li class="list-item" id="item-{{ item.id }}">
   <form method="post" action="/lists/items/{{ item.id }}/toggle">
     <button class="item-check" type="submit" aria-label="Check off {{ item.text }}">
       <span class="box" aria-hidden="true"></span><span class="item-text">{{ item.text }}</span>
-      {% if aisle %}<span class="aisle-tag">Aisle {{ aisle }}</span>{% endif %}
       {% if item.member %}<span class="item-who" title="For {{ item.member.name }}">{{ avatar(item.member, "Sm") }}<span class="visually-hidden">for {{ item.member.name }}</span></span>{% endif %}
     </button>
   </form>
@@ -39,6 +47,10 @@
         </form>
         {% endfor %}
       </div>
+      {% endif %}
+      {% if store and group %}
+      <span class="panel-label">At {{ store.name }}</span>
+      <div class="panel-row">{{ aisle_button(group, [item], item.text) }}</div>
       {% endif %}
       <form method="post" action="/lists/items/{{ item.id }}/delete">
         <button class="btn" type="submit">&times; Remove from the List</button>
@@ -98,8 +110,8 @@
     <ul class="list-items" aria-label="{{ current.name }}">
       {% if groups %}
         {% for g in groups %}
-        <li class="list-section"><span aria-hidden="true">{{ g.pic }}</span> {{ g.name }}{% if g.aisle %} <span class="aisle-tag">Aisle {{ g.aisle }}</span>{% endif %}</li>
-        {% for item in g["items"] %}{{ item_row(item, g.aisles[item.id] if g.aisles else None) }}{% endfor %}
+        <li class="list-section"><span aria-hidden="true">{{ g.pic }}</span> {{ g.name }}{% if store %}{{ aisle_button(g, g["items"], g["items"] | map(attribute="text") | join(", ")) if g.own else aisle_button(g) }}{% endif %}</li>
+        {% for item in g["items"] %}{{ item_row(item, g) }}{% endfor %}
         {% endfor %}
       {% else %}
         {% for item in todo %}{{ item_row(item) }}{% else %}
@@ -169,6 +181,33 @@
 </main>
 
 {{ wall_nav('lists', members) }}
+
+{% if store %}
+<dialog class="pop pop-small aisle-pop" id="aisle-pop" aria-labelledby="aisle-title">
+  <button type="button" class="pop-close" data-pop-close aria-label="Close">&times;</button>
+  <h2 class="pop-ask" id="aisle-title">Which Aisle?</h2>
+  <form method="post" action="/lists/{{ current.id }}/aisle">
+    <input type="hidden" name="store_id" value="{{ store.id }}">
+    <input type="hidden" name="section">
+    <input type="hidden" name="item_ids">
+    <input type="hidden" name="scope" value="section">
+    <div class="aisle-scope" hidden>
+      <button class="btn" type="button" data-scope="items">Just This</button>
+      <button class="btn" type="button" data-scope="section"></button>
+    </div>
+    <div class="aisle-nums">
+      {% for n in aisle_numbers %}
+      <button class="btn" type="submit" name="aisle" value="{{ n }}" aria-label="Aisle {{ n }}" data-page="{{ 1 if n <= 25 else 2 }}"{% if n > 25 %} hidden{% endif %}>{{ n }}</button>
+      {% endfor %}
+    </div>
+    <div class="aisle-places">
+      {% for place in aisle_places %}<button class="btn" type="submit" name="aisle" value="{{ place }}">{{ place }}</button>{% endfor %}
+      <button class="btn" type="submit" name="aisle" value="">Not Sure</button>
+      <button class="btn" type="button" data-more>26+</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
 {% endblock %}
 
-{% block scripts %}{{ wall_scripts() }}{% endblock %}
+{% block scripts %}{{ wall_scripts() }}{% if store %}<script src="{{ static_url('js/aisles.js') }}"></script>{% endif %}{% endblock %}

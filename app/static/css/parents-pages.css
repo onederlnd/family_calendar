@@ -147,21 +147,16 @@ body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
   .card-flow > .card { margin-bottom: 1rem; }
 }
 .touch-page input[type="text"], .touch-page input[type="date"], .touch-page input[type="search"] { min-height: 56px; font-size: 1.1rem; }
-.touch-page .aisle-input, .touch-page .note-input { min-height: 56px; font-size: 1.1rem; }
+.touch-page .note-input { min-height: 56px; font-size: 1.1rem; }
 .touch-page summary { min-height: 56px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
 .homes-fold > summary h2 { margin: 0; display: inline; font-size: 1.2rem; }
 .homes-fold[open] > summary { margin-bottom: 0.75rem; }
-.aisle-grid { display: grid; gap: 0.5rem; }
-@media (min-width: 900px) { .touch-col .aisle-grid.two { grid-template-columns: 1fr 1fr; column-gap: 1rem; } }
-.aisle-grid.two .aisle-row { font-size: 0.95rem; }
-.aisle-grid.two .aisle-row > span { min-width: 0; overflow-wrap: anywhere; }
-.aisle-grid.two .aisle-input { width: 5rem; }
 /* Long choices (like Wi-Fi security) wrap inside their button instead of spilling over. */
 .segmented.long .who-inner { white-space: normal; line-height: 1.15; border-radius: 18px; padding: 0.4rem 0.6rem; justify-content: center; }
 /* Parents pages: long text always wraps inside its box, and text never sits flush against
    the buttons, fields or cards that follow it. */
 .touch-page p, .touch-page .hint, .touch-page .hint-line, .touch-page summary { overflow-wrap: anywhere; min-width: 0; }
-.touch-page :is(p, .hint, .hint-line, .lede) + :is(.actions, form, .field, label, fieldset, .card, table, details, .who-picker, .staple-grid, .aisle-grid) { margin-top: 0.9rem; }
+.touch-page :is(p, .hint, .hint-line, .lede) + :is(.actions, form, .field, label, fieldset, .card, table, details, .who-picker, .staple-grid) { margin-top: 0.9rem; }
 .touch-page :is(.card, form, section, details) + :is(.card, form, section, details, .actions) { margin-top: 1rem; }
 .touch-page .card-flow > * + * { margin-top: 0; }
 .touch-page .cal-help { padding-top: 0.4rem; padding-bottom: 0.4rem; }
