@@ -141,6 +141,11 @@ if [[ -f /boot/armbianEnv.txt ]]; then
 fi
 
 # ---------- Firewall (as deploy/pi/install.sh), plus mDNS and port 80 ----------
+# ufw can't add rules in the build chroot (no working iptables there), so they go in on the
+# first boot. Until then ufw is on with its default "drop incoming", so nothing is open.
+cat > /usr/local/sbin/fc-firewall-rules <<'RULES'
+#!/bin/bash
+set -e
 LANS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fe80::/10 fc00::/7"
 ufw default deny incoming
 ufw default allow outgoing
@@ -152,6 +157,25 @@ ufw allow in on tailscale0 comment "tailscale"
 # The setup hotspot hands phones an address (DHCP and DNS from NetworkManager)
 ufw allow in on wlan0 to any port 67 proto udp comment "setup hotspot"
 ufw allow in on wlan0 to any port 53 comment "setup hotspot"
+ufw --force enable
+touch /var/lib/fc-firewall-done
+RULES
+chmod 755 /usr/local/sbin/fc-firewall-rules
+cat > /etc/systemd/system/fc-firewall-rules.service <<'UNIT'
+[Unit]
+Description=Family Calendar firewall rules (first boot)
+After=ufw.service
+Before=family-calendar.service
+ConditionPathExists=!/var/lib/fc-firewall-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fc-firewall-rules
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl enable fc-firewall-rules
 # http://familycalendar.local without :8000
 cat > /tmp/fc-nat <<'EOF'
 # Family Calendar: port 80 goes to the app on 8000

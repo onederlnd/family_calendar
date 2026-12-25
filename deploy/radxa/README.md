@@ -24,7 +24,8 @@ There's no terminal, no install script and no keyboard needed.
   parents can change it in Parents → App → Wall Screen.
 - **On the network as `familycalendar.local`** (mDNS), so phones open
   `http://familycalendar.local` (port 80 goes to the app on 8000).
-- **Firewall** (ufw): the calendar only from home networks and Tailscale, as on the Pi.
+- **Firewall** (ufw): the calendar only from home networks and Tailscale, as on the Pi. The rules go in on the first boot (they can't be added while building); until then nothing is open.
+- **Kernel**: Rockchip's own 6.1 kernel (what Radxa ships). `FC_KERNEL=current` builds the newer mainline one instead.
 - **Looks after itself:** security updates (unattended-upgrades), the time (chrony), the
   board's hardware watchdog (restarts a hung device), small logs.
 - **No console login:** Armbian's first-login wizard and root password prompt are off, and

@@ -6,7 +6,12 @@
 # build takes about an hour; later ones reuse Armbian's cache. See deploy/radxa/README.md.
 set -euo pipefail
 
-ARMBIAN_TAG=v26.5.1                             # Armbian build framework, pinned
+# Armbian build framework, pinned. v26.5.1 failed: its kernel patches no longer fit the newest
+# 6.18 kernel it downloads (vsi-iommu), so this is a newer one from Armbian's weekly releases.
+ARMBIAN_TAG="${FC_ARMBIAN_TAG:-v26.11.0-trunk.176}"
+# The kernel: "vendor" is Rockchip's own (in Armbian's fork, the one Radxa ships). "current"
+# (mainline 6.18) is newer, but Armbian's patches for it broke against new 6.18 releases twice.
+KERNEL="${FC_KERNEL:-vendor}"
 WORK="${FC_IMAGE_WORK:-$HOME/fc-image-build}"   # outside the repo: big, and not ours
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -36,8 +41,24 @@ chmod +x "$WORK/armbian/userpatches/customize-image.sh"
 echo "$TAG" > "$WORK/armbian/userpatches/overlay/fc-release"
 
 cd "$WORK/armbian"
+# Armbian runs arm64 programs inside the new image through qemu. Some Docker setups (the snap)
+# can't register qemu from inside the build, so register it on the computer first, from a
+# privileged container ("F": the kernel keeps qemu loaded, so it works in any container). It
+# lasts until the computer restarts.
+if [[ ! -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]]; then
+  IMAGE="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -m1 -E 'armbian.local.only/armbian-build|docker-armbian-build' || true)"
+  if [[ -z "$IMAGE" ]]; then
+    ./compile.sh docker-shell -c true >/dev/null 2>&1 || true   # fetches Armbian's build image
+    IMAGE="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -m1 -E 'armbian.local.only/armbian-build|docker-armbian-build')"
+  fi
+  echo "==> Registering qemu for arm64 (until the computer restarts)"
+  docker run --rm --privileged "$IMAGE" bash -c 'mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc
+    for a in aarch64 arm; do
+      [ -e /proc/sys/fs/binfmt_misc/qemu-$a ] || cat /usr/lib/binfmt.d/qemu-$a.conf > /proc/sys/fs/binfmt_misc/register
+    done'
+fi
 ./compile.sh build \
-  BOARD=radxa-zero3 BRANCH=current RELEASE=trixie \
+  BOARD=radxa-zero3 BRANCH="$KERNEL" RELEASE=trixie \
   BUILD_MINIMAL=yes BUILD_DESKTOP=no KERNEL_CONFIGURE=no \
   COMPRESS_OUTPUTIMAGE=sha,xz
 
