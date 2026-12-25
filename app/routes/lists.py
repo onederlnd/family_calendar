@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.deps import get_db, is_wall, redirect, render, require_parent, safe_next
 from app import lists as L
 from app.lists import MAX_ITEM, MAX_NAME, add_item, all_lists, items_of, toggle
-from app.models import FamilyList, ListItem, ListUsual, Member, Store
+from app.models import FamilyList, ListItem, ListUsual, Member, Store, StoreAisle
 from app.routes.chores import WALL_RETURN_SECONDS
 from app.services import active_members, bump_version, get_household
 
@@ -46,7 +46,7 @@ def _page(request: Request, db: Session, current: FamilyList | None, lists, adde
     shopping = bool(current and current.sections)
     stores = L.all_stores(db) if shopping else []
     store = db.get(Store, current.store_id) if shopping and current.store_id else None
-    if store is not None and store.aisles:
+    if store is not None:
         groups = L.by_aisle(todo, store)
     else:
         groups = L.by_section(todo) if shopping else None
@@ -65,6 +65,9 @@ def _page(request: Request, db: Session, current: FamilyList | None, lists, adde
             "groups": groups,
             "stores": stores,
             "store": store,
+            "aisle_label": L.aisle_label,
+            "aisle_numbers": L.AISLE_NUMBERS,
+            "aisle_places": L.AISLE_PLACES,
             "staples": len(L.staples_missing(db, current, todo)) if shopping else 0,
             "sections": L.SECTIONS if current and current.sections else [],
             "quick": L.quick_adds(db, current, todo) if current else [],
@@ -96,13 +99,32 @@ def _member_id(db: Session, value: str) -> int | None:
 
 @router.post("/lists/{list_id}/store")
 def list_store(list_id: int, store_id: str = Form(""), db: Session = Depends(get_db)):
-    """Which store we're shopping at (anyone can switch; only parents set the aisles)."""
+    """Which store we're shopping at (anyone can switch)."""
     family_list = _list_or_404(db, list_id)
     store = db.get(Store, int(store_id)) if store_id.isdigit() else None
     family_list.store_id = store.id if store is not None else None
     bump_version(db)
     db.commit()
     return redirect(f"/lists/{list_id}")
+
+
+@router.post("/lists/{list_id}/aisle")
+def list_aisle(list_id: int, store_id: str = Form(""), section: str = Form(""), item_ids: str = Form(""),
+               scope: str = Form("section"), aisle: str = Form(""), db: Session = Depends(get_db)):
+    """Remember where something is, tapped while shopping (anyone can): a whole section, or only
+    some items. A blank aisle forgets it. The store comes from the page that was tapped, in case
+    someone has switched stores since."""
+    family_list = _list_or_404(db, list_id)
+    store = _store_or_404(db, int(store_id) if store_id.isdigit() else 0)
+    ids = [int(i) for i in item_ids.split(",") if i.isdigit()]
+    items = [i for i in items_of(db, family_list)[0] if i.id in ids]
+    for item in items:  # moving a whole section takes these items along
+        L.set_aisle(store, "item", item.text, aisle if scope == "items" else "")
+    if scope == "section" and section in L.SECTION_INFO:
+        L.set_aisle(store, "section", section, aisle)
+    bump_version(db)
+    db.commit()
+    return redirect(f"/lists/{list_id}" + (f"#item-{items[0].id}" if items else ""))
 
 
 @router.post("/lists/{list_id}/staples")
@@ -181,7 +203,7 @@ LIST_NOTICES = {
     "saved": ("Saved.", "ok"),
     "removed": ("List deleted.", "ok"),
     "moved": ("Order saved.", "ok"),
-    "store-added": ("Store added. Set its aisles below.", "ok"),
+    "store-added": ("Store added. Pick it on the list, then tap aisles as you shop.", "ok"),
     "store-removed": ("Store deleted.", "ok"),
 }
 
@@ -343,9 +365,6 @@ def portal_starters(list_id: int, parent: Member = Depends(require_parent), db: 
 
 # ---------- Parent portal: stores and their aisles ----------
 
-BLANK_ITEM_ROWS = 4
-
-
 def _store_or_404(db: Session, store_id: int) -> Store:
     store = db.get(Store, store_id)
     if store is None:
@@ -374,37 +393,46 @@ def portal_store_add(request: Request, name: str = Form(""), parent: Member = De
 
 
 def _store_page(request, db, parent, store, notice=None, error=None, status_code=200):
-    sections, items = L.aisle_map(store)
-    rows = sorted(((a.text, a.aisle) for a in store.aisles if a.kind == "item"), key=lambda r: r[0].casefold())
+    aisles = [{"id": a.id, "aisle": L.aisle_label(a.aisle), "order": L.aisle_order(a.aisle),
+               "name": a.text if a.kind == "item" else L.SECTION_INFO[a.key]["name"],
+               "pic": "" if a.kind == "item" else L.SECTION_INFO[a.key]["pic"]}
+              for a in store.aisles if a.kind == "item" or a.key in L.SECTION_INFO]
+    aisles.sort(key=lambda a: (a["order"], a["name"].casefold()))
     return render(request, "portal/store.html", {
-        "parent": parent, "idle_seconds": request.state.idle_seconds, "store": store,
-        "sections": L.SECTIONS, "section_aisles": sections, "rows": rows + [("", "")] * BLANK_ITEM_ROWS,
-        "notice": notice, "error": error, "max_name": MAX_NAME, "max_item": MAX_ITEM, "max_aisle": L.MAX_AISLE,
+        "parent": parent, "idle_seconds": request.state.idle_seconds, "store": store, "aisles": aisles,
+        "notice": notice, "error": error, "max_name": MAX_NAME,
     }, status_code=status_code)
 
 
 @router.get("/portal/stores/{store_id}")
 def portal_store(request: Request, store_id: int, notice: str | None = None,
                  parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
-    notices = dict(LIST_NOTICES, saved=("Aisles saved.", "ok"))
+    notices = dict(LIST_NOTICES, forgot=("Aisle removed.", "ok"))
     return _store_page(request, db, parent, _store_or_404(db, store_id), notice=notices.get(notice or ""))
 
 
 @router.post("/portal/stores/{store_id}")
-async def portal_store_save(request: Request, store_id: int, parent: Member = Depends(require_parent),
-                            db: Session = Depends(get_db)):
+def portal_store_save(request: Request, store_id: int, name: str = Form(""), parent: Member = Depends(require_parent),
+                      db: Session = Depends(get_db)):
     store = _store_or_404(db, store_id)
-    form = await request.form()
-    name, error = _clean_name(str(form.get("name", "")))
+    name, error = _clean_name(name)
     if error:
         return _store_page(request, db, parent, store, error=error, status_code=400)
     store.name = name
-    sections = {key: str(form.get(f"aisle_{key}", "")) for key in L.SECTION_KEYS}
-    items = list(zip((str(v) for v in form.getlist("item_text")), (str(v) for v in form.getlist("item_aisle"))))
-    L.set_aisles(db, store, sections, items)
     bump_version(db)
     db.commit()
     return redirect(f"/portal/stores/{store.id}?notice=saved")
+
+
+@router.post("/portal/stores/{store_id}/aisles/{aisle_id}/remove")
+def portal_aisle_remove(store_id: int, aisle_id: int, parent: Member = Depends(require_parent),
+                        db: Session = Depends(get_db)):
+    aisle = db.get(StoreAisle, aisle_id)
+    if aisle is not None and aisle.store_id == store_id:
+        db.delete(aisle)
+        bump_version(db)
+        db.commit()
+    return redirect(f"/portal/stores/{store_id}?notice=forgot")
 
 
 @router.post("/portal/stores/{store_id}/remove")

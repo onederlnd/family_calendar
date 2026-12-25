@@ -118,6 +118,8 @@ def add_staples(db: Session, family_list: FamilyList, member_id: int | None = No
 # ---------- Stores and aisles ----------
 
 MAX_AISLE = 12
+AISLE_NUMBERS = range(1, 51)  # the buttons in the aisle pop-up
+AISLE_PLACES = ("Front", "Back")
 
 
 def all_stores(db: Session) -> list[Store]:
@@ -136,54 +138,57 @@ def aisle_map(store: Store) -> tuple[dict[str, str], dict[str, str]]:
     return sections, items
 
 
+def aisle_label(aisle: str) -> str:
+    """What the list calls it: "Aisle 12", but just "Front" or "Deli"."""
+    return f"Aisle {aisle}" if re.search(r"\d", aisle) else aisle
+
+
 def aisle_order(aisle: str | None) -> tuple:
-    """Walking order: aisle numbers low to high ("3" before "12", "5-7" as 5), then named
-    places ("Deli", "Back wall") A to Z, then nothing set."""
+    """Walking order: the front, then aisle numbers low to high ("3" before "12", "5-7" as 5),
+    then other named places ("Back", "Deli") A to Z, then nothing set."""
     if not aisle:
         return (2, 0, "")
+    if aisle.casefold() == "front":
+        return (0, -1, "")
     m = re.match(r"\s*(\d+)", aisle)
     return (0, int(m.group(1)), aisle.casefold()) if m else (1, 0, aisle.casefold())
 
 
 def by_aisle(items: list[ListItem], store: Store) -> list[dict]:
-    """Items in a store's walking order, in section groups. Each group carries its aisle;
-    an item set to another aisle than its section's carries its own. Produce leads unless it
-    has an aisle number; sections with no aisle come last, in the usual order."""
+    """Items in a store's walking order, in section groups that carry their "aisle". Items kept
+    in another aisle than their section get a group of their own there ("own"), so nothing is
+    walked past. Produce leads unless it has an aisle; sections with none come last."""
     section_aisles, item_aisles = aisle_map(store)
-    groups = by_section(items)
-    for g in groups:
-        g["aisle"] = section_aisles.get(g["key"])
-        g["aisles"] = {}
+    groups = []
+    for g in by_section(items):
+        usual = section_aisles.get(g["key"])
+        spots = {}
         for item in g["items"]:
-            own = item_aisles.get(item.text.casefold())
-            if own and own != g["aisle"]:
-                g["aisles"][item.id] = own
-        g["items"].sort(key=lambda i: (aisle_order(g["aisles"].get(i.id) or g["aisle"]), i.text.casefold()))
+            spots.setdefault(item_aisles.get(item.text.casefold()) or usual, []).append(item)
+        for aisle, there in spots.items():
+            groups.append(dict(g, items=there, aisle=aisle, own=aisle != usual))
 
     def walk(g):
-        order = aisle_order(g["aisle"] or min((g["aisles"].values()), key=aisle_order, default=None))
-        if g["key"] == "produce" and order[0] != 0:
-            return (-1, 0, "")
-        return order + (SECTION_KEYS.index(g["key"]),)
+        if g["key"] == "produce" and not g["aisle"]:
+            return (-1, 0, "", 0)
+        return aisle_order(g["aisle"]) + (SECTION_KEYS.index(g["key"]),)
 
     groups.sort(key=walk)
     return groups
 
 
-def set_aisles(db: Session, store: Store, sections: dict[str, str], items: list[tuple[str, str]]) -> None:
-    """Replace a store's aisles: one per section (blank: none), and items as (text, aisle)."""
-    store.aisles.clear()
-    db.flush()
-    for key, aisle in sections.items():
-        aisle = clean_aisle(aisle)
-        if key in SECTION_INFO and aisle:
-            store.aisles.append(StoreAisle(kind="section", key=key, text="", aisle=aisle))
-    seen = set()
-    for text, aisle in items:
-        text, aisle = clean_text(text), clean_aisle(aisle)
-        if text and aisle and text.casefold() not in seen:
-            seen.add(text.casefold())
-            store.aisles.append(StoreAisle(kind="item", key=text.casefold(), text=text, aisle=aisle))
+def set_aisle(store: Store, kind: str, text: str, aisle: str) -> None:
+    """Remember where a "section" (by its key) or an "item" (by its name) is in a store.
+    A blank aisle forgets it."""
+    key, aisle = text.casefold(), clean_aisle(aisle)
+    known = next((a for a in store.aisles if a.kind == kind and a.key == key), None)
+    if not aisle:
+        if known is not None:
+            store.aisles.remove(known)
+    elif known is not None:
+        known.aisle = aisle
+    else:
+        store.aisles.append(StoreAisle(kind=kind, key=key, text=text if kind == "item" else "", aisle=aisle))
 
 
 def all_lists(db: Session) -> list[FamilyList]:
