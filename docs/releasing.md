@@ -26,8 +26,9 @@ A release is a version tag like `v1.2.0`, and the Updates page shows its notes f
 Calendars see it the next time someone taps Check for Updates (or overnight, if overnight
 updates are on).
 
-Versions: bump the last number for fixes (1.2.0 → 1.2.1), the middle one for new things
-(1.2.1 → 1.3.0).
+Versions: until 1.0, every release stays on 0.9: 0.9.1, 0.9.2, 0.9.3 and so on, never 0.10.
+The next big step after that is 1.0.0. From 1.0 on, bump the last number for fixes
+(1.2.0 → 1.2.1) and the middle one for new things (1.2.1 → 1.3.0).
 
 ## Following every change (developers)
 
