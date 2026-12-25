@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy.orm import Session
 
+from app import clock_zone
 from app.deps import get_db, is_https, redirect, render, require_parent
 from app.models import AVATAR_IMAGES, AVATARS, BEDTIME, COLORS, KID, MORNING, PARENT, Member, RoutineStep
 from app.routes.portal import _clean_member_fields, _login, _next_sort_order
@@ -69,10 +70,14 @@ def _started(db: Session):
 
 
 @router.get("/setup")
-def welcome(request: Request, db: Session = Depends(get_db)):
+def welcome(request: Request, wifi: str = "", db: Session = Depends(get_db)):
     if active_parents(db):
         return _started(db)
-    return _page(request, "welcome", "welcome")
+    from app.routes import wifi as wifi_step  # (it builds on this module's _page)
+
+    if not wifi and wifi_step.needs_wifi(request):
+        return redirect("/setup/wifi")
+    return _page(request, "welcome", "welcome", wifi_page=wifi_step.enabled(request))
 
 
 @router.get("/setup/family")
@@ -315,14 +320,14 @@ def weather_save(request: Request, place: str = Form(""), units: str = Form("F")
                  parent: Member = Depends(require_parent), db: Session = Depends(get_db)):
     h = get_household(db)
     try:
-        label, lat, lon = place.rsplit("|", 2)
-        lat, lon = float(lat), float(lon)
+        label, lat, lon, zone = clock_zone.parse_place(place)
     except ValueError:
         return _weather(request, db, error="Pick your town from the list.", status_code=400)
     if not (-90 <= lat <= 90 and -180 <= lon <= 180) or not label.strip():
         return _weather(request, db, error="Pick your town from the list.", status_code=400)
     h.weather_place, h.weather_lat, h.weather_lon = label.strip()[:120], lat, lon
     h.weather_units = "C" if units == "C" else "F"
+    clock_zone.from_town(request.app.state.settings, h, zone)
     bump_version(db)
     db.commit()
     return redirect("/setup/done")

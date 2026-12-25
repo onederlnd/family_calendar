@@ -1,0 +1,76 @@
+{% extends "setup/_layout.html" %}
+{% block setup %}
+<section class="setup-card center wifi-card">
+  <div class="setup-hero" aria-hidden="true">📶</div>
+  <h1>Join Your Wi-Fi</h1>
+  {% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if picked or other %}
+    <form method="post" action="/setup/wifi" class="wifi-join">
+      {% if other %}
+        <label class="field big"><span>Network name</span>
+          <input type="text" name="ssid" maxlength="32" autocomplete="off" autocapitalize="none" data-caps="none" required autofocus></label>
+      {% else %}
+        <input type="hidden" name="ssid" value="{{ picked.ssid }}">
+        <p class="setup-lede">{{ picked.ssid }}</p>
+      {% endif %}
+      {% if other or picked.secure %}
+        <label class="field big"><span>Password</span>
+          <input type="text" name="password" maxlength="63" autocomplete="off" autocapitalize="none" data-caps="none" spellcheck="false"
+                 data-osk-enter="submit" {% if not other %}autofocus{% endif %}></label>
+        <p class="setup-note">Capital letters count. It's often on a sticker on the router.</p>
+      {% endif %}
+      {% if hotspot %}<p class="setup-note">When it works, this phone drops off {{ hotspot_ssid }} and the calendar's screen moves on.</p>{% endif %}
+      <div class="setup-actions">
+        <a class="btn ghost big" href="/setup/wifi">Back</a>
+        <button class="btn primary big" type="submit">Join</button>
+      </div>
+    </form>
+
+  {% elif hotspot %}
+    <p class="setup-lede">Finish on a phone:</p>
+    <ol class="wifi-phone-steps">
+      <li>On the phone, join the Wi-Fi <strong>{{ hotspot_ssid }}</strong>, password <strong class="wifi-code">{{ hotspot.password }}</strong>.</li>
+      <li>Open <strong>{{ hotspot_url }}</strong> in the phone's browser.</li>
+      <li>Pick your home Wi-Fi there and type its password.</li>
+    </ol>
+    <meta http-equiv="refresh" content="10">
+    <p class="setup-note">This screen moves on by itself once the calendar is on your Wi-Fi.</p>
+    {% if networks %}
+    <ul class="wifi-list" aria-label="Wi-Fi networks">
+      {% for n in networks %}{% include "setup/_wifi_network.html" %}{% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="/setup/wifi/hotspot" class="setup-actions single">
+      <input type="hidden" name="on" value="0">
+      <button class="btn ghost big" type="submit">Use This Screen Instead</button>
+    </form>
+
+  {% else %}
+    {% if connected %}
+      <p class="setup-lede">✅ Connected to <strong>{{ connected }}</strong>.</p>
+    {% else %}
+      <p class="setup-lede">The calendar uses the internet for your calendars and the weather. Pick your home network.</p>
+    {% endif %}
+    <ul class="wifi-list" aria-label="Wi-Fi networks">
+      {% for n in networks %}{% include "setup/_wifi_network.html" %}{% endfor %}
+      <li><a class="wifi-net" href="/setup/wifi?other=1"><span class="wifi-name">Other Network…</span></a></li>
+    </ul>
+    <div class="setup-actions">
+      <a class="btn ghost big" href="/setup/wifi">Look Again</a>
+      {% if connected %}
+        <a class="btn primary big" href="{{ next_url }}">Next</a>
+      {% else %}
+        <a class="btn ghost big" href="{{ next_url }}">Skip for Now</a>
+      {% endif %}
+    </div>
+    {% if not connected %}
+    <form method="post" action="/setup/wifi/hotspot" class="wifi-phone-offer">
+      <p class="setup-note">Can't type here?</p>
+      <button class="btn ghost big" type="submit">Set Up From a Phone</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

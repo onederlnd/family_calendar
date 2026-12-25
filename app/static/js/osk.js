@@ -32,7 +32,8 @@
     symbols: [
       ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
       ["&", ".", ",", "!", "?", "(", ")", "/", "@"],
-      ["#", "+", ":", ";", "\"", "é", "ñ", "ü", "back"],
+      ["#", "+", ":", ";", "\"", "$", "%", "*", "_", "back"],
+      ["=", "~", "^", "<", ">", "[", "]", "é", "ñ", "ü"],  // Wi-Fi passwords use all sorts
       ["letters", "space", "'", "-", "enter"],
     ],
   };
@@ -64,9 +65,11 @@
     }
   }
 
-  // Capital letter at the start of a name ("data-caps=words": after each space too).
+  // Capital letter at the start of a name ("data-caps=words": after each space too), but
+  // never on its own in passwords and the like (data-caps="none").
   function autoShift() {
     if (!target) return;
+    if (target.dataset.caps === "none") { shift = false; return; }
     const before = target.value.slice(0, target.selectionStart ?? target.value.length);
     shift = before === "" || (target.dataset.caps === "words" && /[\s-]$/.test(before));
   }

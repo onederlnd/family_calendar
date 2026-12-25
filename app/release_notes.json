@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.9.1",
+    "date": "2026-12-24",
+    "notes": [
+      "🕑 Pick your time zone in Parents → App → Wall Screen, or let your weather town set it.",
+      "📶 The wall device joins Wi-Fi right from its touchscreen, or from a phone.",
+      "⌨️ More symbols on the on-screen keyboard, handy for Wi-Fi passwords."
+    ]
+  },
+  {
     "version": "0.9.0",
     "date": "2026-12-21",
     "notes": [

@@ -368,7 +368,7 @@ class WeatherService:
         )
 
     def search(self, name: str) -> list[dict]:
-        """Places matching a name, for the parent portal: [{"label", "lat", "lon"}]."""
+        """Places matching a name, for the parent portal: [{"label", "lat", "lon", "tz"}]."""
         try:
             resp = self.http.get(GEOCODE_URL, params={"name": name, "count": 6, "language": "en", "format": "json"}, timeout=6)
             resp.raise_for_status()
@@ -379,5 +379,6 @@ class WeatherService:
         for r in results:
             parts = [r.get("name"), r.get("admin1"), r.get("country")]
             label = ", ".join(p for i, p in enumerate(parts) if p and p not in parts[:i])
-            places.append({"label": label[:120], "lat": float(r["latitude"]), "lon": float(r["longitude"])})
+            places.append({"label": label[:120].replace("|", "/"), "lat": float(r["latitude"]),
+                           "lon": float(r["longitude"]), "tz": r.get("timezone") or ""})
         return places

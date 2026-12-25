@@ -31,7 +31,7 @@ from app.lists import summary as lists_summary
 from app.migrate import upgrade_database
 from app.routes import (
     alarms, chores, events, google, homes, house, lists, money, pets, portal, profile, routines, school, setup, setup_more,
-    setup_steps, sitter, system, wall,
+    setup_steps, sitter, system, wall, wifi,
 )
 from app.school import SchoolRunner
 from app.services import ensure_household, get_household
@@ -57,18 +57,17 @@ def static_url(path: str) -> str:
     return f"/static/{path}?v={version}"
 
 
-def make_localtime_filter(tz_name: str):
-    """Jinja filter: a stored UTC time shown in the household timezone, e.g. "Dec 11, 3:05 PM"."""
+def make_localtime_filter(settings):
+    """Jinja filter: a stored UTC time shown in the household timezone, e.g. "Dec 11, 3:05 PM".
+    Reads the zone each time: a parent may change it (app/clock_zone.py)."""
     from zoneinfo import ZoneInfo
 
     from app.agenda import fmt_time
 
-    tz = ZoneInfo(tz_name)
-
     def localtime(value):
         if value is None:
             return ""
-        local = value.astimezone(tz)
+        local = value.astimezone(ZoneInfo(settings.timezone))
         return f"{local.strftime('%b')} {local.day}, {fmt_time(local)}"
 
     return localtime
@@ -103,7 +102,7 @@ def create_app(
         if settings.database_url.startswith("sqlite:///"):
             keep_private(Path(settings.database_url.removeprefix("sqlite:///")))
         with session_factory() as db:
-            ensure_household(db, settings)
+            settings.timezone = ensure_household(db, settings).timezone  # a parent may have changed it
             client_setup.apply_saved(settings, db)
         sync_runner.start()
         backup_runner.start()
@@ -148,7 +147,7 @@ def create_app(
             except UpdateError as e:
                 log.info("Overnight update didn't run: %s", e)
     templates = Jinja2Templates(directory=APP_DIR / "templates")
-    templates.env.filters["localtime"] = make_localtime_filter(settings.timezone)
+    templates.env.filters["localtime"] = make_localtime_filter(settings)
     templates.env.globals["static_url"] = static_url
     # When a wall page was made (ms since 1970): offline, the wall says "Showing 9:42 AM".
     templates.env.globals["rendered_ms"] = lambda: int(time.time() * 1000)
@@ -227,6 +226,7 @@ def create_app(
     app.include_router(setup.router)
     app.include_router(setup_more.router)
     app.include_router(setup_steps.router)
+    app.include_router(wifi.router)
     app.include_router(events.router)
     app.include_router(google.router)
     app.include_router(chores.router)
