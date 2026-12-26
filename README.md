@@ -207,6 +207,12 @@ Under **Parents → House**:
   computer, start it with `scripts/dev.sh --lan` and use `http://<computer's IP>:8000`.
   Changes made on a phone show up on the wall within about 20 seconds.
 
+## The phone app
+
+An iPhone and Android app in `phone/` that keeps its own copy, works away from home and syncs on
+your Wi-Fi. Connect one under **Parents → App → Phones**. [docs/phone-app.md](docs/phone-app.md)
+shows how to try it and how it works.
+
 ## A Windows PC with a wall tablet
 
 [docs/windows-setup.md](docs/windows-setup.md): run the app on a Windows PC, open it from
@@ -289,6 +295,9 @@ app/
   weather.py      weather from Open-Meteo, kept for 30 minutes
   homes.py        two-home schedules: which home a kid is at, the next handoff
   school.py       school days off: reading .ics links, the no-school words, refreshing
+  phones.py       connecting phones: codes, PINs, disconnecting
+  phone_snapshot.py  the copy of everything a phone keeps
+  phone_ops.py    changes phones send when they sync
   backup.py       database backups (nightly, before upgrades, on demand)
   updater.py      updating from GitHub (Parents → App → Updates)
   google/         Google sign-in, Calendar API client, sync engine, background runner
@@ -303,6 +312,7 @@ app/
   migrate.py      runs migrations on startup
   templates/      HTML pages (Jinja)
   static/         CSS, JavaScript and the Nunito font (SIL Open Font License, see fonts/)
+phone/            the iPhone and Android app (Expo, see docs/phone-app.md)
 migrations/       Alembic database migrations
 scripts/dev.sh    local development server
 deploy/pi/        Raspberry Pi: install and update scripts, service, full-screen browser

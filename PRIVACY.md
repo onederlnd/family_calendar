@@ -40,7 +40,8 @@ purpose, and does not use it to train AI or machine-learning models.
 
 ## Where the data is stored
 
-- Everything stays on the device running the app, in a local database.
+- Everything stays on the device running the app, in a local database, and on any phones a
+  parent connects to it. Phones copy events directly over the home Wi-Fi, never through a server.
 - Google sign-in tokens are stored encrypted, with a key kept only on that device.
 - Only events from about 90 days ago to about a year ahead are kept.
 - The app has no analytics, tracking or third-party services. Its only network
@@ -49,7 +50,8 @@ purpose, and does not use it to train AI or machine-learning models.
 ## Sharing
 
 Google data is **never sold, shared with, or transferred to anyone**. It does not leave
-the device running the app except to communicate with Google itself.
+the device running the app except to communicate with Google itself, and to sync events to the
+phones a parent connects.
 
 Family Calendar's use and transfer of information received from Google APIs adheres to the
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
@@ -62,6 +64,8 @@ including the Limited Use requirements.
   from the device and asks Google to revoke the app's access. Your events stay in Google.
 - **In Google:** you can remove the app's access at any time at
   <https://myaccount.google.com/permissions>.
+- **On a phone:** disconnecting it, on the phone or under **Parents → App → Phones**, erases its
+  copy. From the touch screen, that happens the next time the phone's app opens on the home Wi-Fi.
 - Deleting the app's `data` folder removes all of its stored data.
 
 ## Changes

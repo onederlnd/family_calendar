@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Family Calendar",
+    "slug": "family-calendar",
+    "scheme": "familycalendar",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#fbf7f0",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Family Calendar syncs with the touch screen on your home Wi-Fi.",
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+      }
+    },
+    "android": {
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#2f6f5e",
+        "foregroundImage": "./assets/icon-foreground.png"
+      }
+    },
+    "plugins": [
+      "expo-font",
+      "expo-secure-store",
+      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 160, "backgroundColor": "#fbf7f0" }],
+      ["expo-camera", {
+        "cameraPermission": "Family Calendar uses the camera to scan the code on your touch screen.",
+        "recordAudioAndroid": false,
+        "microphonePermission": false
+      }],
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+    ]
+  }
+}

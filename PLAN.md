@@ -196,3 +196,6 @@ Two layouts from one app:
   members, and morning/bedtime routines (per person, unpaid, reset daily).
 - **Updates from the parent portal**: Parents → Updates checks GitHub and installs the
   newest version (fast-forward only), then the Pi restarts the app.
+- **A phone app** (2026-12-26): the touch screen keeps the main copy and phones sync with it only
+  on the home Wi-Fi, with no server in between. The PIN is only for switching people, and the
+  newest edit wins. App stores come after the family has used it a while.
