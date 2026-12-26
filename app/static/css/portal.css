@@ -4,10 +4,12 @@
 /* ---------- Parent portal (wall and phone) ---------- */
 
 body.portal { min-height: 100%; }
+/* One side margin for every Parents page and its top bar, so their edges line up. */
+:root { --page-gutter: 1.25rem; }
 
 .portal-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  padding: 0.75rem 1.25rem;
+  padding: 0.75rem var(--page-gutter);
   background: var(--surface);
   box-shadow: var(--soft-shadow);
   position: sticky; top: 0; z-index: 1;
@@ -16,8 +18,8 @@ body.portal { min-height: 100%; }
 .portal-who { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; }
 .portal-who form { margin: 0 0 0 0.5rem; }
 
-.portal-main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
-.portal-main.narrow { max-width: 30rem; }
+.portal-main { padding: 1.5rem var(--page-gutter) 3rem; }
+.portal-main.narrow { max-width: 30rem; margin: 0 auto; }  /* the passcode pad, on its own */
 .portal-main.center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
 .portal-main h1 { margin: 0.5rem 0; font-size: 1.8rem; }
 .lede { color: var(--muted); margin: 0 0 1rem; }

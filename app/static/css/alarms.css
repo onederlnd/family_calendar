@@ -56,6 +56,7 @@
 /* The alarm form (a pop-up on the wall, a page elsewhere) */
 dialog.alarm-form-pop { width: min(68rem, calc(100vw - 2rem)); padding-bottom: 0; }
 .alarm-sheet, .alarm-page { position: relative; margin: 0 auto; max-width: 68rem; }
+.portal-main > .alarm-sheet, .portal-main > .alarm-page { max-width: none; width: auto; }  /* as a page: the same side margin as every Parents page */
 .alarm-sheet.pop-card { padding-bottom: 0; }
 .al-edit { display: grid; grid-template-columns: 19rem 1fr; gap: 1.4rem; align-items: start; }
 .al-wheel { background: #f8f4ed; border-radius: 22px; padding: 1rem; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; }

@@ -295,8 +295,8 @@ details.more summary { cursor: pointer; color: var(--accent); font-weight: 600; 
   }
   .nav-btn { flex: 1; min-width: 0; min-height: 52px; padding: 0 0.4rem; font-size: 0.9rem; white-space: nowrap; }
 
-  .portal-main { padding: 1rem 0.75rem 2.5rem; }
-  .portal-bar { padding-left: 0.75rem; padding-right: 0.75rem; }
+  :root { --page-gutter: 0.75rem; }
+  .portal-main { padding-top: 1rem; padding-bottom: 2.5rem; }
   .portal-main h1 { font-size: 1.5rem; }
   .card { padding: 1rem; }
   .field-row { flex-direction: column; }
