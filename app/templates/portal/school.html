@@ -91,7 +91,7 @@
         {% set iso = d.isoformat() %}
         {% if d.month != m.month %}<span class="copy-blank"></span>
         {% elif d.weekday() >= 5 %}<span class="off-day is-weekend">{{ d.day }}</span>
-        {% elif iso in c.feed %}<span class="off-day is-feed" title="{{ c.feed[iso] }}">{{ d.day }}</span>
+        {% elif iso in c.feed and iso not in c.skipped %}<span class="off-day is-feed" title="{{ c.feed[iso] }}">{{ d.day }}</span>
         {% elif t != "all" and iso in c.picked["all"] %}<span class="off-day is-all" title="Off for everyone">{{ d.day }}</span>
         {% elif (cal.first_day and d < cal.first_day) or (cal.last_day and d > cal.last_day) %}<span class="off-day is-summer" title="Summer">{{ d.day }}</span>
         {% else %}
@@ -110,6 +110,22 @@
       <span><i class="lg-summer"></i>Summer</span>
       <span>Tap a day to add or remove it</span>
     </div>
+    {% if cal.url and c.runs %}
+    <div class="feed-review">
+      <h3 class="school-k">Found on the School Calendar</h3>
+      <p class="feed-review-hint">Untick any that aren't really a day off.</p>
+      <ul class="feed-list">
+        {% for r in c.runs %}
+        <li><label class="feed-row{% if not r.kept %} is-skipped{% endif %}">
+          <input type="hidden" name="feed_shown" value="{{ r.value }}">
+          <input type="checkbox" name="feed_keep" value="{{ r.value }}" {% if r.kept %}checked{% endif %}>
+          <span class="feed-when">{{ r.first.strftime("%a %b") }} {{ r.first.day }}{% if r.last != r.first %} – {{ r.last.strftime("%a %b") }} {{ r.last.day }}{% endif %}</span>
+          <span class="feed-why">{{ r.reason }}</span>
+        </label></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
   </div>
 
   <div class="save-bar">

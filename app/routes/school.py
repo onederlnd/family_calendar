@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.deps import get_db, redirect, render, require_parent
-from app.models import Member, SchoolCalendar, SchoolPickedOff
+from app.models import Member, SchoolCalendar, SchoolPickedOff, SchoolSkippedDay
 from app.school import refresh
 from app.routes.events import _months
 from app.services import active_members, bump_version, get_household
@@ -31,6 +31,56 @@ NOTICES = {
 }
 
 
+def _runs(cal: SchoolCalendar, today: date) -> list[dict]:
+    """The days off the school's calendar found from today on, for a parent to check: one row
+    per break ("Dec 21 – Jan 1 · Winter break"), weekends in between joining a run."""
+    skipped = {d.day for d in cal.skipped}
+    runs: list[dict] = []
+    for o in cal.days_off:
+        if o.day < today:
+            continue
+        last = runs[-1] if runs else None
+        gap = (o.day - last["last"]).days if last else None
+        if last and last["reason"] == o.reason and (gap == 1 or (gap <= 3 and o.day.weekday() == 0)):
+            last["last"] = o.day
+            last["days"].append(o.day)
+        else:
+            runs.append({"first": o.day, "last": o.day, "reason": o.reason, "days": [o.day]})
+    for r in runs:
+        r["value"] = f"{r['first'].isoformat()}..{r['last'].isoformat()}"
+        r["kept"] = not any(d in skipped for d in r["days"])
+    return runs
+
+
+def _range(value: str) -> tuple[date, date] | None:
+    first, _, last = (value or "").partition("..")
+    a, b = _day(first), _day(last or first)
+    return (a, b) if isinstance(a, date) and isinstance(b, date) and a <= b else None
+
+
+def _apply_review(cal: SchoolCalendar, form) -> None:
+    """The ticks on the list of days the school calendar found: an unticked row's days are
+    skipped (there's school), a ticked one's are used. Rows not on the page stay as they were."""
+    feed = {o.day for o in cal.days_off}
+    shown = [r for r in (_range(v) for v in form.getlist("feed_shown")) if r]
+    kept = [r for r in (_range(v) for v in form.getlist("feed_keep")) if r]
+    if not shown:
+        return
+
+    def inside(d: date, ranges) -> bool:
+        return any(a <= d <= b for a, b in ranges)
+
+    skipped = {s.day for s in cal.skipped}
+    for d in feed:
+        if inside(d, shown):
+            if inside(d, kept):
+                skipped.discard(d)
+            else:
+                skipped.add(d)
+    if skipped != {s.day for s in cal.skipped}:
+        cal.skipped = [SchoolSkippedDay(day=d) for d in sorted(skipped)]
+
+
 def _now(db: Session) -> datetime:
     return datetime.now(ZoneInfo(get_household(db).timezone))
 
@@ -48,6 +98,8 @@ def _page(request, db, parent, *, values=None, errors=None, notice=None, status_
             picked.setdefault(str(p.member_id) if p.member_id else "all", set()).add(p.day.isoformat())
         calendars.append({"cal": cal, "days": days, "later": later, "ids": [str(m.id) for m in cal.members],
                           "feed": {o.day.isoformat(): o.reason for o in cal.days_off},
+                          "skipped": {d.day.isoformat() for d in cal.skipped},
+                          "runs": _runs(cal, today),
                           "picked": picked,
                           "found": sum(1 for o in cal.days_off if o.day >= today)})
     pick_from = today.replace(day=1)
@@ -140,11 +192,12 @@ def _load(request: Request, db: Session, cal: SchoolCalendar) -> bool:
 
 def _relink(request: Request, db: Session, cal: SchoolCalendar, url: str) -> bool:
     """Saving reads the link again (new, changed, or the same one: the school may have added
-    days, or it didn't load before). A new or cleared link drops the days the old one brought;
-    days tapped by hand stay. Returns False when the link didn't load."""
+    days, or it didn't load before). A new or cleared link drops the days the old one brought,
+    and the ones unticked from it; days tapped by hand stay. Returns False when the link didn't load."""
     if url != cal.url:
         cal.url = url
         cal.days_off = []
+        cal.skipped = []
         cal.failed = False
         cal.fetched_at = None
     return _load(request, db, cal) if url else True
@@ -206,6 +259,7 @@ async def school_settings(request: Request, cal_id: int, parent: Member = Depend
     if errors:
         return _page(request, db, parent, errors=errors, status_code=400)
     _apply_year_and_hours(cal, values)
+    _apply_review(cal, form)
     loaded = _relink(request, db, cal, url)
     bump_version(db)
     db.commit()
@@ -250,6 +304,7 @@ async def school_save(request: Request, cal_id: int, parent: Member = Depends(re
                     keep.append(SchoolPickedOff(day=d, member_id=member_id, reason=reasons.get((member_id, d), "")))
         cal.picked_off = keep
 
+    _apply_review(cal, form)
     loaded = _relink(request, db, cal, url)
     bump_version(db)
     db.commit()

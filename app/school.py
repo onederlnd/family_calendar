@@ -24,19 +24,44 @@ from app.timeutil import utcnow
 log = logging.getLogger(__name__)
 
 # Words in an event's name that mean the kids are off. Matched as whole words, any case.
-NO_SCHOOL_WORDS = [
-    "no school", "holiday", "holidays", "break", "recess", "closed", "closure",
+# These say so plainly, whatever else the name says.
+CLOSED_WORDS = [
+    "no school", "no classes", "school closed", "schools closed", "closed", "closure",
     "teacher work day", "teacher workday", "teacher work days", "professional development",
-    "pd day", "in-service", "inservice", "staff development", "snow day", "conference", "conferences",
+    "pd day", "in-service", "inservice", "staff development", "snow day",
+]
+# These usually mean a day off, but not when the name is about something happening that day
+# ("Holiday concert", "Thanksgiving feast", "Winter break begins after school").
+OFF_WORDS = [
+    "holiday", "holidays", "break", "recess", "conference", "conferences",
     # Holidays schools close for, whose names don't say "holiday"
     "labor day", "martin luther king", "memorial day", "presidents day", "president's day",
     "presidents' day", "thanksgiving", "good friday", "veterans day", "juneteenth", "independence day",
     "new year's day", "christmas", "mlk", "columbus day", "indigenous peoples", "indigenous peoples'",
 ]
+# Things that happen at school, so a name with one of these isn't a day off unless it also
+# says so plainly (CLOSED_WORDS).
+EVENT_WORDS = [
+    "concert", "party", "parties", "program", "programs", "assembly", "performance", "show",
+    "sing", "sing-along", "singalong", "choir", "band", "recital", "play", "musical",
+    "celebration", "feast", "lunch", "luncheon", "breakfast", "dinner", "potluck", "social",
+    "parade", "dance", "fair", "festival", "carnival", "market", "bazaar", "shop", "store",
+    "sale", "fundraiser", "drive", "spirit", "dress", "sweater", "pajama", "pajamas", "pj",
+    "movie", "bingo", "game", "games", "tournament", "contest", "meeting", "rehearsal",
+    "auditions", "club", "practice", "workshop", "field trip", "night", "evening", "begins after school",
+    "starts after school", "after school",
+]
 # School days that a calendar marks, never days off, whatever else their names say.
-SCHOOL_DAY_WORDS = ["first day of school", "last day of school", "half day", "early release"]
-_WORDS = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in NO_SCHOOL_WORDS) + r")\b", re.IGNORECASE)
-_SCHOOL_DAY = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in SCHOOL_DAY_WORDS) + r")\b", re.IGNORECASE)
+SCHOOL_DAY_WORDS = ["first day of school", "last day of school", "half day", "early release",
+                    "early dismissal", "minimum day", "noon dismissal"]
+NO_SCHOOL_WORDS = CLOSED_WORDS + OFF_WORDS  # every word that can mean a day off
+
+
+def _words(words: list[str]) -> re.Pattern:
+    return re.compile(r"\b(?:" + "|".join(re.escape(w) for w in words) + r")\b", re.IGNORECASE)
+
+
+_CLOSED, _OFF, _EVENT, _SCHOOL_DAY = (_words(w) for w in (CLOSED_WORDS, OFF_WORDS, EVENT_WORDS, SCHOOL_DAY_WORDS))
 
 KEEP_BEFORE_DAYS = 7  # days off kept from the past week
 KEEP_AHEAD_DAYS = 400  # and up to about a school year ahead
@@ -47,7 +72,14 @@ MAX_BYTES = 5_000_000
 
 
 def means_no_school(summary: str) -> bool:
-    return bool(_WORDS.search(summary or "")) and not _SCHOOL_DAY.search(summary or "")
+    """Whether an event's name means the kids are off that day (a parent can still untick a
+    day the school calendar got wrong, on the School page)."""
+    summary = summary or ""
+    if _SCHOOL_DAY.search(summary):
+        return False
+    if _CLOSED.search(summary):
+        return True
+    return bool(_OFF.search(summary)) and not _EVENT.search(summary)
 
 
 # ---------- Reading .ics ----------
@@ -201,8 +233,9 @@ def days_off_between(db: Session, first: date, last: date) -> dict[int, dict[dat
     out: dict[int, dict[date, str]] = {}
     for cal in db.scalars(select(SchoolCalendar)):
         ids = [m.id for m in cal.members]
+        skipped = {s.day for s in cal.skipped}  # a parent said there's school after all
         for o in cal.days_off:
-            if first <= o.day <= last:
+            if first <= o.day <= last and o.day not in skipped:
                 for mid in ids:
                     out.setdefault(mid, {}).setdefault(o.day, o.reason)
         for p in cal.picked_off:

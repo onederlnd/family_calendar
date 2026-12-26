@@ -247,3 +247,59 @@ def test_adding_a_school_whose_link_wont_load_says_so(settings):
                                                        "member_ids": ["2"]}, follow_redirects=False)
         assert resp.headers["location"] == "/portal/school?notice=added_unread"
         assert "its calendar didn&#39;t load" in client.get(resp.headers["location"]).text
+
+
+def test_event_names_that_arent_days_off():
+    from app.school import means_no_school
+
+    for no in ["Holiday Concert", "Holiday Party", "Holiday Shop", "Holiday Program 6pm", "Thanksgiving Feast",
+               "Veterans Day Assembly", "Winter Break Begins After School", "Conference Night",
+               "Early dismissal - winter break", "Christmas Sing-Along", "Family Movie Night"]:
+        assert not means_no_school(no), no
+    for yes in ["Christmas Break", "Christmas Day", "Thanksgiving Break", "No School - Holiday",
+                "School Closed - Holiday Party Canceled", "Snow day", "Parent-teacher conferences"]:
+        assert means_no_school(yes), yes
+
+
+def test_a_parent_unticks_a_day_the_school_calendar_got_wrong(settings):
+    from tests.test_homes_school import add_school, ics
+
+    base = next_monday()
+    d = lambda n: base + timedelta(days=n)  # noqa: E731
+    skipped = lambda: rows(settings, "SELECT day FROM school_skipped_day ORDER BY day")  # noqa: E731
+    conf = f"{d(2).isoformat()}..{d(2).isoformat()}"
+    work = f"{d(4).isoformat()}..{d(4).isoformat()}"
+    brk = f"{d(7).isoformat()}..{d(18).isoformat()}"  # the weekend in between joins it
+    with school_client(settings, FakeSchool(ics(base))) as client:
+        setup(client)
+        add_school(client)
+        page = client.get("/portal/school").text
+        assert "Found on the School Calendar" in page
+        assert page.count('name="feed_keep"') == 3 and f'value="{brk}" checked' in page
+        assert board(settings, at(d(2)))["Sam"]["school"] == "No School Today 🎉"
+
+        # The conference morning isn't a day off at this school: untick it.
+        link = {"use_link": "1", "url": "webcal://school.example/cal.ics"}
+        everything = {"feed_shown": [conf, work, brk]}
+        assert _save(client, **link, **everything, feed_keep=[work, brk]).status_code == 303
+        assert skipped() == [(d(2).isoformat(),)]
+        assert board(settings, at(d(2)))["Sam"]["school"] != "No School Today 🎉"
+        assert board(settings, at(d(4)))["Sam"]["school"] == "No School Today 🎉"
+        page = client.get("/portal/school").text
+        assert f'value="{conf}" >' in page or f'value="{conf}">' in page  # shown unticked
+
+        # Reading the calendar again keeps the untick.
+        client.post("/portal/school/1/refresh")
+        assert skipped() == [(d(2).isoformat(),)]
+
+        # A save without the list changes nothing; ticking it again does.
+        _save(client, **link)
+        assert skipped() == [(d(2).isoformat(),)]
+        _save(client, **link, **everything, feed_keep=[conf, work, brk])
+        assert skipped() == []
+        assert board(settings, at(d(2)))["Sam"]["school"] == "No School Today 🎉"
+
+        # A different link is a different calendar: its days start ticked.
+        _save(client, **link, **everything, feed_keep=[work, brk])
+        _save(client, use_link="1", url="webcal://school.example/other.ics")
+        assert skipped() == []

@@ -724,6 +724,10 @@ class SchoolCalendar(Base):
     picked_off: Mapped[list["SchoolPickedOff"]] = relationship(
         cascade="all, delete-orphan", order_by=lambda: SchoolPickedOff.day, passive_deletes=True
     )
+    # Days the calendar link marks off that a parent unticked (school is on after all).
+    skipped: Mapped[list["SchoolSkippedDay"]] = relationship(
+        cascade="all, delete-orphan", order_by=lambda: SchoolSkippedDay.day, passive_deletes=True
+    )
 
 
 class SchoolPickedOff(Base):
@@ -746,6 +750,16 @@ class SchoolDayOff(Base):
     calendar_id: Mapped[int] = mapped_column(ForeignKey("school_calendar.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     reason: Mapped[str] = mapped_column(String(120), default="")
+
+
+class SchoolSkippedDay(Base):
+    """A day the school's calendar marks off that a parent unticked: there's school after all.
+    Kept by day, so it stays unticked when the calendar is read again."""
+
+    __tablename__ = "school_skipped_day"
+
+    calendar_id: Mapped[int] = mapped_column(ForeignKey("school_calendar.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
 
 
 alarm_member = Table(
