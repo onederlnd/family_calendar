@@ -26,6 +26,7 @@ COLORS: list[tuple[str, str]] = [
     ("#a16207", "Gold"),
     ("#0e7490", "Teal"),
     ("#4b5563", "Gray"),
+    
 ]
 COLOR_VALUES = {hex_ for hex_, _ in COLORS}
 
