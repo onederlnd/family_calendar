@@ -25,6 +25,7 @@ from app.backup import (
 from app import clock_zone, feedback
 from app.deps import get_db, is_wall, redirect, render, require_parent
 from app.models import Member
+from app.phones import connected
 from app.services import bump_version, get_household
 from app.updater import UpdateError
 from app.weather import WeatherError
@@ -102,7 +103,7 @@ def _app_page(request: Request, parent: Member, db: Session, notice=None, screen
         screen_errors=screen_errors or {}, privacy_url=PRIVACY_URL,
         wifi_page=bool(request.app.state.settings.wifi_setup), zones=clock_zone.grouped(),
         feedback_to=feedback.feedback_email(settings), feedback_faces=feedback.FACES,
-        on_wall=is_wall(request),
+        on_wall=is_wall(request), phone_count=sum(1 for p in connected(db) if p.revoked_at is None),
     ), status_code)
 
 

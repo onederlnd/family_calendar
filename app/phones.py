@@ -1,0 +1,188 @@
+"""Phones: connecting the phone app to this calendar, PINs, and disconnecting a lost phone.
+
+A parent picks whose phone it is on the touch screen, which shows a QR code. The phone scans
+it (or someone types the number under it) while on the home Wi-Fi, and gets a token of its own.
+From then on it keeps a copy of the calendar and swaps changes with this one whenever it can
+reach it: see app/phone_snapshot.py (what it's sent) and app/phone_ops.py (what it sends).
+
+Nothing goes through a server outside the house.
+"""
+
+import io
+import re
+import secrets
+import socket
+import uuid
+from datetime import timedelta
+from urllib.parse import urlencode
+
+import segno
+from markupsafe import Markup
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
+
+from app.models import Household, Member, PairCode, Phone, PhoneOp
+from app.security import PasscodeError, hash_token, validate_passcode
+from app.timeutil import utcnow
+
+CODE_LIFE = timedelta(minutes=5)
+MAX_WRONG_NUMBERS = 10  # numbers typed that match nothing before every code on show stops working
+KEEP_REVOKED = timedelta(days=365)  # how long a disconnected phone is still told to erase itself
+KEEP_OPS = timedelta(days=180)
+PIN_RE = re.compile(r"^\d{4}$")
+
+
+class PairError(ValueError):
+    """Why a phone couldn't be connected, in words for the person holding it."""
+
+
+# ---------- Codes on the touch screen ----------
+
+
+def new_code(db: Session, member: Member) -> PairCode:
+    """A fresh code for one person's phone. Any code already on show stops working. Caller commits."""
+    db.execute(delete(PairCode))
+    code = PairCode(secret=secrets.token_urlsafe(24), number=f"{secrets.randbelow(1_000_000):06d}",
+                    member_id=member.id, expires_at=utcnow() + CODE_LIFE)
+    db.add(code)
+    return code
+
+
+def code_state(code: PairCode | None) -> str:
+    """ "waiting", "found" (a phone scanned it), "done" or "expired"."""
+    if code is None:
+        return "expired"
+    if code.used_at is not None:
+        return "done"
+    if code.expires_at <= utcnow() or code.wrong_tries >= MAX_WRONG_NUMBERS or not code.member.active:
+        return "expired"
+    return "found" if code.found else "waiting"
+
+
+def find_code(db: Session, secret: str = "", number: str = "") -> PairCode:
+    """The code a phone scanned or typed. Wrong numbers are counted, so a six-digit number can't
+    be guessed in the five minutes it's on show. Commits the count."""
+    if secret:
+        code = db.scalar(select(PairCode).where(PairCode.secret == secret))
+    else:
+        number = re.sub(r"\D", "", number)
+        code = db.scalar(select(PairCode).where(PairCode.number == number, PairCode.used_at.is_(None)))
+        if code is None:
+            db.execute(update(PairCode).values(wrong_tries=PairCode.wrong_tries + 1))
+            db.commit()
+            raise PairError("That number doesn't match the one on the touch screen.")
+    if code_state(code) not in ("waiting", "found"):
+        raise PairError("That code ran out. Get a new one on the touch screen.")
+    return code
+
+
+def use_code(db: Session, code: PairCode) -> None:
+    """Mark a code used; only one phone can, even if two try at once. Caller commits."""
+    done = db.execute(update(PairCode).where(PairCode.id == code.id, PairCode.used_at.is_(None))
+                      .values(used_at=utcnow()))
+    if done.rowcount != 1:
+        raise PairError("That code was already used. Get a new one on the touch screen.")
+
+
+def lan_address() -> str | None:
+    """This computer's address on the home network, like 192.168.1.20. Asks which address would
+    be used to reach another computer; nothing is actually sent."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))
+            address = s.getsockname()[0]
+        except OSError:
+            return None
+    return None if address.startswith(("127.", "0.")) else address
+
+
+def addresses(port: int) -> list[str]:
+    """Where phones can reach this calendar at home. The name comes second: it keeps working if
+    the router gives this computer a new address, but some phones can't look it up."""
+    out = []
+    ip = lan_address()
+    if ip:
+        out.append(f"http://{ip}:{port}")
+    name = socket.gethostname().split(".")[0].lower()
+    if name and name != "localhost":
+        out.append(f"http://{name}.local:{port}")
+    return out
+
+
+def qr_svg(code: PairCode, urls: list[str]) -> Markup:
+    link = "familycalendar://connect?" + urlencode([("k", code.secret)] + [("u", u) for u in urls])
+    out = io.BytesIO()
+    segno.make(link, error="l").save(out, kind="svg", scale=1, border=2, dark="#3a3329", light="#ffffff",
+                                     xmldecl=False, svgns=True, omitsize=True, svgclass="qr",
+                                     title="QR code to connect a phone")
+    return Markup(out.getvalue().decode())  # generated by segno, not user HTML
+
+
+# ---------- PINs ----------
+
+
+def validate_pin(pin: str) -> str:
+    """A kid's PIN: four digits that aren't the first ones anybody would try."""
+    pin = pin.strip()
+    if not PIN_RE.fullmatch(pin):
+        raise PasscodeError("PINs are 4 digits.")
+    return validate_passcode(pin)
+
+
+def clear_pin(member: Member) -> None:
+    member.passcode_hash = None
+    member.failed_attempts = 0
+    member.locked_until = None
+
+
+# ---------- Connected phones ----------
+
+
+def calendar_uid(household: Household) -> str:
+    """This calendar's own id (see Household.phone_uid). Caller commits."""
+    if not household.phone_uid:
+        household.phone_uid = str(uuid.uuid4())
+    return household.phone_uid
+
+
+def connect(db: Session, member: Member, device: str) -> tuple[Phone, str]:
+    """A new connected phone, and the token only it will know. Caller commits."""
+    token = secrets.token_urlsafe(32)
+    phone = Phone(token_hash=hash_token(token), member_id=member.id, using_id=member.id,
+                  device=" ".join(device.split())[:40])
+    db.add(phone)
+    return phone, token
+
+
+def phone_for(db: Session, token: str) -> Phone | None:
+    return db.scalar(select(Phone).where(Phone.token_hash == hash_token(token))) if token else None
+
+
+def connected(db: Session) -> list[Phone]:
+    """Phones for the Phones page, by family order. Disconnected ones stay listed until they've
+    erased their copy, so a parent can see it hasn't happened yet."""
+    phones = db.scalars(select(Phone)).all()
+    return sorted(phones, key=lambda p: (p.revoked_at is not None, p.member.sort_order, p.member_id, p.id))
+
+
+def disconnect(phone: Phone) -> None:
+    """Stop trusting a phone. It's told to erase its copy next time it asks. Caller commits."""
+    if phone.revoked_at is None:
+        phone.revoked_at = utcnow()
+
+
+def disconnect_member(db: Session, member: Member) -> None:
+    """Someone was removed from the family: so are their phones. A phone of someone else's that
+    they were using asks who's using it. Caller commits."""
+    for phone in db.scalars(select(Phone)):
+        if phone.member_id == member.id:
+            disconnect(phone)
+        elif phone.using_id == member.id:
+            phone.using_id = None
+
+
+def tidy(db: Session) -> None:
+    """Forget what no phone will ask about again. Caller commits."""
+    now = utcnow()
+    db.execute(delete(PhoneOp).where(PhoneOp.created_at < now - KEEP_OPS))
+    db.execute(delete(Phone).where(Phone.revoked_at < now - KEEP_REVOKED))

@@ -190,3 +190,27 @@ dialog.ev-pop .qe-sheet { width: 100%; box-shadow: none; padding: 0; border-radi
 .fb-qr[hidden], .fb-form .btn[hidden] { display: none; }
 .fb-qr-code svg { width: 9rem; height: 9rem; display: block; }
 .fb-qr p { margin: 0; font-weight: 700; }
+
+/* ---------- Parents -> App -> Phones ---------- */
+.phone-off { opacity: 0.65; }
+.phone-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.9rem; }
+.phone-who button {
+  display: grid; justify-items: center; gap: 0.4rem; padding: 1.4rem 0.6rem;
+  background: var(--surface); border: 3px solid transparent; border-radius: var(--radius); box-shadow: var(--soft-shadow);
+  font: inherit; font-size: 1.25rem; font-weight: 800; color: var(--ink); cursor: pointer; touch-action: manipulation;
+}
+.phone-who button:active { border-color: var(--accent); }
+.phone-who button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.phone-who small { font-size: 0.9rem; font-weight: 700; color: var(--muted); }
+.phone-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 1.6rem; align-items: center; }
+.phone-qr { width: 100%; max-width: 20rem; margin: 0 auto; padding: 0.5rem; background: #fff; border: 3px solid var(--line); border-radius: 20px; }
+.phone-qr svg { display: block; width: 100%; height: auto; }
+.phone-pair ol { margin: 0 0 1rem; padding-inline-start: 1.6rem; font-size: 1.2rem; font-weight: 600; }
+.phone-pair li { margin-bottom: 0.5rem; }
+.phone-typed { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 1rem; align-items: baseline; margin: 0.4rem 0 0.8rem; }
+.phone-typed dt { color: var(--muted); font-weight: 700; }
+.phone-typed dd { margin: 0; font-weight: 800; font-size: 1.15rem; overflow-wrap: anywhere; }
+.phone-typed .phone-number { font-size: 1.8rem; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.phone-big { display: grid; justify-items: center; gap: 0.6rem; padding: 2rem 1rem; text-align: center; }
+.phone-big h2 { font-size: 1.7rem; margin: 0; }
+.phone-big p { margin: 0; }

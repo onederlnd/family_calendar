@@ -73,10 +73,11 @@ def _read_only(event: Event | None) -> bool:
 
 
 def _mark_changed(event: Event) -> None:
-    """A change made here: send it to Google on the next sync."""
+    """A change made here: note when (phones ask, see app/phone_ops.py), and send it to Google
+    on the next sync if it's on a Google calendar."""
+    event.edited_at = utcnow()
     if event.calendar_id:
         event.needs_push = True
-        event.edited_at = utcnow()
 
 
 def _after_change(request: Request, event_calendar_id: int | None) -> None:
@@ -373,27 +374,11 @@ def _shift(event: Event, one, fields: dict) -> dict:
     return fields
 
 
-@router.post("/events/{event_id}")
-async def event_update(request: Request, event_id: int, db: Session = Depends(get_db)):
-    event = _event_or_404(db, event_id)
-    raw = await _raw_form(request)
-    next_url = safe_next(raw.get("next"))
-    tz = _tz(db)
-    one = occurrence_of(event, raw.get("occ"), tz)
-    if _read_only(event):
-        values = form_values_for(one or event, tz)
-        values["calendar_id"] = str(event.calendar_id)
-        return _form_page(request, db, event, values, {}, next_url, status_code=403, occ=one.occ if one else None)
-    members = active_members(db)
-    values, errors, fields = parse_event_form(raw, tz, members, current_rule=event.rrule)
-    moving = "calendar_id" in raw and not event.recurring_google_id
-    target = _chosen_calendar(db, raw.get("calendar_id")) if moving else event.calendar
-    values["calendar_id"] = str(target.id) if target else ""
-    if errors:
-        return _form_page(request, db, event, values, errors, next_url, status_code=400, occ=one.occ if one else None)
-
-    chosen = [m for m in members if m.id in values["member_ids"]]
-    scope = raw.get("scope", "all")
+def apply_update(db: Session, event: Event, one, scope: str, fields: dict, chosen: list,
+                 target: GoogleCalendar | None, moving: bool, tz: ZoneInfo) -> list[int | None]:
+    """Save checked changes to an event, or to one or more times of a repeating one. Used by the
+    edit form and by phones syncing (app/phone_ops.py). Returns the ids of the Google calendars
+    that need a sync. Caller commits."""
     synced = [event.calendar_id]
     if one is not None and scope == "following" and one.occ == key_for(event.starts_at or event.start_date):
         scope = "all"  # from the first time on is all of them
@@ -418,6 +403,30 @@ async def event_update(request: Request, event_id: int, db: Session = Depends(ge
         event.members = inactive + chosen
         if moving:
             synced += _move(db, event, target)
+    return synced
+
+
+@router.post("/events/{event_id}")
+async def event_update(request: Request, event_id: int, db: Session = Depends(get_db)):
+    event = _event_or_404(db, event_id)
+    raw = await _raw_form(request)
+    next_url = safe_next(raw.get("next"))
+    tz = _tz(db)
+    one = occurrence_of(event, raw.get("occ"), tz)
+    if _read_only(event):
+        values = form_values_for(one or event, tz)
+        values["calendar_id"] = str(event.calendar_id)
+        return _form_page(request, db, event, values, {}, next_url, status_code=403, occ=one.occ if one else None)
+    members = active_members(db)
+    values, errors, fields = parse_event_form(raw, tz, members, current_rule=event.rrule)
+    moving = "calendar_id" in raw and not event.recurring_google_id
+    target = _chosen_calendar(db, raw.get("calendar_id")) if moving else event.calendar
+    values["calendar_id"] = str(target.id) if target else ""
+    if errors:
+        return _form_page(request, db, event, values, errors, next_url, status_code=400, occ=one.occ if one else None)
+
+    chosen = [m for m in members if m.id in values["member_ids"]]
+    synced = apply_update(db, event, one, raw.get("scope", "all"), fields, chosen, target, moving, tz)
     bump_version(db)
     db.commit()
     for cal_id in set(c for c in synced if c):
@@ -425,17 +434,8 @@ async def event_update(request: Request, event_id: int, db: Session = Depends(ge
     return redirect(next_url)
 
 
-@router.post("/events/{event_id}/delete")
-async def event_delete(request: Request, event_id: int, db: Session = Depends(get_db)):
-    event = _event_or_404(db, event_id)
-    raw = await _raw_form(request)
-    next_url = safe_next(raw.get("next"))
-    if _read_only(event):
-        return redirect(next_url)
-    tz = _tz(db)
-    one = occurrence_of(event, raw.get("occ"), tz)
-    scope = raw.get("scope", "all")
-    calendar_id = event.calendar_id
+def apply_delete(db: Session, event: Event, one, scope: str, tz: ZoneInfo) -> None:
+    """Delete an event, or one or more times of a repeating one. Caller commits."""
     if one is not None and scope == "following" and one.occ == key_for(event.starts_at or event.start_date):
         scope = "all"
     if one is not None and scope == "one":
@@ -452,6 +452,19 @@ async def event_delete(request: Request, event_id: int, db: Session = Depends(ge
             _mark_changed(event)
         else:
             db.delete(event)
+
+
+@router.post("/events/{event_id}/delete")
+async def event_delete(request: Request, event_id: int, db: Session = Depends(get_db)):
+    event = _event_or_404(db, event_id)
+    raw = await _raw_form(request)
+    next_url = safe_next(raw.get("next"))
+    if _read_only(event):
+        return redirect(next_url)
+    tz = _tz(db)
+    one = occurrence_of(event, raw.get("occ"), tz)
+    calendar_id = event.calendar_id
+    apply_delete(db, event, one, raw.get("scope", "all"), tz)
     bump_version(db)
     db.commit()
     _after_change(request, calendar_id)

@@ -144,6 +144,16 @@
   </div>
 </section>
 
+{# ---------- Phones ---------- #}
+<section class="card appx" id="phones" data-tab="Phones" data-icon="📱">
+  <h2>Phones</h2>
+  <p class="hint-line">Everyone can have the calendar on their own phone. It works away from home, and syncs on your Wi-Fi.</p>
+  <a class="appx-row appx-link" href="/portal/phones">
+    <span class="appx-row-text"><strong>Connected Phones</strong><span class="hint-line">{% if phone_count %}{{ phone_count }} connected{% else %}None yet{% endif %}. Connect one, or disconnect a lost one.</span></span>
+    <span class="chev" aria-hidden="true">&rsaquo;</span>
+  </a>
+</section>
+
 {# ---------- Wall Screen ---------- #}
 <section class="card appx" id="screen" data-tab="Wall Screen" data-icon="🖼️">
   <h2>Wall Screen</h2>

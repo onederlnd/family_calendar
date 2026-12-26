@@ -95,6 +95,24 @@
 </form>
 
 {% if has_homes %}
+<section class="card" id="pin" data-tab="Phone PIN" data-icon="📱">
+  <h2>Phone PIN</h2>
+  <p class="hint-line">{{ member.name }} types this to switch to their own page on someone else's phone. It opens nothing on the wall.</p>
+  <form method="post" action="/portal/members/{{ member.id }}/pin" class="form section-gap" autocomplete="off">
+    <label class="field">
+      <span>{{ "New PIN" if member.passcode_hash else "PIN" }}</span>
+      <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required>
+    </label>
+    <p class="hint">4 digits. {% if member.passcode_hash %}The old one stops working.{% else %}Or leave it: they pick one when their phone is connected.{% endif %}</p>
+    <div class="actions"><button class="btn primary" type="submit">Save PIN</button></div>
+  </form>
+  {% if member.passcode_hash %}
+  <form method="post" action="/portal/members/{{ member.id }}/pin" class="section-gap">
+    <input type="hidden" name="clear" value="1">
+    <button class="btn" type="submit">Forgot It? Clear the PIN</button>
+  </form>
+  {% endif %}
+</section>
 <section class="card" id="homes" data-tab="Two Homes" data-icon="🏠">
 <form method="post" action="/portal/members/{{ member.id }}/homes" class="form wide-form">
   <h2 class="span-all">Two Homes</h2>

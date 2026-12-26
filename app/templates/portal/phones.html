@@ -1,0 +1,33 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Phones{% endblock %}
+
+{% block portal %}
+<div class="page-head touch-head">
+  <a class="back" href="/portal/app#phones">&lsaquo; App</a>
+  <h1>Phones</h1>
+</div>
+{% if notice %}<p class="notice {{ notice[1] }}" role="status">{{ notice[0] }}</p>{% endif %}
+
+<section class="card">
+  {% if rows %}
+  <ul class="member-list">
+    {% for r in rows %}
+    <li>
+      <a class="member-row{% if r.phone.revoked_at %} phone-off{% endif %}" href="/portal/phones/{{ r.phone.id }}">
+        {{ avatar(r.phone.member) }}
+        <span class="member-name">{{ r.phone.member.name }}'s phone
+          <span class="hint-line block">{% if r.phone.revoked_at %}Disconnected · not erased yet{% else %}Synced {{ r.synced or "never" }}{% if r.phone.device %} · {{ r.phone.device }}{% endif %}{% if r.phone.using and r.phone.using_id != r.phone.member_id %} · {{ r.phone.using.name }} is using it{% endif %}{% endif %}</span>
+        </span>
+        <span class="chev" aria-hidden="true">&rsaquo;</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint-line">No phones connected yet.</p>
+  {% endif %}
+</section>
+<div class="actions"><a class="btn primary big" href="/portal/phones/new">Connect a Phone</a></div>
+<p class="hint-line section-gap">Each phone keeps its own copy, so it works away from home. It syncs when it's back on your Wi-Fi.</p>
+{% endblock %}

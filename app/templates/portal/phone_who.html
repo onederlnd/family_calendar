@@ -1,0 +1,19 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Whose Phone Is It?{% endblock %}
+
+{% block portal %}
+<div class="page-head touch-head">
+  <a class="back" href="/portal/phones">&lsaquo; Phones</a>
+  <h1>Whose Phone Is It?</h1>
+</div>
+<form method="post" action="/portal/phones/new" class="phone-who">
+  {% for m in members %}
+  <button type="submit" name="member_id" value="{{ m.id }}">
+    {{ avatar(m, "lg") }}
+    <span>{{ m.name }}</span>
+    <small>{{ "Parent" if m.is_parent else "Kid" }}</small>
+  </button>
+  {% endfor %}
+</form>
+{% endblock %}

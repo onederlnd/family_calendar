@@ -1,0 +1,60 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Connect {{ member.name }}'s Phone{% endblock %}
+
+{% block portal %}
+<div class="page-head touch-head">
+  <a class="back" href="/portal/phones/new">&lsaquo; Back</a>
+  <h1>Connect {{ member.name }}'s Phone</h1>
+</div>
+
+<div data-pairing="{{ state }}" data-state-url="/portal/phones/connect/{{ code.id }}/state" data-seconds="{{ seconds }}">
+{% if state == "waiting" %}
+  {% if not on_wifi %}<p class="notice error" role="alert">This calendar isn't on your home network, so a phone can't find it. Check its Wi-Fi first.</p>{% endif %}
+  <section class="card phone-pair">
+    <div class="phone-qr">{{ qr }}</div>
+    <div>
+      <ol>
+        <li>Join your home Wi-Fi.</li>
+        <li>Open the Family Calendar app.</li>
+        <li>Tap <strong>Scan Code</strong> and point it here.</li>
+      </ol>
+      {% if address %}
+      <p class="hint-line">Can't scan? Tap <strong>Type It Instead</strong> and enter:</p>
+      <dl class="phone-typed">
+        <dt>Address</dt><dd>{{ address }}</dd>
+        <dt>Number</dt><dd class="phone-number">{{ code.number[:3] }} {{ code.number[3:] }}</dd>
+      </dl>
+      {% endif %}
+      <p class="hint-line">Works once, for the next <strong data-left>{{ seconds // 60 }}:{{ "%02d" | format(seconds % 60) }}</strong></p>
+    </div>
+  </section>
+{% elif state == "found" %}
+  <section class="card phone-big" role="status">
+    {{ avatar(member, "lg") }}
+    <h2>Found {{ member.name }}'s Phone</h2>
+    <p>Finish on the phone.</p>
+  </section>
+{% elif state == "done" %}
+  <section class="card phone-big" role="status">
+    {{ avatar(member, "lg") }}
+    <h2>{{ member.name }}'s Phone Is Connected!</h2>
+    <p>It now has its own copy of the calendar.</p>
+    <a class="btn primary big" href="/portal/phones">Done</a>
+  </section>
+{% else %}
+  <section class="card phone-big" role="status">
+    <h2>That Code Ran Out</h2>
+    <p>Codes only work for a few minutes, to keep your calendar safe.</p>
+    <form method="post" action="/portal/phones/new">
+      <button class="btn primary big" type="submit" name="member_id" value="{{ member.id }}">Get a New Code</button>
+    </form>
+  </section>
+{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="{{ static_url('js/phones.js') }}"></script>
+{% endblock %}

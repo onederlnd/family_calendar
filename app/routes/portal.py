@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.deps import NEXT_COOKIE, after_add, get_db, is_https, is_wall, redirect, render, require_parent, safe_next
+from app.phones import disconnect_member
 from app.portal_home import needs_you, tiles
 from app.homes import where
 from app.models import (
@@ -40,6 +41,9 @@ NOTICES = {
     "added": ("Member added.", "ok"),
     "saved": ("Changes saved.", "ok"),
     "removed": ("Member removed.", "ok"),
+    "pin_saved": ("Phone PIN saved.", "ok"),
+    "pin_cleared": ("Phone PIN cleared. They pick a new one on their phone.", "ok"),
+    "pin_bad": ("Pick 4 digits that aren't in a row or all the same.", "error"),
     "homes_saved": ("Two-home schedule saved.", "ok"),
     "cant_remove_self": ("You can't remove yourself. Ask another parent to do it.", "error"),
     "last_parent": ("There must always be at least one parent.", "error"),
@@ -400,6 +404,7 @@ def member_remove(
         return redirect("/portal/family?notice=last_parent")
     member.active = False
     end_member_sessions(db, member.id)
+    disconnect_member(db, member)
     bump_version(db)
     db.commit()
     return redirect("/portal/family?notice=removed")

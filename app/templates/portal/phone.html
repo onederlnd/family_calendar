@@ -1,0 +1,31 @@
+{% extends "portal/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}{{ phone.member.name }}'s Phone{% endblock %}
+
+{% block portal %}
+<div class="page-head touch-head">
+  <a class="back" href="/portal/phones">&lsaquo; Phones</a>
+  <h1>{{ phone.member.name }}'s Phone</h1>
+</div>
+
+{% if phone.revoked_at %}
+<section class="card">
+  <h2>Disconnected</h2>
+  <p>It can't sync anymore. The copy on the phone is erased the next time the app is opened on your Wi-Fi, and then it leaves this list.</p>
+</section>
+{% else %}
+<section class="card">
+  <h2>Synced {{ synced or "never" }}</h2>
+  <p class="hint-line">{% if phone.device %}{{ phone.device }}. {% endif %}Opens {{ phone.member.name }}'s page{% if phone.member.is_parent %} and can approve chores{% endif %}.</p>
+  {% if phone.using and phone.using_id != phone.member_id %}<p class="hint-line">{{ phone.using.name }} is using it right now.</p>{% endif %}
+</section>
+<section class="card">
+  <h2>Lost It, or Got a New One?</h2>
+  <p>It stops syncing right away. The copy on the phone is erased the next time the app is opened on your Wi-Fi.</p>
+  <form method="post" action="/portal/phones/{{ phone.id }}/disconnect" class="actions"
+        data-confirm="Disconnect {{ phone.member.name }}'s phone? Changes it hasn't synced yet are lost." data-confirm-yes="Disconnect">
+    <button class="btn danger" type="submit">Disconnect This Phone</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

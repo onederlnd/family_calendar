@@ -118,6 +118,9 @@ class Household(Base):
     # install a new version overnight (after the nightly backup).
     backup_to_usb: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
     auto_update: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    # How a phone knows it's talking to its own family's calendar, not another one at the same
+    # address on someone else's Wi-Fi. Made when the first phone asks (app/phones.py).
+    phone_uid: Mapped[str | None] = mapped_column(String(36), default=None)
 
     members: Mapped[list["Member"]] = relationship(back_populates="household")
 
@@ -130,7 +133,8 @@ class Member(Base):
     name: Mapped[str] = mapped_column(String(40))
     color: Mapped[str] = mapped_column(String(7))
     role: Mapped[str] = mapped_column(String(10))  # PARENT or KID
-    # Parents only. Argon2 hash; the passcode itself is never stored.
+    # A parent's passcode, or a kid's PIN for switching people on a phone (app/phones.py). A kid's
+    # opens nothing on the wall. Argon2 hash; the passcode itself is never stored.
     passcode_hash: Mapped[str | None] = mapped_column(String(255), default=None)
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
@@ -804,4 +808,56 @@ class AlarmTimer(Base):
     minutes: Mapped[int] = mapped_column(Integer)
     ends_at: Mapped[datetime] = mapped_column(UTCDateTime)
     stopped: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+# ---------- Phones (the phone app; see app/phones.py) ----------
+
+
+class Phone(Base):
+    """A phone connected to this calendar. It holds a random token; we store only its hash."""
+
+    __tablename__ = "phone"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"))  # whose phone it is
+    # Who's using it now, after switching people with a PIN. None: nobody yet (that person was removed).
+    using_id: Mapped[int | None] = mapped_column(ForeignKey("member.id", ondelete="SET NULL"), default=None)
+    device: Mapped[str] = mapped_column(String(40), default="", server_default="")  # "iPhone", "Pixel 9"
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    # Disconnected by a parent. The row stays until the phone hears about it and erases its copy.
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+
+    member: Mapped[Member] = relationship(foreign_keys=[member_id], lazy="joined")
+    using: Mapped[Member | None] = relationship(foreign_keys=[using_id], lazy="joined")
+
+
+class PairCode(Base):
+    """A code on the touch screen for connecting one phone. Works once, for a few minutes."""
+
+    __tablename__ = "pair_code"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    secret: Mapped[str] = mapped_column(String(64), unique=True)  # in the QR code
+    number: Mapped[str] = mapped_column(String(6))  # to type if the camera won't scan
+    member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    wrong_tries: Mapped[int] = mapped_column(Integer, default=0)  # numbers typed that matched nothing
+    found: Mapped[bool] = mapped_column(Boolean, default=False)  # a phone scanned it
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+
+    member: Mapped[Member] = relationship(lazy="joined")
+
+
+class PhoneOp(Base):
+    """A change a phone sent, and what came of it. A phone that lost the answer (the Wi-Fi
+    dropped) sends the change again, and this keeps it from happening twice."""
+
+    __tablename__ = "phone_op"
+
+    phone_id: Mapped[int] = mapped_column(ForeignKey("phone.id", ondelete="CASCADE"), primary_key=True)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)  # made on the phone
+    result: Mapped[str] = mapped_column(Text)  # JSON
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
