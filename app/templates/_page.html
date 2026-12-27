@@ -5,7 +5,7 @@
 
 {% block content %}
 <header class="portal-bar">
-  <a class="portal-title" href="{{ back_href | default('/') }}">&lsaquo; {{ back_label | default('Calendar') }}</a>
+  {% block bar_title %}<a class="portal-title" href="{{ back_href | default('/') }}">&lsaquo; {{ back_label | default('Calendar') }}</a>{% endblock %}
   {% block bar_actions %}{% endblock %}
 </header>
 <main class="portal-main">

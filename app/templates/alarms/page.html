@@ -2,7 +2,10 @@
 {% set back_href = next %}
 {% set back_label = "Back" %}
 {% block title %}Alarms{% endblock %}
+{# A Parents page: the bar says so, and the page has the usual Back button. #}
+{% block bar_title %}<a class="portal-title" href="/portal">Parent portal</a>{% endblock %}
 {% block page %}
+<div class="touch-head page-back"><a class="back" href="{{ next }}">&lsaquo; {{ "Home" if next == "/portal" else "Back" }}</a></div>
 <div class="alarm-page pop-card">
   <h1 class="al-h">&#9200; Alarms</h1>
   <p class="hint">Alarms ring on the wall screen. If the wall stays silent, open the browser's site settings for this address and set Sound (and, in Brave, Autoplay) to Allow. Test it with Test Sound below.</p>

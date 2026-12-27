@@ -222,7 +222,7 @@
     const title = document.querySelector(".touch-page .touch-head h1");
     const back = document.createElement("button");
     back.type = "button";
-    back.className = "settings-back";
+    back.className = "back settings-back";
     back.innerHTML = "&lsaquo; ";
     back.append(title ? title.textContent.trim() : "Back");
     wrap.append(nav, row);

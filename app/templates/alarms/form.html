@@ -5,8 +5,11 @@
 {% set back_label = "Back" %}
 {% block title %}{{ "New Alarm" if is_new else alarm.name }}{% endblock %}
 
+{# A Parents page: the bar says so, and the page has the usual Back button. #}
+{% block bar_title %}<a class="portal-title" href="/portal">Parent portal</a>{% endblock %}
 {% block page %}
 {# On the wall this opens as a pop-up over the page (alarms.js takes the .alarm-sheet); elsewhere it's a page. #}
+<div class="touch-head page-back"><a class="back" href="{{ next }}">&lsaquo; {{ "Home" if next == "/portal" else "Back" }}</a></div>
 <div class="alarm-sheet pop-card">
   <a class="pop-close al-close" href="{{ next }}" aria-label="Close">&times;</a>
   <h1 class="al-h">{{ "New Alarm" if is_new else "Edit Alarm" }}</h1>

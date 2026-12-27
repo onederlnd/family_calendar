@@ -3,7 +3,6 @@
 
 /* ---------- Touch-friendly Parents pages (.touch-page; pieces in _touch.html) ---------- */
 .touch-page { font-size: 1.1rem; padding-bottom: 1rem; }
-.touch-page .back { display: inline-flex; align-items: center; min-height: 56px; padding-right: 1rem; font-size: 1.1rem; }
 .touch-page .form { gap: 1rem; }
 .touch-section { display: flex; flex-direction: column; gap: 1.1rem; margin: 0; border: 0; min-width: 0; }
 fieldset.touch-section { padding: 1.25rem; }
@@ -204,13 +203,10 @@ body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
 .pager > .pager-group { display: contents; }
 .settings .pager > :not(.pager-group):not(.is-current), .settings .pager > .pager-group > :not(.is-current) { display: none !important; }
 .touch-page .settings .pager > .is-current { margin: 0; min-height: 100%; box-sizing: border-box; position: relative; }
-.settings-back { display: none; }
+.back.settings-back { display: none; }
 /* The page's back link is a round button, beside the title. */
 .touch-page:has(.settings) .touch-head { flex-wrap: nowrap; margin-bottom: 0.4rem; }
 .touch-page:has(.settings) .touch-head h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.touch-page:has(.settings) .touch-head > .back {
-  flex: 0 0 auto; min-height: 52px; padding: 0 1.1rem; border-radius: 999px; background: var(--surface); box-shadow: var(--soft-shadow);
-}
 .touch-page:has(.settings) .touch-head > :last-child:not(h1):not(.back) { margin-left: auto; }
 /* Phones: the menu is the whole screen; a section opens full screen with a back arrow. */
 .settings.phone { display: block; height: auto; }
@@ -222,13 +218,9 @@ body.osk-open .save-bar { bottom: var(--osk-h, 20rem); }
 .settings.phone .settings-item .settings-chev { display: block; }
 .settings.phone.show-list .pager, .settings.phone.show-section .settings-menu { display: none; }
 .settings.phone .pager { overflow: visible; }
-.touch-page:has(.settings.phone.show-section) .touch-head > .back,
+.touch-page:has(.settings.phone.show-section) .touch-head > .back:not(.settings-back),
 .touch-page:has(.settings.phone.show-section) .touch-head > h1 { display: none; }
-.touch-page:has(.settings.phone.show-section) .settings-back {
-  display: inline-flex; align-items: center; gap: 0.3rem; min-height: 52px; padding: 0 1.1rem 0 0.8rem;
-  border: 0; border-radius: 999px; background: var(--surface); box-shadow: var(--soft-shadow); color: var(--accent);
-  font: inherit; font-weight: 800; cursor: pointer;
-}
+.touch-page:has(.settings.phone.show-section) .back.settings-back { display: inline-flex; }
 /* Inside a page, lists spread out across the width instead of running down one long column. */
 .pager .member-list, .pager .approval-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); column-gap: 1.5rem; }
 .pager .member-list li:first-child .member-row { border-top: 1px solid var(--line); }
