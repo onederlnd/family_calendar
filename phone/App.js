@@ -22,21 +22,29 @@ import { MyPage } from './src/screens/MyPage';
 import { Pet } from './src/screens/Pet';
 import { NewPin, ThisPhone } from './src/screens/ThisPhone';
 import { Avatar, Button, Card, Sheet, T } from './src/ui/parts';
+import { CatchProblems, Starting } from './src/ui/Starting';
 import { color, font } from './src/ui/theme';
 import { StoreProvider, useCalendar, useStore } from './src/ui/useCalendar';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 const store = createStore();
 const SYNC_EVERY = 30000; // while the app is open
+const FONT_WAIT = 4000; // then it opens with the phone's own font
 
 export default function App() {
   const [fonts, fontError] = useFonts({ Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold });
-  useEffect(() => { store.load(); }, []);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    store.load();
+    SplashScreen.hideAsync().catch(() => {}); // from here on, there's always something to show
+    const timer = setTimeout(() => setWaited(true), FONT_WAIT);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <SafeAreaProvider>
       <StoreProvider value={store}>
         <StatusBar style="dark" />
-        {fonts || fontError ? <Main /> : null}
+        <CatchProblems>{fonts || fontError || waited ? <Main /> : <Starting />}</CatchProblems>
       </StoreProvider>
     </SafeAreaProvider>
   );
@@ -45,7 +53,6 @@ export default function App() {
 function Main() {
   const [state] = useStore();
   const { status } = state;
-  useEffect(() => { if (status !== 'loading') SplashScreen.hideAsync().catch(() => {}); }, [status]);
 
   // Sync when the app opens, when it comes back to the front, and every so often in between.
   useEffect(() => {
@@ -56,7 +63,7 @@ function Main() {
     return () => { clearInterval(timer); back.remove(); };
   }, [status]);
 
-  if (status === 'loading') return null;
+  if (status === 'loading') return <Starting />;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.bg }}>
       {status === 'new' ? <Connect /> : state.data.me && state.data.members.some((m) => m.id === state.data.me) ? <Home /> : <ThisPhone />}

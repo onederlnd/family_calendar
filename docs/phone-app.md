@@ -28,6 +28,10 @@ npx expo start
 **3. Open it on the phone.** Scan the code in the terminal: with the Camera app on an iPhone,
 or inside Expo Go on Android. Say yes when it asks about the local network.
 
+**iPhones only:** Expo makes you sign in first. Make a free account at
+[expo.dev/signup](https://expo.dev/signup), run `npx expo login` in the `phone` folder, and sign in to
+Expo Go on the iPhone with the same account. Android doesn't need this.
+
 **4. Connect it.** On the touch screen: **Parents → App → Phones → Connect a Phone**. Pick
 whose phone it is, then tap **Scan Code** on the phone.
 
