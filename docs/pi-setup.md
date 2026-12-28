@@ -162,8 +162,33 @@ Or from a terminal:
 /opt/family-calendar/deploy/pi/update.sh
 ```
 
-It fetches the newest version and restarts. The database is backed up automatically
-before any upgrade. The wall reloads by itself.
+Both ways, and overnight updates, install the newest **finished** version (see
+[releasing.md](releasing.md)), not every change on GitHub. If the Pi already has newer code than
+that, it stays as it is until the next version is finished. To get the newest change anyway, add
+`--newest`.
+
+The new version is tried first, next to the running one, with a copy of the database. That can
+take a few minutes on a Pi. Only if it installs, starts and shows the wall does it replace the
+old one. The database is backed up before any upgrade. The wall reloads by itself.
+
+### If an update goes wrong
+
+- **The new version doesn't work in the trial:** nothing changes, and the calendar keeps running.
+- **It doesn't answer after the restart** (`update.sh` checks this for two minutes): the version
+  you had comes back by itself, and that version isn't tried again. Delete
+  `/opt/family-calendar/data/update-failed` to try it again anyway.
+- **It doesn't answer, and it already upgraded the database:** the old version can't use that
+  database, so `update.sh` stops there and says so. Look at `journalctl -u family-calendar -n 50`
+  first. The copy from before is in the backups folder, and its name ends in
+  `before-upgrade.db`. Going back to it loses anything added since the update.
+- **Updates from Parents → App and overnight** do the trial too, but nothing checks the calendar
+  after they restart it. If it stays away, look at the same log.
+- **The power goes out during an update:** during the trial, nothing has changed. In the short
+  moment after it, the new packages may be missing. Then run this:
+
+  ```bash
+  cd /opt/family-calendar && sudo -u familycal -H /usr/local/bin/uv sync --frozen --no-dev && sudo systemctl restart family-calendar
+  ```
 
 ## Backups
 

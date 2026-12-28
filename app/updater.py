@@ -4,10 +4,13 @@ Families get releases: the newest version tag (v1.2.3) on the `origin` remote th
 downloaded from, with short notes from app/release_notes.json. A developer can follow every
 change on `main` instead with FC_UPDATE_CHANNEL=main.
 
+The new version is tried first, apart from the running one (app/update_trial.py). If its packages
+then don't install for real, the version from before comes back.
+
 It only ever moves forward (a fast-forward), and refuses if this copy has changes of its own
 to the code. Edits to files nobody needs to edit (the sample .env, uv.lock, the docs) are
 copied to data/update-backups/ and put back first, so they never block an update. After
-installing, a copy run by systemd (the Pi) or the Windows loop restarts itself; the database
+that, a copy run by systemd (the Pi) or the Windows loop restarts itself; the database
 is backed up automatically when the new version upgrades it.
 
 Everything a parent reads here says "update" and "version": never git, branches or commits.
@@ -25,10 +28,16 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+try:
+    import fcntl
+except ImportError:  # Windows, where only the app itself updates
+    fcntl = None
+
 log = logging.getLogger(__name__)
 
 BRANCH = "main"
 BACKUPS = Path("data") / "update-backups"  # in the app's folder; git ignores data/
+FAILED = Path("data") / "update-failed"  # the code of a version update.sh had to undo
 
 
 def set_aside_ok(path: str) -> bool:
@@ -143,8 +152,10 @@ def starts_again_by_itself() -> bool:
 
 
 class Updater:
-    def __init__(self, repo: Path, install_packages: list[str] | None = None, restart=None, channel: str = RELEASE):
+    def __init__(self, repo: Path, install_packages: list[str] | None = None, restart=None, channel: str = RELEASE,
+                 trial=None):
         self.repo = repo
+        self.trial = trial  # called with the folder and the new version; raises UpdateError if it doesn't work
         self.channel = MAIN if channel == MAIN else RELEASE
         # Install the new version's packages. --inexact keeps developer tools on a computer.
         uv = find_uv()
@@ -153,6 +164,7 @@ class Updater:
         )
         self.restart = restart if restart is not None else self._restart_self
         self._lock = threading.Lock()
+        self._claimed: int | None = None  # the same, but between this app and update.sh
         self.state = "idle"  # idle | running | done | failed
         self.message = ""
         self.saved_to: str | None = None
@@ -239,10 +251,16 @@ class Updater:
         elif result.target and not self._ok("merge-base", "--is-ancestor", "HEAD", result.target):
             result.problem = CHANGED_HERE
             result.details = f"Local commits that {result.target} doesn't have."
+        elif result.target and self._undone_before(result.target):
+            result.problem = "The newest version didn't work on this device, so it waits for the next one."
         if result.details:
             log.warning("Can't update by itself: %s", result.details)
         self.last_check = result
         return result
+
+    def _undone_before(self, target: str) -> bool:
+        failed = self.repo / FAILED
+        return failed.is_file() and failed.read_text().strip() == self._git("rev-parse", f"{target}^{{commit}}")
 
     def _check_main(self) -> CheckResult:
         current = self.current() or Release("?", "")
@@ -270,9 +288,36 @@ class Updater:
         """Install in the background. False if an update is already running."""
         if not self._lock.acquire(blocking=False):
             return False
+        if not self._claim():
+            self._lock.release()
+            return False
         self.state, self.message = "running", "Downloading the new version…"
         threading.Thread(target=self._install, daemon=True).start()
         return True
+
+    def _claim(self) -> bool:
+        """False if another program is updating this copy. Let go by itself if the power goes out."""
+        if fcntl is None or not (self.repo / ".git").exists():
+            return True
+        claimed = os.open(self.repo / ".git", os.O_RDONLY)
+        try:
+            fcntl.flock(claimed, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            os.close(claimed)
+            return False
+        self._claimed = claimed
+        return True
+
+    def _packages_problem(self) -> str | None:
+        """Installs the packages this version needs. Says what went wrong, if anything did."""
+        if not self.install_packages:
+            return None
+        try:
+            done = subprocess.run(self.install_packages, cwd=self.repo, capture_output=True, text=True,
+                                  timeout=900, check=False)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return str(e)
+        return None if done.returncode == 0 else done.stderr or "it gave no reason"
 
     def _install(self) -> None:
         try:
@@ -282,17 +327,21 @@ class Updater:
             if not check.newer:
                 self.state, self.message = "done", "Already up to date."
                 return
+            if self.trial:
+                self.message = "Trying the new version…"
+                self.trial(self.repo, check.target)
             saved = self._set_aside(check.set_aside)
+            before = self._git("rev-parse", "HEAD")
             self._git("merge", "--ff-only", "--quiet", check.target)
-            if self.install_packages:
-                self.message = "Installing…"
-                done = subprocess.run(
-                    self.install_packages, cwd=self.repo, capture_output=True, text=True, timeout=900, check=False
-                )
-                if done.returncode != 0:
-                    log.error("Package install failed: %s. To finish: %s", done.stderr, FINISH_BY_HAND)
-                    raise UpdateError("The new version downloaded but couldn't finish installing. Restart the "
+            self.message = "Installing…"
+            if problem := self._packages_problem():
+                log.error("Package install failed: %s", problem)
+                self._git("reset", "--quiet", "--hard", before)
+                if problem := self._packages_problem():
+                    log.error("The old version's packages failed too: %s. To finish: %s", problem, FINISH_BY_HAND)
+                    raise UpdateError("The new version couldn't finish installing. Restart the "
                                       "computer, and if this keeps happening, ask whoever set it up.")
+                raise UpdateError("The new version couldn't finish installing, so this calendar stays on the one it had.")
             new = self.current() or Release("?", "")
             self.last_check = CheckResult(new)
             self.saved_to = saved  # edited sample files, kept here (also in the log)
@@ -308,6 +357,9 @@ class Updater:
             log.exception("Update failed")
             self.state, self.message = "failed", "The update didn't work. Nothing was changed if it stopped early."
         finally:
+            if self._claimed is not None:
+                os.close(self._claimed)
+                self._claimed = None
             self._lock.release()
 
     def _set_aside(self, paths: list[str]) -> str | None:
