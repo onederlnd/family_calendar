@@ -19,6 +19,11 @@ scripts/dev.sh --lan    # also reachable from phones on your Wi-Fi
 uv run pytest           # run the tests
 ```
 
+The tests use a pretend Google. To also check repeating events against the real one, connect
+a Google account in the app, then run `REAL_GOOGLE=1 uv run pytest tests/test_real_google.py`
+(in Windows PowerShell: `$env:REAL_GOOGLE="1"; uv run pytest tests/test_real_google.py`).
+It makes a temporary calendar in that account and deletes it afterwards.
+
 On Windows, use `scripts\dev.cmd` (or `scripts\dev.cmd --lan`, and allow it through Windows
 Firewall when asked). The app picks up the timezone Windows is set to; if the clock is off,
 set `FC_TIMEZONE` in `.env`.
