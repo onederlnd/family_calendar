@@ -39,7 +39,8 @@ def test_installer_uses_a_limited_user_in_opt():
 
 def test_update_runs_git_as_the_folders_owner():
     script = (PI / "update.sh").read_text()
-    assert 'AS_APP=(sudo -u "$OWNER" -H)' in script and '"${AS_APP[@]}" git pull --ff-only' in script
+    assert 'AS_APP=(sudo -u "$OWNER" -H)' in script and '"${AS_APP[@]}" .venv/bin/python -m app.update_now "$@"' in script
+    assert not [line for line in script.splitlines() if line.strip().startswith(("git ", ".venv/", '"$UV"'))]
 
 
 def test_big_screens_show_the_wall_bigger():

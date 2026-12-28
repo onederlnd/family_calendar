@@ -24,7 +24,8 @@ A release is a version tag like `v1.2.0`, and the Updates page shows its notes f
 4. Push the commit and the tag: `git push origin main v1.2.0`.
 
 Calendars see it the next time someone taps Check for Updates (or overnight, if overnight
-updates are on).
+updates are on), or runs `deploy/pi/update.sh`. A change on `main` without a version tag never
+reaches them.
 
 Versions: until 1.0, every release stays on 0.9: 0.9.1, 0.9.2, 0.9.3 and so on, never 0.10.
 The next big step after that is 1.0.0. From 1.0 on, bump the last number for fixes

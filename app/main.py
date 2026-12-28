@@ -1,6 +1,7 @@
 """FastAPI application: the wall display, phone pages and the parent portal."""
 
 import logging
+import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -35,6 +36,7 @@ from app.routes import (
 )
 from app.school import SchoolRunner
 from app.services import ensure_household, get_household
+from app.update_trial import Trial
 from app.updater import UpdateError, Updater
 from app.weather import WeatherService
 
@@ -185,7 +187,9 @@ def create_app(
     app.state.templates = templates
     app.state.google_http = google_http
     app.state.sync = sync_runner
-    app.state.updater = updater or Updater(PROJECT_ROOT, channel=settings.update_channel)
+    app.state.updater = updater or Updater(
+        PROJECT_ROOT, channel=settings.update_channel,
+        trial=Trial(settings.database_url) if os.name != "nt" else None)  # not tested on Windows yet
     app.state.weather = WeatherService(weather_http)
     app.state.school_http = school_http
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")

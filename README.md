@@ -218,7 +218,7 @@ wall becomes the wall screen. The Pi guide has the same Tailscale steps.
 [docs/pi-setup.md](docs/pi-setup.md) walks through it: install Raspberry Pi OS, clone this
 repository, run `deploy/pi/install.sh`, reboot. The Pi then opens the wall full-screen at
 startup, and the server restarts by itself after crashes or power cuts. `deploy/pi/update.sh`
-updates to the newest version.
+updates to the newest finished version, and goes back if it doesn't work.
 
 - **Night mode** (**Parents → Wall screen**): the wall goes dark with a dim clock
   between the times you choose; a tap wakes it. It only affects the wall, not phones.
@@ -227,7 +227,8 @@ updates to the newest version.
   `uv run python -m app.backup` makes one by hand.
 - **Updates** (**Parents → App → Updates**): checks GitHub for a newer version and installs it.
   It only fast-forwards `main` and refuses if this copy has its own changes. On the Pi the
-  app restarts by itself; elsewhere, restart it. The database is backed up first.
+  app restarts by itself; elsewhere, restart it. The database is backed up first, and except on
+  Windows the new version is tried with a copy of it before anything changes.
 - The wall is the browser that opened `/?kiosk=1` once (the Pi does this). It hides the
   mouse pointer, uses night mode and has a short portal timeout. `/?kiosk=0` undoes it.
 
