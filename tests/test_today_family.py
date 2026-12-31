@@ -1,7 +1,7 @@
 """The Today wall's family column (Right Now, Weather, Up Next, Later Today), the ring on a
 kid's card, and weather heads-ups and official warnings (fake services: no real network)."""
 
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx2
@@ -182,7 +182,7 @@ class FakeSky:
             return httpx2.Response(200, json={"features": [{"properties": {
                 "event": "Winter Storm Warning", "severity": "Severe", "status": "Actual",
                 "headline": "Until 6 AM Tuesday", "description": "Heavy snow."}}]})
-        d0 = date.today()
+        d0 = datetime.now(TZ).date()  # The app's day. GitHub's clock can be a day ahead.
         days = [(d0 + timedelta(days=i)).isoformat() for i in range(7)]
         times = [f"{d}T{h:02d}:00" for d in days for h in range(24)]
         n = len(times)
